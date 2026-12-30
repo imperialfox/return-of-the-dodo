@@ -70,6 +70,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Photo mode | `blood test game/app`, `node tests/photo.cjs mouse`, `touch`, `pad` |
 | Dev mode: flying, pinning and sending (a new screen needs its name in `screen_name`, a new kind of prop its row in `prop_words`) | `blood test game/app/dev_tests.blood`, `node tests/dev.cjs mouse`, `touch`, `pad` |
 | The colour panel, its nodes and the grain | `blood test game/app`, `node tests/colour.cjs mouse`, `touch`, `pad` |
+| How wide shots go and how the crosshair opens with distance (`aim.blood`), the look of your own rounds, the reload ring, and the tuning area with its sliders (`#try-gun-tuning`, `tune.blood`) | `blood test game/sim/aim_tests.blood game/app/tune_tests.blood`, `node tests/tune.cjs mouse`, `node tests/shots.cjs` |
 | The pause on a hit, the hollow last rounds and the glance at the gun, how heavy each gun is to turn, rounds that just miss | `blood test game/sim/trial_tests.blood game/app/rumble_tests.blood game/art/glance_tests.blood`, `node tests/shots.cjs`, `node tests/trial.cjs mouse` |
 | Motion blur | `blood test game/art -k smear`, `node tests/graphics.cjs mouse` |
 | Up the hatch: kits, cures, the small map, tweaks to the difficulty | `node tests/hatch.cjs mouse`, `touch`, `pad` |
@@ -107,6 +108,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Design promises on a phone | `node tests/design.cjs` |
 | Faults already fixed | `node tests/faults.cjs` |
 | The highlands in a browser | `node tests/highlands.cjs mouse`, `touch`, `pad` |
+| Walking from one place to the next | `blood test game/sim/paths_tests.blood`, `node tests/paths.cjs mouse`, `touch`, `pad` |
 | The Tracker in a browser | `node tests/tracker.cjs mouse`, `touch`, `pad` |
 | Two players in one raid | `node tests/together.cjs` (and `highlands`), `node tests/lobby.cjs`, `node tests/smooth.cjs`, `node tests/nest.cjs` |
 | Four players and the relay | `node tests/hall.mjs`; `node tests/wire.mjs`; `npm install` in `relay/`, then `node tests/party.cjs` and, for commands between friends, `node tests/friends.cjs` |

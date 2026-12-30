@@ -98,6 +98,8 @@ The rules handle up to four, and copies of the game can share one raid.
 A `World` has a map number: 0 Cane Coast, 1 the Nest, 2 the test room, 3 the Ebony Highlands, 4 the mill of horde mode. Rules ask `World.outdoors()`, `bank` (metres from water) and `lip` (metres from the drop) instead of the number. Names and lines that differ are in `game/sim/region.blood`.
 `Profile.place` holds the choice made at the hatch. `deploy` reads it, so in a shared raid everybody goes where the first dodo chose.
 
+Only one place is ever played. `game/sim/paths.blood` holds the paths between them (`PATHS`) and the crossing (`Sim.cross`), which writes the place that is left into `Sim.left` and builds or takes back the other. `Sim.seed` stays the trip's own; a new place is stocked from a number made of it. In a shared trip only the agreed copy crosses: the one that runs ahead (`Sim.ahead`) waits at the edge for the news.
+
 To add another: a builder like `game/sim/highlands.blood`, a row in `REGIONS`, `is_region`, `place_of` and `world_of`, its pieces and two pictures in `furnish` (`web/bridge.js`), and zone numbers from 16 up in `errand_tick(.Visit)`.
 
 ## Rain

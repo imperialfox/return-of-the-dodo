@@ -91,3 +91,20 @@ test "a menu under dev mode is seen and not touched" {
     a.close()
     assert a.screen == .Pause
 }
+
+test "dev mode and the command line never lead only to each other" {
+    // Over the command line, and the slash pressed there.
+    let a = owned()
+    a.open_line()
+    a.open_dev(true)
+    a.open_line()
+    for i in 0..4 { if a.screen != .Play { a.close() } }
+    assert a.screen == .Play
+    // The command line opened while flying, and dev mode asked for once more.
+    let b = owned()
+    b.open_dev(false)
+    b.open_line()
+    b.open_dev(true)
+    for i in 0..4 { if b.screen != .Play { b.close() } }
+    assert b.screen == .Play
+}

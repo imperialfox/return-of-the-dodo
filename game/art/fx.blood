@@ -730,7 +730,8 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         // Shot is a handful of short sparks, a long gun's round one long line.
         let ours = q.owner < 0
         let shot = ours && q.range < 15.0
-        let back = sim.minf(q.gone, if shot { 1.7 } else if ours && q.speed > 65.0 { 6.0 } else { 3.4 })
+        let (wide, long, halo, light) = if ours { (c.rounds[0], c.rounds[1], c.rounds[2], c.rounds[3]) } else { (1.0f32, 1.0f32, 1.0f32, 1.0f32) }
+        let back = sim.minf(q.gone, (if shot { 1.7 } else if ours && q.speed > 65.0 { 6.0 } else { 3.4 }) * long)
         // A dodo's round leaves the barrel, out to its right, and is on its true line within a few metres.
         let near: f32 = if q.owner < 0 { GUN_SIDE * (1.0 - sim.sat(q.gone / 5.0)) } else { 0.0 }
         let tail: f32 = if q.owner < 0 { GUN_SIDE * (1.0 - sim.sat((q.gone - back) / 5.0)) } else { 0.0 }
@@ -741,8 +742,10 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         let hot = q.owner >= 0
         // Theirs burn red, yours gold: a bright core inside a softer halo, so a glance is enough.
         let (r, g, b): (f32, f32, f32) = if hot { (6.0, 1.1, 0.7) } else { rum_light(s) }
+        if ours { r *= light; g *= light; b *= light }
         let line = Bit { kind: .Streak, x, y, z, r, g, b, ..BIT }
-        let slim: f32 = if shot { 0.62 } else { 1.0 }
+        // The dodo's own are drawn finer; those coming the other way have to be seen.
+        let slim: f32 = (if shot { 0.42 } else if ours { 0.62 } else { 1.0 }) * wide
         // One in five burns all the way, tail and all. Which one goes by its line, so that it stays the same one in flight.
         if ours && !shot && !c.calm && q.gone > 1.0 && ((q.dx * 7919.0 + q.dz * 6271.0).abs() * 10.0).to_u32() % 5 == 0 {
             let far = sim.minf(q.gone, 7.5)
@@ -752,7 +755,7 @@ pub fn Scene.effects(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32, alpha:
         }
         c.put_bit(Bit { size: 0.17 * slim, r: r * 0.4, g: g * 0.4, b: b * 0.4, ..line }, bx, y, bz, 0.5)
         c.put_bit(Bit { size: 0.06 * slim, ..line }, bx, y, bz, 1.0)
-        c.put_bit(Bit { kind: .Glow, size: 0.26 * slim, ..line }, x, y, z, 0.8)
+        if halo > 0.0 { c.put_bit(Bit { kind: .Glow, size: 0.26 * slim / wide * halo, ..line }, x, y, z, 0.8) }
     }
     // A Limelight's line, from the lantern to whatever a shot would meet, and a spot where it lands. Out while the gun points elsewhere: a reload included.
     if s.lime_lit() {

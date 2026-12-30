@@ -51,6 +51,7 @@ What the three showed that this game lacked, since added: tracers bright enough 
 | Controller support | Every screen and action | Tested | Simulated controller |
 | Phone play | Twin thumbs, large buttons, safe areas | Tested in part | Not on a phone |
 | Many regions | Two: the coast and the highlands, chosen at the hatch | Tested | `highlands_tests.blood`, `tests/highlands.cjs`; balance not judged by a person |
+| Walking between regions | Three links between the four places, on one trip and one clock; places are kept as they were left | Tested | `paths_tests.blood`, `tests/paths.cjs` on three devices; whether long trips are worth it needs people |
 | Attachments and customisation | Seven gun parts in three places, seen on the gun; the Limelight is a rare find and undoes the dark while lit | Tested | `tests/parts.cjs` on three devices; balance untuned |
 | Throwables | Powder, chilli cloud, burning rum, each drawn where it acts, and a powder tin that sticks; enemies throw too | Tested | `tests/throw.cjs` on three devices, the sticky one with a mouse and in simulation tests; enemy throws in simulation tests only |
 | Achievements | Proof of life: 30 on three pages, a medal for each, no rewards, older saves credited | Tested | `proofs_tests.blood`, `tests/proofs.cjs` on three devices; not judged by a person |

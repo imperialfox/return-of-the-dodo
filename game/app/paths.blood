@@ -1,0 +1,203 @@
+/// Walking to the next place, as the player sees it: the paths on the map, the arrow towards one, what it is waiting for, and the dark in between.
+/// The rules are in game/sim/paths.blood.
+namespace app
+
+/// How near a path has to be before the arrow points at it, in metres.
+priv const PATH_NEAR: f32 = 26.0
+/// The dark at the border: how long before the crossing it falls, how long it stays, and how long it takes to lift, in seconds.
+priv const DUSK: f32 = 0.45
+priv const DARK: f32 = 0.7
+priv const DAWN: f32 = 0.9
+/// The colour of everything to do with a path, so that none is taken for a way out.
+pub const TRAIL_BLUE: u32 = 0x8fd8ff
+
+/// The place the last picture showed, and how long ago the dodo walked into it.
+pub struct Pass { pub map: u32, pub seed: u64, pub t: f32 }
+
+pub fn no_pass() -> Pass { Pass { map: 1, seed: 0, t: 99.0 } }
+
+/// Is there anything to say about paths on a map of `w`? Not before the first trip, nor on one that has none.
+pub fn App.walks(a: App, w: sim.World) -> bool {
+    if a.sim.phase == .Base { sim.is_region(w.map) && a.sim.pro.raids > 0 } else { w.map == a.sim.world.map && a.sim.has_paths() }
+}
+
+/// Every tick may have carried the dodo into another place. Whatever was on show about the last one goes.
+pub fn App.walk_in(mut a: App, dt: f32) {
+    // A trip that goes on alone waits for nobody's news.
+    if !a.together() { a.sim.ahead = false }
+    a.pass.t = sim.minf(a.pass.t + dt, 99.0)
+    let was = a.pass.map
+    let same = a.pass.seed == a.sim.seed
+    a.pass.map = a.sim.world.map
+    a.pass.seed = a.sim.seed
+    if was == a.sim.world.map || !same || !a.sim.world.outdoors() || a.sim.left.len() == 0 || !a.sim.left.any({ q => q.map == was }) { return }
+    a.pass.t = 0.0
+    a.scene.snap = true
+    a.pings.clear()
+    a.heard.clear()
+    a.hurts.clear()
+    a.marks.clear()
+    a.slips.clear()
+    a.hit_t = 0.0
+    a.lab_last = (a.sim.world.map, 0, 0)
+    a.calm_down()
+    if a.screen == .Bag { a.open(.Play) }
+}
+
+/// How dark it is: from just before the crossing until the next place can be seen.
+pub fn App.dusk(a: App) -> f32 {
+    if a.sim.phase != .Raid { return 0.0 }
+    let going = sim.smooth(sim.PATH_STAY - DUSK, sim.PATH_STAY - 0.05, a.sim.path_t)
+    sim.maxf(going, 1.0 - sim.smooth(DARK, DARK + DAWN, a.pass.t))
+}
+
+/// Is there something about a path in the middle of the picture? On a phone the messages leave it room.
+pub fn App.on_path(a: App) -> bool { a.sim.phase == .Raid && (a.pass.t < 3.2 || a.sim.path_of(a.sim.home) >= 0) }
+
+/// The dark, with the name of the place in it. Drawn over the world and under everything the player reads.
+pub fn App.dusk_up(mut a: App) {
+    let k = a.dusk()
+    if k > 0.0 { a.ui.fill(rect(0.0, 0.0, a.ui.w, a.ui.h), 0x07100f, k, 0.0) }
+    if a.pass.t > 3.2 || a.sim.phase != .Raid || a.screen != .Play { return }
+    let on = sim.smooth(0.05, 0.3, a.pass.t) * (1.0 - sim.smooth(2.6, 3.2, a.pass.t))
+    a.ui.label(HEAD, if a.ui.small { 34.0 } else { 52.0 }, a.ui.w * 0.5, a.ui.h * 0.30, sim.place_of(a.sim.world.map).name, CREAM, on, .Mid)
+}
+
+/// The nearest path, if it is near enough to point at, the dodo is not in it yet, and no way out is nearer. Or -1.
+pub fn App.near_path(a: App) -> i32 {
+    if a.sim.exit >= 0 || !a.sim.has_paths() || a.sim.path_of(a.sim.home) >= 0 { return -1 }
+    let who: i32 = -1
+    let best = PATH_NEAR
+    for k in 0..sim.PATHS.len() {
+        let p = sim.PATHS[k]
+        if p.map != a.sim.world.map { continue }
+        let d = sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z)
+        if d < best { best = d; who = k.to_i32() }
+    }
+    let e = a.near_exit()
+    if e >= 0 { let q = a.sim.world.exits[e.to_u64()]; if sim.dist(q.x, q.z, a.sim.me.x, a.sim.me.z) < best { return -1 } }
+    who
+}
+
+/// The arrow round the dodo towards a path, and how far it is.
+pub fn App.path_arrow(mut a: App, cx: f32, cy: f32) {
+    let i = a.near_path()
+    if i < 0 || a.dusk() > 0.5 { return }
+    let p = sim.PATHS[i.to_u64()]
+    let (x, y, _w) = a.place(p.x, a.sim.world.y(p.x, p.z) + 0.6, p.z)
+    let l = sim.maxf(((x - cx) * (x - cx) + (y - cy) * (y - cy)).sqrt(), 1.0)
+    let (ux, uy) = ((x - cx) / l, (y - cy) / l)
+    let d = sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z)
+    let k = 1.0 - sim.smooth(PATH_NEAR - 4.0, PATH_NEAR, d)
+    let r: f32 = if a.ui.small { 84.0 } else { 116.0 }
+    let turn = sim.PI - ux.atan2(uy)
+    let open = a.sim.path_earned(i.to_u64())
+    a.ui.dart(cx + ux * r, cy + uy * r, 13.0, turn, INK, 0.8 * k)
+    a.ui.dart(cx + ux * r, cy + uy * r, 9.5, turn, if open { TRAIL_BLUE } else { RED }, k)
+    if a.screen == .Map { return }
+    let size: f32 = if a.ui.small { 13.0 } else { 16.0 }
+    let side: Align = if ux > 0.4 { .Left } else if ux < -0.4 { .Right } else { .Mid }
+    let m = d.to_u32()
+    let say = "${sim.path_name(i.to_u64())}, ${m} m"
+    let w = a.ui.width(HEAD, size, say)
+    let tx = cx + ux * (r + 26.0)
+    // Kept on the picture, whichever edge the path is at.
+    let left = match side { .Left => tx, .Right => tx - w, _ => tx - w * 0.5 }
+    let x0 = sim.clampf(left, a.ui.l + 10.0, a.ui.w - a.ui.r - 10.0 - w)
+    a.ui.label(HEAD, size, x0, cy + uy * (r + 24.0), say, if open { CREAM } else { 0xffb09e }, k, .Left)
+}
+
+/// What the path the dodo stands in is doing, where a way out says the same. Answers whether it said anything.
+pub fn App.path_state(mut a: App) -> bool {
+    let i = a.sim.path_of(a.sim.home)
+    if i < 0 || a.sim.sits_out(a.sim.home) { return false }
+    let k = i.to_u64()
+    let (top, most) = a.messages()
+    let y = sim.clampf(top + most.to_f32() * (if a.ui.small { 35.0 } else { 38.0 }) + 40.0, a.ui.h * 0.27, a.ui.h * 0.42)
+    let halt = a.sim.path_halt(k)
+    let say = match halt {
+        .Open => "",
+        .Unearned => "You need the Cartographer's chart to find the way across",
+        .Laden => "The piano will not fit down the path. Put it down first",
+        .Waiting => "Waiting for the others to come to the path",
+    }
+    if say.len() > 0 { a.ui.label(HEAD, 19.0, a.left_of_map(a.ui.width(HEAD, 19.0, say) * 0.5), y, say, if halt == .Waiting { CREAM } else { 0xffb09e }, 1.0, .Mid); return true }
+    let name = "Walking on to the ${sim.place_of(sim.PATHS[k].to).name}"
+    a.ui.label(HEAD, 24.0, a.left_of_map(a.ui.width(HEAD, 24.0, name) * 0.5), y - 26.0, name, TRAIL_BLUE, 1.0, .Mid)
+    let half: f32 = if a.ui.small && a.screen == .Map { 95.0 } else { 130.0 }
+    a.ui.bar(rect(a.left_of_map(half) - half, y, half * 2.0, 12.0), a.sim.path_t / sim.PATH_STAY, TRAIL_BLUE, 0.0)
+    true
+}
+
+/// The paths on a map: an arrow over the edge, and what lies there. The reef's has a lock on it until it is earned.
+pub fn App.chart_paths(mut a: App, c: Chart, w: sim.World) {
+    if !a.walks(w) { return }
+    let u = c.unit()
+    let pencil = a.set.chart == art.SURVEY
+    for k in 0..sim.PATHS.len() {
+        let p = sim.PATHS[k]
+        if p.map != w.map { continue }
+        // Over the edge of the land, where fewer names are.
+        let out = 10.0 / sim.dist(p.x, p.z, p.ax, p.az)
+        let (x, y) = c.at(p.x + (p.x - p.ax) * out, p.z + (p.z - p.az) * out)
+        let (bx, by) = c.at(p.ax, p.az)
+        let l = sim.maxf(((x - bx) * (x - bx) + (y - by) * (y - by)).sqrt(), 0.1)
+        let (dx, dy) = ((x - bx) / l, (y - by) / l)
+        let open = a.sim.path_earned(k)
+        let hex = if pencil { RED_PENCIL } else if open { TRAIL_BLUE } else { RED }
+        a.ui.fill(rect(x - 11.0 * u, y - 11.0 * u, 22.0 * u, 22.0 * u), if pencil { PAPER } else { INK }, 0.9, 11.0 * u)
+        if open { a.ui.dart(x, y, 8.0 * u, sim.PI - dx.atan2(dy), hex, 1.0) } else { a.ui.sym(13.0 * u, x - 0.5, y, S_LOCK, hex, 1.0) }
+        // The name goes further in, where there is sheet to write on.
+        let name = sim.place_of(p.to).name
+        let (font, size): (u32, f32) = if pencil { (PENCIL, 21.0 * u) } else { (HEAD, 13.5 * u) }
+        let half = a.ui.width(font, size, name) * 0.5
+        let tx = sim.clampf(x, c.m.x + half + 6.0 * u, c.m.x + c.m.w - half - 6.0 * u)
+        let ty = y + a.clear_of(c, w, tx, y, half, pencil) * u
+        if pencil { a.ui.penned(size, tx, ty, name) } else { a.ui.edged(HEAD, size, tx, ty, name, if open { TRAIL_BLUE } else { 0xffb3a6 }, INK, 1.4, .Mid) }
+    }
+}
+
+/// How far above or below a path its name goes, so that it lies on no other name, no way out and no edge of the sheet.
+priv fn App.clear_of(a: App, c: Chart, w: sim.World, x: f32, y: f32, half: f32, flat: bool) -> f32 {
+    let u = c.unit()
+    let list = titles(w.map)
+    for d in [-20.0f32, 20.0, -34.0, 34.0, -48.0, 48.0] {
+        let ty = y + d * u
+        let free = ty > c.m.y + 12.0 * u && ty < c.m.y + c.m.h - 12.0 * u
+        for t in list {
+            let (qx, qy) = (c.m.x + (t.x / SHOWN + 0.5) * c.m.w, c.m.y + ((if flat { t.flat } else { t.tall }) / SHOWN + 0.5) * c.m.w)
+            let wide = a.ui.width(if flat { TYPED } else { BODY }, 15.5 * u, t.name) * 0.5
+            if (qx - x).abs() < wide + half + 4.0 * u && (qy - ty).abs() < 14.0 * u { free = false }
+        }
+        for i in 0..w.exits.len() {
+            let (qx, qy) = c.at(w.exits[i].x, w.exits[i].z)
+            // The scanner's light and the painter's pin stand up from the spot.
+            if (qx - x).abs() < half + 12.0 * u && ty > qy - (if flat { 18.0 } else { 38.0 }) * u && ty < qy + 18.0 * u { free = false }
+        }
+        if free { return d }
+    }
+    -20.0
+}
+
+/// How many paths the list beside the map has to name.
+pub fn App.walk_count(a: App, w: sim.World) -> u32 {
+    let n: u32 = 0
+    if a.walks(w) { for p in sim.PATHS { if p.map == w.map { n += 1 } } }
+    n
+}
+
+/// The paths by name, one to a line, under the ways out. Answers how much room they took.
+pub fn App.walk_lines(mut a: App, w: sim.World, x: f32, y: f32) -> f32 {
+    if !a.walks(w) { return 0.0 }
+    let tall: f32 = 0.0
+    for k in 0..sim.PATHS.len() {
+        let p = sim.PATHS[k]
+        if p.map != w.map { continue }
+        let open = a.sim.path_earned(k)
+        if open { a.ui.dart(x + 8.0, y + tall + 6.0, 6.5, sim.PI * 0.5, TRAIL_BLUE, 1.0) } else { a.ui.sym(15.0, x + 8.0, y + tall + 6.0, S_LOCK, RED, 1.0) }
+        a.ui.text(HEAD, 15.0, x + 22.0, y + tall + 6.0, "${sim.place_of(p.to).name}, ${if open { "on foot" } else { "with the chart" }}", CREAM, 1.0, .Left)
+        tall += WALK_LINE
+    }
+    tall
+}
+pub const WALK_LINE: f32 = 21.0

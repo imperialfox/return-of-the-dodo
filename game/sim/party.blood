@@ -207,7 +207,10 @@ pub fn Party.settle(mut p: Party, mut guess: Sim) {
             let away = now[i].away || p.gone[i] && p.turns[i].len() == 0
             if away || p.truth.away.len() > 0 { while p.truth.away.len() < p.turns.len() { p.truth.away.push(false) }; p.truth.away[i] = away }
         }
+        let was = p.truth.world.map
         p.truth.turn_all(now)
+        // Nobody is drawn where they stood in the place they have walked out of.
+        if p.truth.world.map != was { p.past.clear() }
         p.past.push(p.truth.everybody())
         if p.past.len() > KEEP { let _ = p.past.try_remove(0) }
         for i in 0..p.turns.len() { if p.turns[i].len() > 0 { let _ = p.turns[i].try_remove(0) } }
@@ -226,6 +229,7 @@ pub fn Party.settle(mut p: Party, mut guess: Sim) {
     p.news = false
     let heard = guess.events.clone()
     guess = p.truth.clone()
+    guess.ahead = true
     if !p.hold { for k in 0..p.turns[p.truth.home].len() { let turns = p.guess_at(guess, k); guess.turn_all(turns) } }
     // All of that was heard the first time.
     guess.events = move heard
@@ -254,6 +258,7 @@ pub fn Sim.print(mut s: Sim) -> u32 {
     if s.horde.len() > 0 { h = stir(h, s.night_print()) }
     for q in s.world.frail { if q.hurt > 0.0 { h = stir(h, q.hurt.to_bits()) } }
     for q in s.traps { h = stir(stir(h, q.x.to_bits()), q.z.to_bits()) }
+    h = stir(h, s.left_print())
     stir(stir(stir(stir(h, s.doors), s.kegs), s.steam.to_bits()), s.boat.to_bits())
 }
 

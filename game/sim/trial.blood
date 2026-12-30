@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will, with its words in `ASKS` (game/app/asks.blood): the page asks by name.
-pub const TRIALS: [str; 40] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "piano", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading", "hurt", "wreck-walk", "writing", "low-health"]
+pub const TRIALS: [str; 42] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "piano", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading", "hurt", "wreck-walk", "writing", "low-health", "crossing", "gun-tuning"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -73,6 +73,24 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.stock(G_SHOT)
         let _ = s.bend(C_MORTAL, true)
         s.say("Walk about. Cane, camps, carts and a closed road: every new try is different.")
+        return .Some(move s)
+    }
+    if name == "crossing" {
+        // A trip already going, near the path to the highlands, by a dodo that has the chart. It gets up again.
+        let s = Sim.new(seed)
+        s.pro.level = level
+        s.pro.raids = 5
+        s.pro.proofs |= 1u32 << P_MAPS
+        s.pro.worn[0] = loaded(G_CARB, 1.0)
+        s.pro.worn[1] = loaded(G_SHOT, 1.0)
+        s.deploy(seed)
+        s.god = true
+        s.dirty = false
+        s.stock(G_CARB)
+        s.stock(G_SHOT)
+        let _ = s.bend(C_MORTAL, true)
+        s.put_at(17.0, -53.5)
+        s.say("Follow the blue arrow to the signpost and stand there for a moment.")
         return .Some(move s)
     }
     if name == "wreck" {
@@ -292,6 +310,19 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         let _ = s.bend(C_MORTAL, false)
         s.put_at(1.5, 15.0)
         s.say("A light gun and a heavy one. Fire each until it is empty, and turn right round with each. Nothing hurts you.")
+        return .Some(move s)
+    }
+    if name == "gun-tuning" {
+        // The range, with its targets at five to twenty metres to the left, two more towards the top of the picture, and two barrels in between.
+        let s = Sim.test_room(seed)
+        let _ = s.set_range(false)
+        for p in [p2(4.6, -0.6), p2(1.0, -7.2)] { let _ = s.recruit(Recruit { kind: CLERK, gun: 0, stout: 1.0, post: DUMMY }, .Some(p)) }
+        s.endless = false
+        s.pro.worn[0] = loaded(G_CARB, 1.0)
+        s.pro.worn[1] = loaded(G_SMG, 1.0)
+        for g in [G_SMG, G_SHOT, G_CARB, G_BOLT] { s.stock(g) }
+        s.stand([put_of(P_KEG, -1.0, 2.0, false), put_of(P_KEG, -2.2, 1.4, false)])
+        s.say("Turn a slider, then shoot. Nobody shoots back, and a reload shows the ring.")
         return .Some(move s)
     }
     if name == "close-calls" {

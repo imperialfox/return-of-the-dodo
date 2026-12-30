@@ -1,0 +1,294 @@
+/// Walking from one place to the next in the middle of a trip.
+///
+/// The four places lie round each other: the highlands north of the coast, the swamp east of it, and the wreck north of the swamp.
+/// Where two of them meet there is a path at the edge of each. Stand in it for a moment and the trip goes on in the other place:
+/// the same clock, the same pockets, the same cyclone. What is left behind is kept as it was left, so that nothing can be searched
+/// twice, and whoever was in pursuit stays there. Only one place at a time is played.
+namespace sim
+
+/// One end of a path. `x, z` is where it leaves the map, and `ax, az` where somebody coming the other way comes out: far enough
+/// in that they are not standing in it.
+@derive(Copy)
+pub struct Path { pub map: u32, pub x: f32, pub z: f32, pub ax: f32, pub az: f32, pub to: u32 }
+
+pub const PATHS: [Path; 6] = [
+    Path { map: 0, x: 24.0, z: -56.5, ax: 21.0, az: -52.5, to: HIGH },
+    Path { map: HIGH, x: 27.0, z: 54.5, ax: 27.0, az: 49.5, to: 0 },
+    Path { map: 0, x: 54.0, z: 30.0, ax: 49.0, az: 29.5, to: SWAMP },
+    Path { map: SWAMP, x: -60.5, z: 32.0, ax: -55.5, az: 32.5, to: 0 },
+    Path { map: SWAMP, x: 24.0, z: -60.5, ax: 24.0, az: -55.5, to: REEF },
+    Path { map: REEF, x: 30.0, z: 60.5, ax: 30.0, az: 55.5, to: SWAMP },
+]
+
+/// How wide a path is, how much further off a friend on the ground still comes along, and how long to stand in it, in seconds.
+pub const PATH_R: f32 = 2.2
+priv const LUGGED: f32 = 2.0
+pub const PATH_STAY: f32 = 1.5
+/// Nobody who was left behind is met again closer than this to where the path comes out, in metres.
+priv const WELCOME: f32 = 22.0
+/// How long a body has lain, for one that stayed behind in another place: nobody dies for that long. See `Sim.elsewhere`.
+priv const LONG_GONE: f32 = 9999.0
+
+/// Why a path takes nobody anywhere just now.
+@derive(Copy, Eq)
+pub enum Halt { Open, Unearned, Laden, Waiting }
+
+/// A place somebody walked out of on this trip, as it was left.
+@derive(std.Json)
+pub struct Left {
+    pub map: u32
+    pub mobs: Vec<Mob>
+    pub caches: Vec<Cache>
+    pub doors: u32
+    pub rig: Rig
+    /// By seat: which corners each dodo had been to, and whether it had paid for the way out.
+    pub visited: Vec<Vec<bool>>
+    pub paid: Vec<bool>
+}
+
+/// The other end of a path.
+pub fn other_end(k: u64) -> u64 { if k % 2 == 0 { k + 1 } else { k - 1 } }
+
+/// What it leads to, as a sign has it: "To the Mangrove Swamp".
+pub fn path_name(k: u64) -> str { "To the ${place_of(PATHS[k].to).name}" }
+
+/// Is there any walking out of this place on this trip? Not from the test room or the mill, on the guided first trip, or during a game.
+pub fn Sim.has_paths(s: Sim) -> bool { s.phase != .Base && s.world.outdoors() && s.horde.len() == 0 && !s.is_first() && !s.house.game.on() }
+
+/// Which path a dodo stands in, or -1.
+pub fn Sim.path_of(s: Sim, i: u64) -> i32 {
+    if !s.has_paths() || !s.live(i) { return -1 }
+    let p = s.spot(i)
+    for k in 0..PATHS.len() { if PATHS[k].map == s.world.map && dist(p.x, p.z, PATHS[k].x, PATHS[k].z) < PATH_R { return k.to_i32() } }
+    -1
+}
+
+/// May they go there? The reef has to be earned here as at the hatch, and one of them with the chart is enough.
+pub fn Sim.path_earned(s: Sim, k: u64) -> bool {
+    if s.god || s.pro.may_go(PATHS[k].to) { return true }
+    for i in 0..s.seats.len() { if i != s.at && s.live(i) && s.seats[i].pro.may_go(PATHS[k].to) { return true } }
+    false
+}
+
+/// What this path is waiting for, with somebody standing in it.
+pub fn Sim.path_halt(s: Sim, k: u64) -> Halt {
+    if !s.path_earned(k) { return .Unearned }
+    let q = PATHS[k]
+    for i in 0..s.crew() { if s.end_of(i) is .Some(_) && s.path_of(i) == k.to_i32() { return .Laden } }
+    for i in 0..s.crew() {
+        // Whoever has nobody at the controls is taken along.
+        if !s.live(i) || i < s.away.len() && s.away[i] { continue }
+        let p = s.spot(i)
+        if dist(p.x, p.z, q.x, q.z) >= PATH_R + (if s.fallen(i) { LUGGED } else { 0.0 }) { return .Waiting }
+    }
+    .Open
+}
+
+/// Once a tick out of doors, when everybody has moved. A copy that runs ahead of the news waits at the edge for it: going back over
+/// a crossing with every letter would mean building the next place again each time.
+fn Sim.path_tick(mut s: Sim, dt: f32) {
+    let k: i32 = -1
+    for i in 0..s.crew() { if k < 0 && s.up(i) { k = s.path_of(i) } }
+    if k < 0 || s.path_halt(k.to_u64()) != .Open { s.path_t = 0.0; return }
+    s.path_t += dt
+    if s.path_t < PATH_STAY { return }
+    if s.ahead { s.path_t = PATH_STAY; return }
+    s.cross(k.to_u64())
+}
+
+/// Everybody goes over, on this tick.
+pub fn Sim.cross(mut s: Sim, k: u64) {
+    let (from, to) = (PATHS[k], PATHS[other_end(k)])
+    s.path_t = 0.0
+    s.leave_place()
+    let known: i64 = -1
+    for i in 0..s.left.len() { if s.left[i].map == to.map { known = i.to_i64() } }
+    let at = p2(to.ax, to.az)
+    // Those who are out of it stay behind. The rest stand together, looking the way they were going.
+    let first = true
+    for i in 0..s.crew() {
+        s.sit(i)
+        if s.phase != .Raid { s.me.swap = LONG_GONE }
+        let p = if first || s.phase != .Raid { at } else { p2(s.me.x, s.me.z) }
+        s.me.x = p.x
+        s.me.z = p.z
+        if s.phase == .Raid { first = false }
+    }
+    s.anyone()
+    if known >= 0 { s.return_to(known.to_u64(), at) } else { s.come_to(to.map, at) }
+    let lead = s.at
+    let yaw = yaw_of(to.ax - to.x, to.az - to.z)
+    for i in 0..s.crew() {
+        s.sit(i)
+        let p = if i == lead || s.phase != .Raid { at } else { s.beside(at, i) }
+        s.me.x = p.x
+        s.me.z = p.z
+        s.me.px = p.x
+        s.me.pz = p.z
+        s.me.yaw = yaw
+        s.me.aim_x = p.x + yaw.sin() * 4.0
+        s.me.aim_z = p.z + yaw.cos() * 4.0
+        s.last_zone = s.world.zone(p.x, p.z)
+        s.dirty = true
+    }
+    // Nobody is still seen where they were in the other place.
+    if s.seats.len() > 0 {
+        let now = s.ticks
+        for t in 0..TRAIL { s.ticks = t; s.remember() }
+        s.ticks = now
+    }
+    s.anyone()
+    s.say_all(if known >= 0 { "Back ${whereabouts(to.map)}. Everything is as you left it." } else { "You have walked to the ${place_of(to.map).name}. The way back to the ${place_of(from.map).name} is behind you." })
+    s.tell_road()
+}
+
+/// Write down how things stand here, and let go of everything that belongs to this place.
+priv fn Sim.leave_place(mut s: Sim) {
+    let visited: Vec<Vec<bool>> = []
+    let paid: Vec<bool> = []
+    for i in 0..s.crew() {
+        s.sit(i)
+        visited.push(std.mem.replace(mut s.visited, Vec.filled<bool>(16, false)))
+        paid.push(s.paid)
+        s.paid = false
+        s.open = -1
+        s.focus = .None
+        s.focus_i = 0
+        s.exit = -1
+        s.exit_t = 0.0
+        s.lift = 0.0
+        s.house.drags[i] = NOONE
+        s.me.hid = .None
+        s.me.leap = .None
+        s.me.peep = .None
+        s.me.dodge = 0.0
+        s.me.vx = 0.0
+        s.me.vz = 0.0
+        s.me.latch = true
+        let owed = s.toil
+        s.clear_pots()
+        s.toil = owed
+    }
+    let rig = Rig { kegs: s.kegs, traps: std.mem.replace(mut s.traps, []), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text(), today: s.today_text(), dents: s.world.dents() }
+    s.left.push(Left { map: s.world.map, mobs: std.mem.replace(mut s.mobs, []), caches: std.mem.replace(mut s.caches, []), doors: s.doors, rig: move rig, visited: move visited, paid: move paid })
+    s.shots.clear()
+    s.puts.clear()
+    s.after.clear()
+    // It is too wide for a path, and waits where it was put down.
+    if s.house.piano.on { s.house.pawned = .Some((s.world.map, s.house.piano)); s.house.piano = no_piano() }
+    s.boat = 999.0
+    s.doors = 0
+    s.kegs = 0
+    s.steam = COLD
+    s.snuffed = 0
+    s.barred = NONE_SHUT
+}
+
+/// A place nobody has been to on this trip. It is made as at the hatch, from a number of its own, but no way out is shut: they have walked far enough.
+priv fn Sim.come_to(mut s: Sim, map: u32, at: P2) {
+    let seed = s.seed
+    s.seed = blend(seed, map.to_u64(), 41)
+    s.world = world_of(map)
+    if s.newest() > GENTLE_TRIPS && !s.god { s.lay_out_at(s.seed, at) }
+    s.stock_place()
+    if s.seats.len() > 0 {
+        let lead = s.at
+        for i in 0..s.crew() { if i != lead && s.live(i) { s.sit(i); s.leave_remains() } }
+        s.sit(lead)
+        if map == 0 && s.after_it() > 0 && !s.mobs.any({ m => m.kind == CHIEF }) { s.post_chief() }
+        s.crowd()
+    }
+    s.clear_start(at)
+    s.seed = seed
+}
+
+/// Back in a place they have left, on the same trip.
+priv fn Sim.return_to(mut s: Sim, k: u64, at: P2) {
+    let .Some(q) = s.left.try_remove(k) else { return }
+    s.world = world_of(q.map)
+    s.world.as_left(q.caches, q.rig.road(), q.rig.sights())
+    s.mobs = q.mobs.clone()
+    s.caches = q.caches.clone()
+    for i in 0..s.world.doors.len() { if (q.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
+    s.set_kegs(q.rig.kegs)
+    s.traps = q.rig.traps.clone()
+    s.steam = q.rig.steam
+    s.snuffed = q.rig.out()
+    s.barred = q.rig.shut()
+    s.world.set_dents(q.rig.dents)
+    if s.house.pawned is .Some(p) { if p.0 == q.map { s.house.piano = p.1; s.house.pawned = .None } }
+    let lead = s.at
+    for i in 0..s.crew() {
+        if i >= q.visited.len() { break }
+        s.sit(i)
+        s.visited = q.visited[i].clone()
+        s.paid = q.paid[i]
+    }
+    s.sit(lead)
+    for i in 0..s.mobs.len() { if s.mobs[i].mood != .Dead { s.settle_down(i, at) } }
+}
+
+/// Whoever was left behind has given up, and is where they belong, or a good way off if that is where the path comes out.
+priv fn Sim.settle_down(mut s: Sim, i: u64, at: P2) {
+    let m = s.mobs[i]
+    let q = p2(m.hx, m.hz)
+    if dist(q.x, q.z, at.x, at.z) < WELCOME {
+        for n in 0..48u64 {
+            let a = (n * 5 + i * 3).to_f32() * TAU / 16.0
+            let r = WELCOME + 1.0 + (n / 16).to_f32() * 5.0
+            let p = p2(at.x + a.sin() * r, at.z + a.cos() * r)
+            if s.world.walkable(p.x, p.z) && !s.world.blocked(p.x, p.z, 0.6) && s.world.inside(p.x, p.z) < 0 { q = p; break }
+        }
+    } else if !s.world.walkable(q.x, q.z) || s.world.blocked(q.x, q.z, 0.4) { q = p2(m.x, m.z) }
+    s.mobs[i] = Mob {
+        x: q.x, z: q.z, px: q.x, pz: q.z, hx: q.x, hz: q.z, lx: q.x, lz: q.z, gx: q.x, gz: q.z, mood: .Idle, t: 0.0, notice: 0.0, going: false, path: [], step: 0,
+        sees: false, held: 0.0, cool: 0.0, burst: 0, reload: 0.0, aim: 0.0, flinch: 0.0, flash: 0.0, speed: 0.0, shown: 0.0, hop: 0.0,
+        looked: .None, crush: .None, burn: .None, lit: .None, tipsy: .None, swipe: .None, edgy: .None, paid: .None, ..m
+    }
+}
+
+/// Is this body in another place than the one on the screen?
+pub fn Sim.elsewhere(s: Sim) -> bool { s.me.dead && s.me.swap >= LONG_GONE }
+
+/// Every place whoever is sitting has been in on this trip, with the corners it has seen of each.
+pub fn Sim.travels(s: Sim) -> Vec<(u32, Vec<bool>)> {
+    let out: Vec<(u32, Vec<bool>)> = [(s.world.map, s.visited.clone())]
+    for q in s.left { if s.at < q.visited.len() { out.push((q.map, q.visited[s.at].clone())) } }
+    move out
+}
+
+/// For a save or a recording: nothing if they have stayed in one place. `alone` takes only what whoever is sitting laid and saw.
+pub fn Sim.left_text(s: Sim, alone: bool) -> Option<Vec<Left>> {
+    if s.left.len() == 0 { return .None }
+    let out: Vec<Left> = []
+    for q in s.left {
+        let p = q.clone()
+        if alone {
+            p.rig.traps.clear()
+            for t in q.rig.traps { if s.mine(t.owner) { let mine = t; mine.owner = -1; p.rig.traps.push(mine) } }
+            p.visited = [if s.at < q.visited.len() { q.visited[s.at].clone() } else { Vec.filled<bool>(16, false) }]
+            p.paid = [s.at < q.paid.len() && q.paid[s.at]]
+        }
+        out.push(move p)
+    }
+    .Some(move out)
+}
+
+/// Could the game have written this, for a trip that is now in `here`?
+pub fn sound_left(left: Option<Vec<Left>>, here: u32) -> bool {
+    let .Some(all) = left else { return true }
+    if all.len() >= REGIONS.len() { return false }
+    for i in 0..all.len() {
+        let q = all[i]
+        if !is_region(q.map) || q.map == here || q.doors > 15 || !q.rig.sound() || !sound_things(q.mobs, q.caches) { return false }
+        if q.visited.len() != 1 || q.visited[0].len() != 16 || q.paid.len() != 1 { return false }
+        for k in 0..i { if all[k].map == q.map { return false } }
+    }
+    true
+}
+
+fn Sim.left_print(s: Sim) -> u32 {
+    let h = s.world.map ^ s.path_t.to_bits()
+    for q in s.left { h = (h << 5 ^ h >> 27) ^ (q.map + 1) ^ q.doors << 8 ^ q.mobs.len().to_u32() << 12 ^ q.caches.len().to_u32() << 20 }
+    h
+}

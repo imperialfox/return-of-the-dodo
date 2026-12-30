@@ -22,6 +22,8 @@ pub struct RaidSave {
     pub doors: u32
     // May be missing: raids begun before there were any of these have none.
     pub rig: Option<Rig>
+    // May be missing: the other places this trip has been in, and none before there were paths between them.
+    pub left: Option<Vec<Left>>
 }
 
 @derive(std.Json)
@@ -45,7 +47,7 @@ pub fn Sim.save_text(s: Sim) -> str {
     if s.phase == .Raid {
         raid.push(RaidSave {
             map: s.world.map, seed: s.seed, t: s.t, hour: s.hour, rng: s.rng, me: s.me.clone(), mobs: s.mobs.clone(), caches: s.caches.clone(),
-            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text(), today: s.today_text(), dents: s.world.dents() }),
+            boat: s.boat, paid: s.paid, tally: s.tally.clone(), visited: s.visited.clone(), doors: s.doors, rig: .Some(Rig { kegs: s.kegs, traps: s.own_traps(), steam: s.steam, snuffed: .Some(s.snuffed), barred: s.barred_text(), closed: s.closed_text(), today: s.today_text(), dents: s.world.dents() }), left: s.left_text(true),
         })
     }
     let body = std.json.encode(SaveBody { pro: s.pro.clone(), raid: move raid })
@@ -154,6 +156,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
             }
             s.fill_rooms(4)
         }
+        if d.raid[0].left is .Some(q) { s.left = q.clone() }
         s.let_out(s.me.x, s.me.z)
         s.last_zone = s.world.zone(s.me.x, s.me.z)
         s.me.latch = true
@@ -200,9 +203,16 @@ fn sound(d: SaveBody) -> bool {
     if d.raid.len() > 1 { return false }
     for r in d.raid {
         if r.rig is .Some(g) { if !g.sound() { return false } }
-        if !is_region(r.map) || r.hour > 2 || r.doors > 15 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || !r.me.leap_fits() || r.me.heal_id >= ITEM_COUNT || !(r.me.fed >= 0.0 && r.me.fed < 10000.0) || !(r.me.meal >= 0.0 && r.me.meal < 1000.0) || !(r.me.brisk >= 0.0 && r.me.brisk < 10000.0) || !r.me.dosed() || r.mobs.len() > 200 { return false }
-        for m in r.mobs { if m.kind >= BREEDS.len().to_u32() || !m.in_order() || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
-        for c in r.caches { if !good_bag(c.items) || c.known.to_u64() > c.items.len() || c.kind > 7 || (c.kind == 5 && c.breed.to_u64() >= r.mobs.len()) { return false } }
+        if !is_region(r.map) || r.hour > 2 || r.doors > 15 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || !r.me.leap_fits() || r.me.heal_id >= ITEM_COUNT || !(r.me.fed >= 0.0 && r.me.fed < 10000.0) || !(r.me.meal >= 0.0 && r.me.meal < 1000.0) || !(r.me.brisk >= 0.0 && r.me.brisk < 10000.0) || !r.me.dosed() { return false }
+        if !sound_things(r.mobs, r.caches) || !sound_left(r.left, r.map) { return false }
     }
+    true
+}
+
+/// Animals and containers whose numbers can be trusted.
+fn sound_things(mobs: [Mob], caches: [Cache]) -> bool {
+    if mobs.len() > 200 { return false }
+    for m in mobs { if m.kind >= BREEDS.len().to_u32() || !m.in_order() || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
+    for c in caches { if !good_bag(c.items) || c.known.to_u64() > c.items.len() || c.kind > 7 || (c.kind == 5 && c.breed.to_u64() >= mobs.len()) { return false } }
     true
 }

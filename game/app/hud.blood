@@ -59,6 +59,7 @@ pub fn App.place(a: App, x: f32, y: f32, z: f32) -> (f32, f32, f32) {
 
 pub fn App.draw(mut a: App) {
     let home = a.sim.world.map == 1
+    a.dusk_up()
     match a.screen {
         .Play => a.hud()
         .Title => a.title()
@@ -154,7 +155,7 @@ pub fn App.messages(a: App) -> (f32, u64) {
     // Below what there is to build with.
     if a.lab.laying && a.testing() { return (a.ui.t + 124.0, 2) }
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
-    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + (if a.sim.is_horde() { 20.0 } else { 0.0 }) + (if a.trying() && a.ui.dev != .Touch { 32.0 } else { 0.0 }) + (if a.sim.doubled() { 34.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && a.sim.exit >= 0 { 1 } else if under || a.ui.small && (a.sim.is_horde() || a.testing_what() is .Some(_)) { 2 } else { 3 })
+    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + (if a.sim.is_horde() { 20.0 } else { 0.0 }) + (if a.trying() && a.ui.dev != .Touch { 32.0 } else { 0.0 }) + (if a.sim.doubled() { 34.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && (a.sim.exit >= 0 || a.on_path()) { 1 } else if under || a.ui.small && (a.sim.is_horde() || a.testing_what() is .Some(_)) { 2 } else { 3 })
 }
 
 /// Who the dodo has got into, in the corner. Its own guns, and their rounds, are on the hotbar.
@@ -439,6 +440,7 @@ priv fn App.hud(mut a: App) {
         a.throws(my)
         a.watchers()
         a.spy_draw()
+        if a.tuning() { a.far_off() }
         a.vitals()
         if a.sim.host() >= 0 { a.guest_card() }
         if a.loose_pot() { a.pot_card() }
@@ -447,7 +449,8 @@ priv fn App.hud(mut a: App) {
         a.trial_sign()
         a.ask_up()
         a.pal_up()
-        if a.sim.toss <= 0.0 && !a.sim.sits_out(a.sim.home) && !a.lab.laying { a.reticle(my); a.streak_up(my) }
+        if a.sim.toss <= 0.0 && !a.sim.sits_out(a.sim.home) && !a.lab.laying && !a.at_sliders() { a.reticle(my); a.streak_up(my) }
+        a.sliders_up()
     } else {
         // At home the purse matters more than the pulse.
         let x = a.ui.l + 22.0
@@ -637,7 +640,7 @@ priv fn App.marks(mut a: App, raid: bool) {
     }
     a.compass()
     a.piano_mark()
-    a.way_out(cx, cy)
+    if a.near_path() >= 0 { a.path_arrow(cx, cy) } else if a.sim.path_of(a.sim.home) < 0 { a.way_out(cx, cy) }
     a.read_signs()
     let near = a.near_exit()
     // On the gentle setting the ways out stay in view.
@@ -692,27 +695,13 @@ priv fn App.reticle(mut a: App, my: f32) {
     let d = sim.dist(at.x, at.z, a.sim.me.x, a.sim.me.z)
     let (gx, gz) = art.world_way(a.scene.turn, 1.0, 0.0)
     let (ex, _ey, _v) = a.place(at.x + gx, my + 0.72, at.z + gz)
-    let r = sim.clampf(a.sim.spread() * d * (ex - x), 5.0, 120.0) + a.sim.me.climb * 14.0
     let hex: u32 = if a.sim.me.reload > 0.0 { DIM } else { CREAM }
-    a.ui.fill(rect(x - 2.5, y - 2.5, 5.0, 5.0), 0x07100f, 0.7 * SHEER, 2.5)
-    a.ui.fill(rect(x - 1.5, y - 1.5, 3.0, 3.0), hex, SHEER, 1.5)
-    if armed {
-        for k in 0..4u32 {
-            let (sx, sy): (f32, f32) = if k == 0 { (1.0, 0.0) } else if k == 1 { (-1.0, 0.0) } else if k == 2 { (0.0, 1.0) } else { (0.0, -1.0) }
-            let l: f32 = 9.0
-            let bx = x + sx * (r + l * 0.5)
-            let by = y + sy * (r + l * 0.5)
-            let bw = if sx != 0.0 { l } else { 2.4 }
-            let bh = if sx != 0.0 { 2.4 } else { l }
-            a.ui.fill(rect(bx - bw * 0.5 - 1.0, by - bh * 0.5 - 1.0, bw + 2.0, bh + 2.0), 0x07100f, 0.55 * SHEER, 2.0)
-            a.ui.fill(rect(bx - bw * 0.5, by - bh * 0.5, bw, bh), hex, SHEER, 1.0)
-        }
-    } else { a.ui.arc(x, y, 13.0, 2.4, 0.0, 1.0, CREAM, 0.8 * SHEER) }
-    if a.sim.me.reload > 0.0 && armed {
-        let t = 1.0 - a.sim.me.reload / a.sim.reload_time(a.sim.held())
-        a.ui.arc(x, y, 24.0, 5.0, 0.0, 1.0, INK, 0.6)
-        a.ui.arc(x, y, 24.0, 5.0, 0.0, t, GOLD, 1.0)
+    if armed { a.cross_up(x, y, a.gap_of(a.sim.spread_at(d) * d * (ex - x)), a.sim.me.reload > 0.0) } else {
+        a.ui.fill(rect(x - 2.5, y - 2.5, 5.0, 5.0), 0x07100f, 0.7 * SHEER, 2.5)
+        a.ui.fill(rect(x - 1.5, y - 1.5, 3.0, 3.0), hex, SHEER, 1.5)
+        a.ui.arc(x, y, 13.0, 2.4, 0.0, 1.0, CREAM, 0.8 * SHEER)
     }
+    if a.sim.me.reload > 0.0 && armed { a.reload_ring(x, y, 1.0 - a.sim.me.reload / a.sim.reload_time(a.sim.held())) }
     if a.hit_t > 0.0 {
         let c: u32 = if a.hit_kind == 2 { RED } else if a.hit_kind == 1 { GOLD } else { 0xffffff }
         let s = 9.0 + a.hit_t * 30.0
@@ -753,7 +742,7 @@ pub fn App.map_edge(a: App) -> f32 {
 }
 
 /// The middle for something that reaches `half` to its right: the picture's own, or further left so that an open map does not lie on it.
-priv fn App.left_of_map(a: App, half: f32) -> f32 {
+pub fn App.left_of_map(a: App, half: f32) -> f32 {
     if a.screen != .Map { return a.ui.w * 0.5 }
     sim.minf(a.ui.w * 0.5, a.map_edge() - half)
 }
@@ -767,7 +756,7 @@ priv fn App.exit_state(mut a: App) {
         let s = "${sim.place_of(a.sim.world.map).ways[0].0} in ${clock(a.sim.boat + 0.9)}"
         a.ui.label(HEAD, 18.0, w * 0.5, a.ui.t + (if a.ui.small { 52.0 } else { 62.0 }), s, LEAF, 1.0, .Mid)
     }
-    if a.sim.exit < 0 { return }
+    if a.sim.exit < 0 { let _ = a.path_state(); return }
     let e = a.sim.world.exits[a.sim.exit.to_u64()]
     // Below the messages, however many there are, so that it stays where it is as they come and go.
     let (top, most) = a.messages()

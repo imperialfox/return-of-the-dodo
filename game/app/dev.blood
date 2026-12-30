@@ -136,6 +136,8 @@ pub fn App.no_dev(a: App) -> str {
 /// Nothing is shut or opened by this, so that a menu is found again exactly as it was.
 pub fn App.open_dev(mut a: App, flat: bool) {
     if a.screen == .Dev || a.screen == .Photo { return }
+    // The command line that was opened from here leads back here, not one deeper.
+    if a.screen == .Line && a.cli.from == .Dev { a.close(); return }
     if a.sim.toss > 0.0 { a.tell(sim.simply(.Lower)) }
     a.dev.from = a.screen
     a.dev.tab = a.tab

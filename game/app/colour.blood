@@ -396,7 +396,7 @@ priv fn App.node_pane(mut a: App, b: Box) {
 }
 
 /// The colours of a bar at `t`, from 0 at its left to 1.
-priv fn bar_ink(bar: u32, t: f32) -> u32 {
+pub fn bar_ink(bar: u32, t: f32) -> u32 {
     if bar == 1 { let c = art.of_hsl(sim.minf(t, 0.999) * 360.0, 0.78, 0.58); return (c.r * 255.0).to_u32() << 16 | (c.g * 255.0).to_u32() << 8 | (c.b * 255.0).to_u32() }
     let (lo, mid, hi): (u32, u32, u32) = if bar == 2 { (0x4a9be0, 0xdddddd, 0xf0a03e) } else if bar == 3 { (0x55cc55, 0xdddddd, 0xdd55cc) } else if bar == 4 { (0x777777, 0xaa6a5c, 0xe0573f) } else { (0x1a1a1a, 0x808080, 0xeeeeee) }
     let (a, b, k) = if t < 0.5 { (lo, mid, t * 2.0) } else { (mid, hi, t * 2.0 - 1.0) }
@@ -406,7 +406,7 @@ priv fn bar_ink(bar: u32, t: f32) -> u32 {
 }
 
 /// One dial. Its bar is dragged; the arrows and a controller go one step at a time and faster when held; twice on its name, or the right button, puts it back.
-priv fn App.turn_dial(mut a: App, id: u32, b: Box, d: art.Dial, v: f32, home: f32) -> f32 {
+pub fn App.turn_dial(mut a: App, id: u32, b: Box, d: art.Dial, v: f32, home: f32) -> f32 {
     let h = a.ui.spot(id, b)
     let out = v
     let span = d.hi - d.lo

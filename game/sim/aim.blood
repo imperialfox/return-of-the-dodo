@@ -1,0 +1,30 @@
+/// How wide a dodo's shots go, for every gun at once. A gun's own numbers are in `GUNS`; these stand over them, so that the feel of
+/// aiming can be turned without touching six guns. The crosshair draws what is worked out here, so it never promises more than the gun does.
+/// The try `gun-tuning` hands these to the player as sliders. Everywhere else they are `AIM`, in every copy of a shared trip.
+namespace sim
+
+@derive(Copy, Eq, std.Json)
+pub struct Aim {
+    /// Shares of the gun's own spread, from the hip and with careful aim. A gun that fires many pellets at once keeps its own: that is its pattern.
+    pub hip: f32
+    pub ads: f32
+    /// How much of the penalty for walking counts.
+    pub walk: f32
+    /// Shares of the gun's kick to the side, of its jump away from the dodo, and of how fast both settle.
+    pub drift: f32
+    pub jump: f32
+    pub settle: f32
+    /// Up to this many metres the ring of a shot grows in step with the distance. Beyond, by this power of it: 1 is still in step, 0 is no further growth.
+    pub near: f32
+    pub curve: f32
+}
+
+pub const AIM: Aim = Aim { hip: 0.8, ads: 0.8, walk: 1.0, drift: 1.0, jump: 1.0, settle: 1.0, near: 6.0, curve: 0.6 }
+
+/// What is left of the angle of a shot aimed `d` metres off, so that its ring grows as above.
+pub fn Aim.far(q: Aim, d: f32) -> f32 { if d <= q.near { 1.0 } else { ((q.curve - 1.0) * (d / q.near).ln()).exp() } }
+
+/// Every number inside what the sliders can ask for.
+pub fn Aim.sound(q: Aim) -> Aim {
+    Aim { hip: clampf(q.hip, 0.0, 3.0), ads: clampf(q.ads, 0.0, 3.0), walk: clampf(q.walk, 0.0, 3.0), drift: clampf(q.drift, 0.0, 3.0), jump: clampf(q.jump, 0.0, 3.0), settle: clampf(q.settle, 0.2, 3.0), near: clampf(q.near, 1.0, 40.0), curve: clampf(q.curve, 0.0, 1.5) }
+}

@@ -26,10 +26,12 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   const load = async (change) => { const { v, o } = await save(); change(o); const b = JSON.stringify(o); if (!await page.evaluate((t) => dodo.give(0, t), `DODO ${v} ${sum(b)} ${b}`)) throw new Error('the save was refused'); await back(); };
   // Point at a spot on the ground and fire once.
   const spot = (x, y, z) => page.evaluate(([x, y, z]) => { dodo.frame(1 / 60, false); const m = dodo.g.floats('frame', 0, 96).data, q = [0, 1, 3].map((r) => m[r] * x + m[r + 4] * y + m[r + 8] * z + m[r + 12]); return [(q[0] / q[2] + 1) * innerWidth / 2, (1 - q[1] / q[2]) * innerHeight / 2]; }, [x, y, z]);
-  const aim = async (dx, dz, at) => {
+  const hissing = () => page.evaluate(() => { const t = dodo.take(6); return JSON.parse(t.slice(t.indexOf('{'))).pots.some((q) => q.what === 3); });
+  // A thumb stays down for longer than a barrel hisses, so `see` looks in the meantime.
+  const aim = async (dx, dz, at, see = async () => {}) => {
     const [x, y] = await g.way(dx, dz);
     if (pad) { await con([], [0, 0, x, y], 16); await con([7], [0, 0, x, y], 4); await con([]); } else if (touch) {
-      await fingers('touchStart', [[2, 781, 314]]); for (let i = 1; i <= 5; i++) await fingers('touchMove', [[2, 781 + x * i * 12, 314 + y * i * 12]], 3); await step(16); await fingers('touchEnd', []);
+      await fingers('touchStart', [[2, 781, 314]]); for (let i = 1; i <= 5; i++) await fingers('touchMove', [[2, 781 + x * i * 12, 314 + y * i * 12]], 3); for (let i = 0; i < 8; i++) { await step(2); await see(); } await fingers('touchEnd', []);
     } else { for (let i = 0; i < 3; i++) { await page.mouse.move(...await spot(...at)); await step(12); } await page.mouse.down(); await step(3); await page.mouse.up(); await step(1); }
   };
 
@@ -40,8 +42,8 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
 
   // A barrel behind the checkpoint.
   await warp(11, -11.4); check((await rig()).kegs === 0, 'every barrel is standing at first', await rig());
-  await shot('barrel'); await aim(0, 1, [11, 0.5, -6.6]);
-  let lit = false; for (let i = 0; i < 12 && !lit; i++) { await step(3); lit = (await page.evaluate(() => { const t = dodo.take(6); return JSON.parse(t.slice(t.indexOf('{'))).pots.some((q) => q.what === 3); })); }
+  await shot('barrel'); let lit = false; await aim(0, 1, [11, 0.5, -6.6], async () => { lit = lit || await hissing(); });
+  for (let i = 0; i < 12 && !lit; i++) { await step(3); lit = await hissing(); }
   check(lit, 'a shot sets one hissing'); await shot('hiss');
   for (let i = 0; i < 60 && !(await rig()).kegs; i++) await step(1);
   await step(3); await shot('bang'); check((await rig()).kegs === 1, 'and it goes off', await rig()); await step(60); await shot('gone');

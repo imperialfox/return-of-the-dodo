@@ -1,7 +1,7 @@
 # Ways out
 <!-- also: exit extract extraction signpost signposts missing no exit on my map leave cant leave escape go home evacuate evac end finish trip return -->
 
-Each way home asks for something different: noise, light pockets or money. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started. The [Wrecked Ship](wreck.md) has a barge, a raft and a rum runner, and the [Mangrove Swamp](swamp.md) an eel boat, a hollow tree and a ferryman.
+Each way home asks for something different: noise, light pockets or money. A path to [the next place](places.md#walking-to-the-next-place) is not a way home. These are the Cane Coast's three; the [Ebony Highlands](highlands.md) have a log hoist, a goat track and a tea porter that work the same way, and a timber flume that wants an engine started. The [Wrecked Ship](wreck.md) has a barge, a raft and a rum runner, and the [Mangrove Swamp](swamp.md) an eel boat, a hollow tree and a ferryman.
 
 You find them yourself. Signposts beside the paths name a way out and point to it: stand near one to read it. Once you have seen a way out it is on your map for good, and in the list. On Gentle the map shows all of them from the start.
 
@@ -35,7 +35,7 @@ At Smuggler's Cut in the far north. Pay 150 rupees from your purse and wait 10 s
 ## List of exits
 <!-- also: list exits extracts extraction which available ready press key l tap clock available -->
 
-Press L, tap the clock on a touch screen, or hold LT and press View on a controller. A list comes up for a few seconds: every way out, the nearest first, which way, how far, and whether it would take you now. If not, it says what it wants. Press again to put the list away.
+Press L, tap the clock on a touch screen, or hold LT and press View on a controller. A list comes up for a few seconds: every way out, the nearest first, which way, how far, and whether it would take you now. If not, it says what it wants. Paths to the next place come last, in blue. Press again to put the list away.
 
 ## Flags and signs
 <!-- also: compass mark marker pin ping waypoint flag direction north point out way arrow lost find friend show where -->

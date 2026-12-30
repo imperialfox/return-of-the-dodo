@@ -1,0 +1,268 @@
+/// Walking from place to place: the paths can be reached, everything comes along that should, and what is left behind stays as it was.
+namespace sim
+
+/// A dodo that has been out before, in this place, with nobody about.
+priv fn walker(seed: u64, map: u32, raids: u32) -> Sim {
+    let s = Sim.new(seed)
+    s.pro.place = map
+    s.pro.raids = raids
+    s.pro.proofs = 1 << P_MAPS
+    s.deploy(seed * 7717)
+    move s
+}
+
+/// Stand it in a path.
+priv fn Sim.at_path(mut s: Sim, k: u64) { s.me.x = PATHS[k].x; s.me.z = PATHS[k].z; s.me.px = s.me.x; s.me.pz = s.me.z }
+
+priv fn Sim.wait(mut s: Sim, ticks: u32) { for _i in 0..ticks { let w = idle_intent(); w.ax = s.me.x; w.az = s.me.z + 3.0; s.tick(w) } }
+
+/// Long enough for a path, with a little over.
+priv const LONG_ENOUGH: u32 = 95
+
+priv fn Sim.goods(s: Sim) -> u32 { let n: u32 = 0; for c in s.caches { for it in c.items { if it.id != 0 { n += it.n * (it.id + 1) } } }; n }
+
+test "every path can be walked to from every start, whichever road is closed" {
+    let bad: u32 = 0
+    for k in 0..PATHS.len() {
+        let q = PATHS[k]
+        assert PATHS[other_end(k)].map == q.to && PATHS[other_end(k)].to == q.map
+        // Coming out is not going in again.
+        assert dist(q.x, q.z, q.ax, q.az) > PATH_R + 1.5
+        for road in -1..blocks().len().to_i32() {
+            if road >= 0 && blocks()[road.to_u64()].map != q.map { continue }
+            let w = world_of(q.map)
+            if road >= 0 { w.close_road(road.to_u64()) }
+            let n = Nav.new()
+            for p in [p2(q.x, q.z), p2(q.ax, q.az)] {
+                if w.blocked(p.x, p.z, 0.5) || !w.walkable(p.x, p.z) { dbg("path $k no room at ${p.x} ${p.z}"); bad += 1 }
+                for at in w.starts { if n.route(w, at, p).len() == 0 { dbg("path $k road $road from ${at.x} ${at.z}"); bad += 1 } }
+            }
+            for e in w.exits { if dist(e.x, e.z, q.x, q.z) < 12.0 { dbg("path $k beside a way out"); bad += 1 } }
+            for e in w.starts { if dist(e.x, e.z, q.x, q.z) < 14.0 { dbg("path $k beside a start ${dist(e.x, e.z, q.x, q.z)}"); bad += 1 } }
+        }
+    }
+    assert bad == 0
+}
+
+test "a path takes a dodo over in a moment, with its pockets, its health and the clock, and nobody is waiting there" {
+    for k in 0..PATHS.len() {
+        for seed in 1..6u64 {
+            let s = walker(seed, PATHS[k].map, if seed == 1 { 1 } else { 9 })
+            s.mobs.clear()
+            s.at_path(k)
+            s.t = 100.0
+            s.pro.pack[0] = item(T_DUCAT, 3)
+            s.me.hp = 61.0
+            let raids = s.pro.raids
+            s.wait(80)
+            assert s.world.map == PATHS[k].map
+            s.wait(20)
+            assert s.world.map == PATHS[k].to && s.phase == .Raid
+            assert s.t > 101.4 && s.t < 102.0 && s.pro.raids == raids && s.me.hp == 61.0 && s.pro.pack[0].id == T_DUCAT
+            let q = PATHS[other_end(k)]
+            assert dist(s.me.x, s.me.z, q.ax, q.az) < 0.5 && s.path_of(0) < 0
+            assert s.mobs.len() > 8 && s.caches.len() >= s.world.spots.len() && s.barred == NONE_SHUT
+            for m in s.mobs { assert is_boss(m.kind) || dist(m.x, m.z, q.ax, q.az) > CLEAR - 1.0 }
+            for e in s.world.exits { let n = Nav.new(); assert n.route(s.world, p2(s.me.x, s.me.z), p2(e.x, e.z)).len() > 0 }
+            // Standing about where it comes out leads nowhere.
+            s.mobs.clear()
+            s.wait(200)
+            assert s.world.map == PATHS[k].to
+        }
+    }
+}
+
+test "what was left behind is found as it was, and nobody is standing by the path" {
+    for seed in 1..5u64 {
+        let s = walker(seed, 0, 9)
+        let k: u64 = if seed % 2 == 0 { 0 } else { 2 }
+        for i in 0..s.caches[3].items.len() { s.caches[3].items[i] = EMPTY }
+        s.caches[4].items[0] = item(T_PORTRAIT, 1)
+        s.open_door(0)
+        s.kegs = 0
+        s.set_kegs(1)
+        s.snuffed = 5
+        s.visited[2] = true
+        s.paid = true
+        s.mobs[0].hp = 0.0
+        s.mobs[0].mood = .Dead
+        s.mobs[1].mood = .Combat
+        s.mobs[1].hx = PATHS[k].x
+        s.mobs[1].hz = PATHS[k].z
+        let (goods, bodies, closed, today, shut, moved) = (s.goods(), s.mobs.len(), s.world.closed, s.world.today, s.barred, s.world.spots[3])
+        s.at_path(k)
+        s.cross(k)
+        assert !s.paid && !s.visited[2] && s.left.len() == 1
+        s.visited[1] = true
+        s.cross(other_end(k))
+        assert s.world.map == 0 && s.left.len() == 1 && s.left[0].map == PATHS[k].to && s.left[0].visited[0][1]
+        assert s.goods() == goods && s.mobs.len() == bodies && s.world.closed == closed && s.world.today == today && s.barred == shut
+        assert s.paid && s.visited[2] && s.doors == 1 && s.kegs == 1 && s.snuffed == 5 && s.world.spots[3].x == moved.x
+        assert s.mobs[0].mood == .Dead && s.mobs[1].mood == .Idle
+        for m in s.mobs { assert m.mood == .Dead || dist(m.x, m.z, PATHS[k].ax, PATHS[k].az) > 14.0 || dist(m.x, m.z, m.hx, m.hz) < 0.1 }
+        assert dist(s.mobs[1].x, s.mobs[1].z, PATHS[k].ax, PATHS[k].az) > 20.0
+    }
+}
+
+test "coming home counts what was seen in every place" {
+    let s = walker(3, 0, 9)
+    s.pro.proofs = 0
+    s.cross(0)
+    s.visited[4] = true
+    s.cross(1)
+    s.visited[1] = true
+    assert s.travels().len() == 2
+    s.escape()
+    assert s.phase == .Won && s.pro.proven(P_HIGH)
+    s.go_home()
+    assert s.left.len() == 0
+    s.deploy(5)
+    assert s.left.len() == 0
+}
+
+test "the reef has to be earned here too, and the first trip has no paths" {
+    let s = walker(4, SWAMP, 9)
+    s.mobs.clear()
+    s.pro.proofs = 0
+    s.at_path(4)
+    assert s.path_of(0) == 4 && s.path_halt(4) == .Unearned
+    s.wait(LONG_ENOUGH * 2)
+    assert s.world.map == SWAMP
+    s.pro.proofs = 1 << P_MAPS
+    s.wait(LONG_ENOUGH)
+    assert s.world.map == REEF
+    let f = Sim.new(1)
+    assert f.deploy_first(3)
+    f.at_path(0)
+    assert f.path_of(0) < 0
+    let room = Sim.test_room(1)
+    assert !room.has_paths()
+}
+
+test "a trip through two places is saved and played back exactly" {
+    let s = walker(6, 0, 9)
+    s.at_path(2)
+    s.wait(LONG_ENOUGH)
+    assert s.world.map == SWAMP
+    s.me.latch = true
+    let kept = s.save_text()
+    let q = Sim.new(1)
+    q.load_text(kept) catch { e => { dbg(e.why); assert false } }
+    assert q.world.map == SWAMP && q.left.len() == 1 && q.left[0].map == 0
+    let twice = q.save_text()
+    // The checksum differs if anything does, so look past it.
+    for i in 30..kept.len() { if i < twice.len() && kept.byte(i) != twice.byte(i) { dbg(kept[i - 25..i + 40].clone()); dbg(twice[i - 25..i + 40].clone()); assert false; return } }
+    q.cross(3)
+    s.cross(3)
+    assert q.world.map == 0 && q.goods() == s.goods() && q.mobs.len() == s.mobs.len() && q.world.closed == s.world.closed
+    // Taken halfway through standing in a path, so that the rest of it and the crossing are in the recording.
+    let r = walker(8, 0, 9)
+    r.at_path(0)
+    r.wait(40)
+    let .Some(again) = from_still(r.still_text()) else { assert false; return }
+    r.wait(400)
+    again.wait(400)
+    assert r.world.map == HIGH && r.print() == again.print() && again.save_text() == r.save_text()
+    // A second still, with a place left behind in it.
+    let .Some(more) = from_still(r.still_text()) else { assert false; return }
+    r.wait(200)
+    more.wait(200)
+    assert r.print() == more.print()
+}
+
+test "a save with a broken place in it is refused" {
+    let s = walker(6, 0, 9)
+    s.cross(2)
+    let ok = s.save_text()
+    for (from, to) in [("\"left\":[{\"map\":0", "\"left\":[{\"map\":6"), ("\"left\":[{\"map\":0", "\"left\":[{\"map\":1"), ("\"paid\":[false]", "\"paid\":[]")] {
+        assert ok.contains(from)
+        let cut = ok.find("{") catch { _ => 0u64 }
+        let whole = ok[cut..ok.len()].clone()
+        let body = whole.replace(from, to)
+        let q = Sim.new(1)
+        let fine = true
+        q.load_text("DODO $SAVE_VERSION ${checksum(body)} $body") catch { _ => { fine = false } }
+        assert !fine && q.phase == .Base
+    }
+}
+
+// ── together ────────────────────────────────────────────────────────────────────────────────────
+
+priv fn two_in(map: u32) -> Sim {
+    let p = new_profile()
+    p.place = map
+    p.raids = 9
+    let q = p.clone()
+    let s = Sim.new(1)
+    s.deploy_crew(77, [p, q], 0, false)
+    s.mobs.clear()
+    move s
+}
+
+priv fn Sim.stand_seat(mut s: Sim, i: u64, x: f32, z: f32) { let was = s.at; s.sit(i); s.me.x = x; s.me.z = z; s.me.px = x; s.me.pz = z; s.sit(was) }
+
+priv fn Sim.both(mut s: Sim, ticks: u32) { for _i in 0..ticks { s.tick_all([idle_intent(), idle_intent()]) } }
+
+test "friends go over together or not at all, and nobody is left lying" {
+    let s = two_in(0)
+    s.stand_seat(0, PATHS[2].x, PATHS[2].z)
+    s.both(LONG_ENOUGH)
+    assert s.world.map == 0 && s.path_halt(2) == .Waiting
+    // On the ground beside the path is near enough.
+    s.stand_seat(1, PATHS[2].x - 3.0, PATHS[2].z)
+    s.sit(1)
+    s.go_down("A test")
+    s.sit(0)
+    s.both(LONG_ENOUGH)
+    assert s.world.map == SWAMP && s.fallen(1)
+    let (a, b) = (s.spot(0), s.spot(1))
+    assert dist(a.x, a.z, b.x, b.z) < 2.0 && s.world.walkable(b.x, b.z)
+    // Whoever has nobody at the controls comes too.
+    let q = two_in(0)
+    q.away = [false, true]
+    q.stand_seat(0, PATHS[0].x, PATHS[0].z)
+    q.both(LONG_ENOUGH)
+    assert q.world.map == HIGH
+    let c = q.spot(1)
+    assert dist(c.x, c.z, PATHS[1].ax, PATHS[1].az) < 3.0
+}
+
+test "the piano stays behind, and is where it was put down" {
+    let s = two_in(0)
+    let p = s.house.piano
+    assert p.on
+    s.house.piano.ends[0] = 0
+    s.stand_seat(0, PATHS[0].x, PATHS[0].z)
+    s.stand_seat(1, PATHS[0].x, PATHS[0].z)
+    assert s.path_halt(0) == .Laden
+    s.house.piano.ends[0] = NOONE
+    s.cross(0)
+    assert !s.house.piano.on
+    s.cross(1)
+    assert s.house.piano.on && s.house.piano.x == p.x && s.house.piano.z == p.z
+}
+
+test "a copy that runs ahead waits at the edge, and every copy comes out the same" {
+    let s = two_in(0)
+    s.stand_seat(0, PATHS[2].x, PATHS[2].z)
+    s.stand_seat(1, PATHS[2].x, PATHS[2].z)
+    let ahead = s.clone()
+    ahead.ahead = true
+    ahead.both(LONG_ENOUGH)
+    assert ahead.world.map == 0
+    let other = s.clone()
+    other.sit(1)
+    other.home = 1
+    s.both(300)
+    other.both(300)
+    assert s.world.map == SWAMP && s.print() == other.print()
+    // One of them is out of it by the way back: the body is not taken along, and the other may still go.
+    s.sit(1)
+    s.die("A test")
+    s.sit(0)
+    s.stand_seat(0, PATHS[3].x, PATHS[3].z)
+    s.mobs.clear()
+    s.both(LONG_ENOUGH)
+    s.sit(1)
+    assert s.world.map == 0 && s.elsewhere()
+}

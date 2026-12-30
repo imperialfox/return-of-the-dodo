@@ -6,7 +6,7 @@ You are one bird against a company. Pick your moment, use cover, and remember th
 ## Shooting straight
 <!-- also: accuracy aim miss recoil spread steady hit hitmarker marker tick crosshair reticle red flash critical -->
 
-Steady your aim and stand still: both make your shots much tighter. Each shot kicks the reticle, so fire short bursts and let it settle. A gun in poor condition shoots wider.
+Steady your aim and stand still: both make your shots much tighter. Each shot kicks the reticle, so fire short bursts and let it settle. The reticle shows how wide a shot can go: it opens as you aim further off, quickly up close and more slowly after that. A gun in poor condition shoots wider.
 
 A shot that kills throws the body back, a little further from a shotgun, rifle or revolver. What it carried lands with it.
 
@@ -99,7 +99,7 @@ Nothing else breaks. The dark crates you can search, sandbags, logs, stone, iron
 ## Powder barrels
 <!-- also: explosive barrel exploding barrels red explode explosion keg kegs blow up shoot tnt -->
 
-A red barrel with a pale band is full of powder. Shoot it and it hisses for 0.6 seconds, then goes off like a [powder tin](items.md), hurting everyone within 4.2 metres, you included. Fire lights one too, and so does any blast, so barrels standing together go one after another. A barrel you are leaning on is safe from your own shots, though not from theirs. Plain brown barrels are only barrels, and fall apart without a bang. Staff do not know the difference, so let them come and stand beside a red one.
+A red barrel with a pale band is full of powder. Shoot it and it goes off 0.22 seconds later, like a [powder tin](items.md), hurting everyone within 4.2 metres, you included. Fire lights one too, and so does any blast, so barrels standing together go one after another. A barrel you are leaning on is safe from your own shots, though not from theirs. Plain brown barrels are only barrels, and fall apart without a bang. Staff do not know the difference, so let them come and stand beside a red one.
 
 ## Boobytraps
 <!-- also: boobytrap booby trap tripwire trip wire mine trap traps lay rope snare claymore -->

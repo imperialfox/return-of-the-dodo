@@ -1,0 +1,358 @@
+/// The tuning area (`#try-gun-tuning`): sliders for the crosshair, how wide shots go, the rounds in flight and the ring of a reload.
+/// With a mouse they stand at the right while the game goes on, so one can turn something and shoot at once. By thumb or with a
+/// controller they are a page that stops the game, behind "Sliders" in the pause menu.
+/// How things look is the player's own and goes with them into every trip. How wide shots go is a rule, so it is only turned in here.
+namespace app
+
+pub const TUNING: str = "gun-tuning"
+
+// What can be turned, by the number it is kept under. Numbers are never used again for something else: settings hold them.
+pub const F_GAP: u32 = 0
+pub const F_MOST: u32 = 1
+pub const F_LINE: u32 = 2
+pub const F_THICK: u32 = 3
+pub const F_DOT: u32 = 4
+pub const F_SHOWN: u32 = 5
+pub const F_RIM: u32 = 6
+pub const F_JUMP: u32 = 7
+pub const F_HUE: u32 = 8
+pub const F_DYE: u32 = 9
+pub const F_HIP: u32 = 20
+pub const F_ADS: u32 = 21
+pub const F_WALK: u32 = 22
+pub const F_NEAR: u32 = 23
+pub const F_CURVE: u32 = 24
+pub const F_DRIFT: u32 = 25
+pub const F_KICK: u32 = 26
+pub const F_SETTLE: u32 = 27
+pub const F_WIDE: u32 = 40
+pub const F_LONG: u32 = 41
+pub const F_HALO: u32 = 42
+pub const F_LIGHT: u32 = 43
+pub const F_RING: u32 = 60
+pub const F_BAND: u32 = 61
+pub const F_FULL: u32 = 62
+pub const F_TRACK: u32 = 63
+pub const F_GLOW: u32 = 64
+pub const F_SPREAD: u32 = 65
+pub const F_SHINE: u32 = 66
+pub const F_RING_HUE: u32 = 67
+pub const F_RING_DYE: u32 = 68
+pub const F_START: u32 = 69
+pub const F_EMPTY: u32 = 70
+
+priv fn turn(at: u32, name: str, lo: f32, hi: f32, home: f32, unit: str, bar: u32) -> (u32, art.Dial) { (at, art.Dial { name: name.clone(), lo, hi, home, unit: unit.clone(), bar }) }
+
+pub const TUNE_PAGES: [str; 4] = ["Crosshair", "Firing", "Bullets", "Reload"]
+
+/// The sliders of a page. What they stand at to begin with is the game as it comes.
+pub fn sliders(page: u64) -> Vec<(u32, art.Dial)> {
+    if page == 0 {
+        return [
+            turn(F_GAP, "Smallest gap", 0.0, 40.0, 5.0, "", 0), turn(F_MOST, "Biggest gap", 20.0, 300.0, 120.0, "", 0),
+            turn(F_LINE, "Line length", 0.0, 40.0, 9.0, "", 0), turn(F_THICK, "Line thickness", 5.0, 100.0, 24.0, "", 0),
+            turn(F_DOT, "Middle dot", 0.0, 150.0, 30.0, "", 0), turn(F_SHOWN, "Opacity", 5.0, 100.0, 65.0, "%", 0),
+            turn(F_RIM, "Dark outline", 0.0, 100.0, 55.0, "%", 0), turn(F_JUMP, "Jump when firing", 0.0, 80.0, 14.0, "", 0),
+            turn(F_HUE, "Colour", 0.0, 360.0, 40.0, "°", 1), turn(F_DYE, "How much colour", 0.0, 100.0, 0.0, "%", 0),
+        ]
+    }
+    if page == 1 {
+        return [
+            turn(F_NEAR, "Grows evenly up to", 1.0, 25.0, 6.0, " m", 0), turn(F_CURVE, "Growth after that", 0.0, 150.0, 60.0, "%", 0),
+            turn(F_HIP, "Spread, from the hip", 0.0, 250.0, 100.0, "%", 0), turn(F_ADS, "Spread, steadied", 0.0, 250.0, 100.0, "%", 0),
+            turn(F_WALK, "Spread from walking", 0.0, 250.0, 100.0, "%", 0), turn(F_DRIFT, "Kick to the side", 0.0, 250.0, 100.0, "%", 0),
+            turn(F_KICK, "Kick away from you", 0.0, 250.0, 100.0, "%", 0), turn(F_SETTLE, "Settles again", 20.0, 300.0, 100.0, "%", 0),
+        ]
+    }
+    if page == 2 {
+        return [
+            turn(F_WIDE, "Thickness", 10.0, 400.0, 100.0, "%", 0), turn(F_LONG, "Length", 10.0, 300.0, 100.0, "%", 0),
+            turn(F_HALO, "Glow round it", 0.0, 300.0, 100.0, "%", 0), turn(F_LIGHT, "Brightness", 10.0, 250.0, 100.0, "%", 0),
+        ]
+    }
+    [
+        turn(F_RING, "Size", 8.0, 90.0, 24.0, "", 0), turn(F_BAND, "Thickness", 1.0, 30.0, 5.0, "", 0),
+        turn(F_FULL, "Opacity", 5.0, 100.0, 100.0, "%", 0), turn(F_TRACK, "Dark ring behind", 0.0, 100.0, 60.0, "%", 0),
+        turn(F_RING_HUE, "Colour", 0.0, 360.0, 44.0, "°", 1), turn(F_RING_DYE, "How much colour", 0.0, 100.0, 0.0, "%", 0),
+        turn(F_GLOW, "Glow", 0.0, 1.0, 0.0, "", 0), turn(F_SPREAD, "Glow spreads", 2.0, 60.0, 12.0, "", 0), turn(F_SHINE, "Glow opacity", 5.0, 100.0, 50.0, "%", 0),
+        turn(F_START, "Starts at", 0.0, 359.0, 0.0, "°", 0), turn(F_EMPTY, "Empties instead", 0.0, 1.0, 0.0, "", 0),
+    ]
+}
+
+/// Those that are only on or off.
+priv fn flips(at: u32) -> bool { at == F_GLOW || at == F_EMPTY }
+
+/// Where a slider stands: what is kept for it, or the game's own.
+pub fn Settings.feel_of(s: Settings, at: u32, home: f32) -> f32 {
+    let i: u64 = 0
+    while i + 1 < s.feel.len() { if s.feel[i] == at.to_f32() { return s.feel[i + 1] }; i += 2 }
+    home
+}
+
+/// Keep it. The game's own is not written down, so that whoever never touched it gets a better one later.
+pub fn Settings.set_feel(mut s: Settings, at: u32, v: f32, home: f32) {
+    let out: Vec<f32> = []
+    let i: u64 = 0
+    while i + 1 < s.feel.len() { if s.feel[i] != at.to_f32() { out.push(s.feel[i]); out.push(s.feel[i + 1]) }; i += 2 }
+    if v != home { out.push(at.to_f32()); out.push(v) }
+    s.feel = move out
+}
+
+/// Only what there is a slider for, and inside its ends.
+pub fn mend_feel(was: [f32]) -> Vec<f32> {
+    let out: Vec<f32> = []
+    for page in 0..TUNE_PAGES.len() { for q in sliders(page) {
+        let i: u64 = 0
+        while i + 1 < was.len() {
+            // Written so that what is not a number fails it.
+            if was[i] == q.0.to_f32() && was[i + 1] >= q.1.lo && was[i + 1] <= q.1.hi { out.push(was[i]); out.push(was[i + 1]); break }
+            i += 2
+        }
+    } }
+    out
+}
+
+/// A colour with some of the player's own in it.
+priv fn dyed(base: u32, hue: f32, much: f32) -> u32 {
+    if much <= 0.0 { return base }
+    let own = bar_ink(1, hue / 360.0)
+    let out: u32 = 0
+    for s in [16u32, 8, 0] { out |= sim.mix(((base >> s) & 255).to_f32(), ((own >> s) & 255).to_f32(), much / 100.0).to_u32() << s }
+    out
+}
+
+/// How wide the crosshair is drawn for a ring of `r` on the glass.
+pub fn App.gap_of(a: App, r: f32) -> f32 {
+    let least = a.set.feel_of(F_GAP, 5.0)
+    sim.clampf(r, least, sim.maxf(a.set.feel_of(F_MOST, 120.0), least)) + a.sim.me.climb * a.set.feel_of(F_JUMP, 14.0)
+}
+
+/// The crosshair of somebody with a gun.
+pub fn App.cross_up(mut a: App, x: f32, y: f32, r: f32, dim: bool) {
+    let shown = a.set.feel_of(F_SHOWN, 65.0) / 100.0
+    let rim = a.set.feel_of(F_RIM, 55.0) / 100.0 * shown
+    let hex = if dim { DIM } else { dyed(CREAM, a.set.feel_of(F_HUE, 40.0), a.set.feel_of(F_DYE, 0.0)) }
+    let dot = a.set.feel_of(F_DOT, 30.0) / 10.0
+    if dot > 0.0 {
+        a.ui.fill(rect(x - dot * 0.5 - 1.0, y - dot * 0.5 - 1.0, dot + 2.0, dot + 2.0), 0x07100f, sim.minf(rim * 1.27, 1.0), dot * 0.5 + 1.0)
+        a.ui.fill(rect(x - dot * 0.5, y - dot * 0.5, dot, dot), hex, shown, dot * 0.5)
+    }
+    let l = a.set.feel_of(F_LINE, 9.0)
+    let thick = a.set.feel_of(F_THICK, 24.0) / 10.0
+    if l <= 0.0 { return }
+    for (sx, sy) in [(1.0f32, 0.0f32), (-1.0, 0.0), (0.0, 1.0), (0.0, -1.0)] {
+        let (bx, by) = (x + sx * (r + l * 0.5), y + sy * (r + l * 0.5))
+        let (bw, bh) = if sx != 0.0 { (l, thick) } else { (thick, l) }
+        a.ui.fill(rect(bx - bw * 0.5 - 1.0, by - bh * 0.5 - 1.0, bw + 2.0, bh + 2.0), 0x07100f, rim, 2.0)
+        a.ui.fill(rect(bx - bw * 0.5, by - bh * 0.5, bw, bh), hex, shown, 1.0)
+    }
+}
+
+/// The ring of a reload, `t` of the way through.
+pub fn App.reload_ring(mut a: App, x: f32, y: f32, t: f32) {
+    let r = a.set.feel_of(F_RING, 24.0)
+    let band = sim.minf(a.set.feel_of(F_BAND, 5.0), r)
+    let hex = dyed(GOLD, a.set.feel_of(F_RING_HUE, 44.0), a.set.feel_of(F_RING_DYE, 0.0))
+    let from = a.set.feel_of(F_START, 0.0) / 360.0
+    let part = sim.sat(if a.set.feel_of(F_EMPTY, 0.0) > 0.5 { 1.0 - t } else { t })
+    let track = a.set.feel_of(F_TRACK, 60.0) / 100.0
+    if track > 0.0 { a.ui.arc(x, y, r, band, 0.0, 1.0, INK, track) }
+    if a.set.feel_of(F_GLOW, 0.0) > 0.5 && part > 0.0 {
+        // Wider and wider bands on top of each other, so that it is strongest at the ring and gone at its edge.
+        let far = a.set.feel_of(F_SPREAD, 12.0)
+        let shine = a.set.feel_of(F_SHINE, 50.0) / 100.0
+        for k in 1..=8u32 {
+            let e = far * k.to_f32() / 8.0
+            a.ui.arc(x, y, r + e, sim.minf(band + e * 2.0, r + e), from, part, hex, shine * 0.24 * (1.0 - (k.to_f32() - 1.0) / 8.0))
+        }
+    }
+    a.ui.arc(x, y, r, band, from, part, hex, a.set.feel_of(F_FULL, 100.0) / 100.0)
+}
+
+/// How wide shots go by the sliders.
+pub fn Settings.aim_of(s: Settings) -> sim.Aim {
+    let of = sim.AIM
+    sim.Aim {
+        hip: of.hip * s.feel_of(F_HIP, 100.0) / 100.0, ads: of.ads * s.feel_of(F_ADS, 100.0) / 100.0, walk: of.walk * s.feel_of(F_WALK, 100.0) / 100.0,
+        drift: of.drift * s.feel_of(F_DRIFT, 100.0) / 100.0, jump: of.jump * s.feel_of(F_KICK, 100.0) / 100.0, settle: of.settle * s.feel_of(F_SETTLE, 100.0) / 100.0,
+        near: s.feel_of(F_NEAR, of.near), curve: s.feel_of(F_CURVE, 60.0) / 100.0,
+    }
+}
+
+// ── the panel ────────────────────────────────────────────────────────────────────────
+
+pub const SLIDERS_DOOR: u32 = 4005
+priv const TUNE_TABS: u32 = 4010
+priv const TUNE_HIDE: u32 = 4015
+priv const COPY_ALL: u32 = 4016
+priv const HOME_PAGE: u32 = 4017
+priv const HOME_ALL: u32 = 4018
+priv const TUNE_MORE: u32 = 4019
+priv const TUNE_ROWS: u32 = 4020
+
+pub struct Tuner {
+    pub page: u64
+    /// The half of a page that is shown where all of it does not fit.
+    half: u64
+    pub hidden: bool
+    /// Something was turned and is not written down yet.
+    dirty: bool
+    /// The mouse went down on the panel and is still held.
+    held: bool
+}
+pub fn new_tuner() -> Tuner { Tuner { page: 0, half: 0, hidden: false, dirty: false, held: false } }
+
+pub fn App.tuning(a: App) -> bool { a.trying() && a.trial == TUNING }
+
+/// Do the sliders stand beside the game now?
+priv fn App.docked(a: App) -> bool { a.tuning() && a.ui.dev == .Mouse && a.screen == .Play && a.sim.phase == .Raid }
+
+priv fn App.dock(a: App) -> Box {
+    let w: f32 = 352.0
+    let x = a.ui.w - a.ui.r - 14.0 - w
+    if a.tuner.hidden { rect(x + w - 104.0, a.ui.t + 13.0, 104.0, 38.0) } else { rect(x, a.ui.t + 13.0, w, sim.minf(a.ui.h - a.ui.t - a.ui.b - 26.0, 660.0)) }
+}
+
+/// Is the mouse at the sliders, and so not aiming? Whoever drags one off the panel still has hold of it.
+pub fn App.at_sliders(a: App) -> bool { a.docked() && (a.tuner.held || a.dock().has(a.ui.px, a.ui.py) && !(a.ui.down && !a.ui.press)) }
+
+/// Before the hands are read: what the mouse does to a slider is not also done with the gun.
+pub fn App.mind_sliders(mut a: App) {
+    if !a.docked() { a.tuner.held = false; return }
+    if a.ui.press { a.tuner.held = a.dock().has(a.ui.px, a.ui.py) }
+    if !a.ui.down && !a.ui.press { a.tuner.held = false }
+    if !a.at_sliders() { return }
+    a.pad.mouse &= ~7
+    a.pad.mouse_hits = 0
+    a.pad.zoom_by = 0.0
+}
+
+/// What the sliders say reaches the picture everywhere, and the rules in here alone.
+pub fn App.feel_it(mut a: App) {
+    a.scene.rounds = [a.set.feel_of(F_WIDE, 100.0) / 100.0, a.set.feel_of(F_LONG, 100.0) / 100.0, a.set.feel_of(F_HALO, 100.0) / 100.0, a.set.feel_of(F_LIGHT, 100.0) / 100.0]
+    if !a.tuning() { return }
+    let q = a.set.aim_of()
+    if q != a.sim.aim { a.sim.aim = q; a.tape.cut() }
+    if a.tuner.dirty && !a.ui.down { a.tuner.dirty = false; a.asks |= 2 }
+}
+
+/// Every number, with what was changed marked, to be sent.
+pub fn App.tune_text(a: App) -> str {
+    let out = "Gun tuning"
+    for page in 0..TUNE_PAGES.len() {
+        out = "$out\n${TUNE_PAGES[page]}: "
+        let first = true
+        for (at, d) in sliders(page) {
+            let v = a.set.feel_of(at, d.home)
+            let says = if flips(at) { if v > 0.5 { "on" } else { "off" } } else { "${v.to_i32()}${d.unit}" }
+            out = "$out${if first { "" } else { ", " }}${d.name} $says${if v != d.home { " (was ${if flips(at) { if d.home > 0.5 { "on" } else { "off" } } else { "${d.home.to_i32()}" }})" } else { "" }}"
+            first = false
+        }
+    }
+    out
+}
+
+/// Beside the game, for a mouse.
+pub fn App.sliders_up(mut a: App) {
+    if !a.docked() { return }
+    let b = a.dock()
+    if a.tuner.hidden { if a.ui.button(TUNE_HIDE, b, "Sliders", GOLD, true) { a.tuner.hidden = false }; return }
+    a.tune_pane(b, true)
+}
+
+/// The page that stops the game, for thumbs and controllers.
+pub fn App.tune_panel(mut a: App) {
+    let m: f32 = if a.ui.small { 8.0 } else { 18.0 }
+    let w: f32 = if a.ui.small { 390.0 } else { 430.0 }
+    let b = rect(a.ui.w - a.ui.r - m - w, a.ui.t + m, w, sim.minf(a.ui.h - a.ui.t - a.ui.b - m * 2.0, 660.0))
+    if a.ui.page != 0 { a.tuner.page = (a.tuner.page + (if a.ui.page > 0 { 1 } else { 3 })) % 4; a.tuner.half = 0; a.ui.focus = TUNE_ROWS; a.ui.clicks.push(1) }
+    let left = b.x - a.ui.l - m * 2.0
+    a.tune_show(rect(a.ui.l + m, a.ui.t + m, sim.minf(left, 330.0), 150.0))
+    a.tune_pane(b, false)
+}
+
+priv fn App.tune_pane(mut a: App, b: Box, beside: bool) {
+    a.ui.pane(b, MAIN)
+    let small = a.ui.small
+    let page = a.tuner.page
+    let (x, w) = (b.x + 10.0, b.w - 20.0)
+    let y = b.y + 8.0
+    let bar: f32 = if small { 34.0 } else { 36.0 }
+    let tw = (w - bar - 6.0) / 4.0
+    for i in 0..4u64 { if a.ui.button(TUNE_TABS + i.to_u32(), rect(x + i.to_f32() * tw, y, tw - 4.0, bar), TUNE_PAGES[i], if i == page { GOLD } else { INK2 }, true) && i != page { a.tuner.page = i; a.tuner.half = 0; return } }
+    let c = rect(b.x + b.w - 10.0 - bar, y, bar, bar)
+    let hit = a.ui.nub(if beside { TUNE_HIDE } else { 1 }, c)
+    if hit.hot { a.ui.fill(c, CREAM, 0.12, 10.0) }
+    a.ui.sym(18.0, c.x + bar * 0.5, c.y + bar * 0.5, S_CLOSE, CREAM, 0.9)
+    if hit.click { if beside { a.tuner.hidden = true } else { a.close() }; return }
+    y += bar + 8.0
+    if beside { a.tune_show(rect(x, y, w, 120.0)); y += 126.0 }
+    let foot = b.y + b.h - bar - 9.0
+    let note = if page == 1 { "Only in here. Copy all, then paste it in the chat." } else { "These stay with you in the whole game." }
+    let size: f32 = if small { 13.0 } else { 15.0 }
+    a.ui.text(BODY, a.ui.snug(BODY, size, note, w - 8.0), x + 4.0, foot - 12.0, note, LEAF, 1.0, .Left)
+    let d = sliders(page)
+    let room = foot - 24.0 - y
+    let fit = (room / (if small { 30.0 } else { 27.0 })).floor().to_u64()
+    let halves: u64 = if d.len() > fit { 2 } else { 1 }
+    let each = (d.len() + halves - 1) / halves
+    if a.tuner.half >= halves { a.tuner.half = 0 }
+    let rh = sim.minf(room / each.to_f32(), 40.0)
+    for i in a.tuner.half * each..(if (a.tuner.half + 1) * each < d.len() { (a.tuner.half + 1) * each } else { d.len() }) {
+        let (at, q) = d[i].clone()
+        let was = a.set.feel_of(at, q.home)
+        let r = rect(x, y, w, rh - 1.0)
+        let now = if flips(at) { a.ui.choice(TUNE_ROWS + at, r, q.name, ["Off", "On"], was.to_u32()).to_f32() } else { a.turn_dial(TUNE_ROWS + at, r, q, was, q.home) }
+        if now != was { a.set.set_feel(at, now, q.home); a.tuner.dirty = true }
+        y += rh
+    }
+    let n: f32 = if halves > 1 { 4.0 } else { 3.0 }
+    let fw = (w + 6.0) / n
+    if a.ui.button(COPY_ALL, rect(x, foot, fw - 6.0, bar), "Copy all", GOLD, true) { a.asks |= 1048576 }
+    if a.ui.button(HOME_PAGE, rect(x + fw, foot, fw - 6.0, bar), "Reset page", INK2, true) { for (at, q) in d { a.set.set_feel(at, q.home, q.home) }; a.tuner.dirty = true }
+    if a.ui.button(HOME_ALL, rect(x + fw * 2.0, foot, fw - 6.0, bar), if a.confirm == 1 { "Sure?" } else { "Reset all" }, if a.confirm == 1 { RED } else { INK2 }, true) { if a.confirm == 1 { a.set.feel = []; a.tuner.dirty = true; a.confirm = 0 } else { a.confirm = 1 } }
+    if halves > 1 { if a.ui.button(TUNE_MORE, rect(x + fw * 3.0, foot, fw - 6.0, bar), "More", INK2, true) { a.tuner.half = 1 - a.tuner.half } }
+}
+
+/// What the page is about, moving, so that it can be judged without a shot.
+priv fn App.tune_show(mut a: App, b: Box) {
+    a.ui.fill(b, 0x4d5b45, 0.85, 9.0)
+    let (x, y) = (b.x + b.w * 0.5, b.y + b.h * 0.5)
+    let t = a.ui.time
+    if a.tuner.page == 0 {
+        // As if somebody aimed further and further off, and back.
+        let most = b.h * 0.5 - a.set.feel_of(F_LINE, 9.0) - 4.0
+        let r = a.gap_of(sim.mix(0.0, sim.maxf(most, 8.0), 0.5 - 0.5 * (t * 1.4).cos()))
+        a.cross_up(x, y, sim.minf(r, sim.maxf(most, 8.0)), false)
+    } else if a.tuner.page == 1 { a.growth_up(b) } else if a.tuner.page == 2 {
+        // The same shares as in game/art/fx.blood, seen from the side.
+        let (wide, long, halo, light) = (a.scene.rounds[0], a.scene.rounds[1], a.scene.rounds[2], a.scene.rounds[3])
+        let l = sim.minf(100.0 * long, b.w - 40.0)
+        let at = x - l * 0.5 + ((t * 0.7).fract() - 0.5) * (b.w - l - 24.0)
+        a.ui.glow(rect(at + l - 5.0, y - 5.0, 10.0, 10.0), 0xffc860, sim.sat(0.5 * light), 5.0, sim.maxf(14.0 * halo, 0.5))
+        a.ui.fill(rect(at, y - 3.4 * wide, l, 6.8 * wide), 0xe8a53a, sim.sat(0.4 * light), 3.4 * wide)
+        a.ui.fill(rect(at, y - 1.2 * wide, l, 2.4 * wide), 0xfff0b8, sim.sat(light), 1.2 * wide)
+    } else {
+        a.cross_up(x, y, a.gap_of(9.0), true)
+        a.reload_ring(x, y, sim.minf((t / 2.2).fract() * 1.12, 1.0))
+    }
+}
+
+/// How big the ring of a shot is at each distance, with the gun in hand: gold as it is now, pale if it went on growing evenly.
+priv fn App.growth_up(mut a: App, b: Box) {
+    let far: f32 = 24.0
+    let (x, y, w, h) = (b.x + 12.0, b.y + b.h - 22.0, b.w - 24.0, b.h - 34.0)
+    let even = sim.maxf(a.sim.spread_at(0.5), 0.0001)
+    let top = sim.maxf(even * far, a.sim.spread_at(far) * far)
+    a.ui.fill(rect(x, y, w, 1.5), CREAM, 0.5, 0.0)
+    for i in 0..=72u32 {
+        let d = i.to_f32() / 72.0 * far
+        let at = x + w * d / far
+        if i % 3 == 0 { a.ui.fill(rect(at - 1.0, y - h * even * d / top - 1.0, 2.0, 2.0), CREAM, 0.55, 1.0) }
+        a.ui.fill(rect(at - 2.0, y - h * a.sim.spread_at(d) * d / top - 2.0, 4.0, 4.0), GOLD, 1.0, 2.0)
+    }
+    let here = sim.dist(a.sim.me.x, a.sim.me.z, a.sim.me.aim_x, a.sim.me.aim_z)
+    if here < far { a.ui.fill(rect(x + w * here / far - 0.75, y - h, 1.5, h), LEAF, 0.8, 0.0) }
+    for m in [0.0f32, 6.0, 12.0, 18.0, 24.0] { a.ui.text(BODY, 12.0, x + w * m / far, y + 11.0, "${m.to_u32()} m", CREAM, 0.9, if m == 0.0 { .Left } else if m == far { .Right } else { .Mid }) }
+    a.ui.text(BODY, 13.0, x, b.y + 11.0, "Ring size by distance", CREAM, 0.95, .Left)
+}

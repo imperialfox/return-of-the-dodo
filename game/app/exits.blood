@@ -35,7 +35,7 @@ pub fn App.ways_list(mut a: App) -> bool {
     for i in 1..order.len() { let j = i; while j > 0 && a.to_exit(order[j]) < a.to_exit(order[j - 1]) { let t = order[j]; order[j] = order[j - 1]; order[j - 1] = t; j -= 1 } }
     let names = sim.place_of(a.sim.world.map).ways
     let w = if small { 330.0f32 } else { 420.0 }
-    let b = rect((a.ui.w - w) * 0.5, a.ui.t + (if small { 46.0 } else { 56.0 }), w, (order.len() + (if more > 0 { 1 } else { 0 })).to_f32() * rh + 16.0)
+    let b = rect((a.ui.w - w) * 0.5, a.ui.t + (if small { 46.0 } else { 56.0 }), w, (order.len() + (if more > 0 { 1 } else { 0 })).to_f32() * rh + a.walk_count(a.sim.world).to_f32() * rh + 16.0)
     a.ui.pane(b, LESSER * k)
     let (cx, cy, _w) = a.place(a.sim.me.x, a.sim.world.y(a.sim.me.x, a.sim.me.z) + 0.6, a.sim.me.z)
     for n in 0..order.len() {
@@ -52,6 +52,18 @@ pub fn App.ways_list(mut a: App) -> bool {
         a.ui.text(BODY, size, b.x + w - 12.0, y, say, if ready { LEAF } else { CREAM }, k, .Right)
     }
     if more > 0 { a.ui.text(BODY, size, b.x + 38.0, b.y + 8.0 + (order.len().to_f32() + 0.5) * rh, unfound(more), DIM, k, .Left) }
+    // The paths to other places are not ways home, and go last.
+    let y = b.y + 8.0 + ((order.len() + (if more > 0 { 1 } else { 0 })).to_f32() + 0.5) * rh
+    for i in 0..sim.PATHS.len() {
+        let p = sim.PATHS[i]
+        if p.map != a.sim.world.map || !a.sim.has_paths() { continue }
+        let (x1, y1, _q) = a.place(p.x, a.sim.world.y(p.x, p.z) + 0.6, p.z)
+        let open = a.sim.path_earned(i)
+        a.ui.dart(b.x + 20.0, y, 8.5, sim.PI - (x1 - cx).atan2(y1 - cy), if open { TRAIL_BLUE } else { RED }, k)
+        a.ui.text(HEAD, size, b.x + 38.0, y, sim.path_name(i), CREAM, k, .Left)
+        a.ui.text(BODY, size, b.x + w - 12.0, y, "${if open { "" } else { "chart, " }}${sim.dist(p.x, p.z, a.sim.me.x, a.sim.me.z).to_u32()} m", CREAM, k * 0.95, .Right)
+        y += rh
+    }
     true
 }
 
