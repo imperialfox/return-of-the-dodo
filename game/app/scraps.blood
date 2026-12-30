@@ -103,8 +103,8 @@ pub fn App.scraps_on(mut a: App, dt: f32) {
     a.scraps.heard += 1
 }
 
-priv const NOTEPAPER: u32 = 0xefe4c4
-priv const WRITING: u32 = 0x33291f
+const NOTEPAPER: u32 = 0xefe4c4
+const WRITING: u32 = 0x33291f
 
 /// The card over what is being read, and the words over whoever is talking to itself.
 pub fn App.scraps_up(mut a: App) {
@@ -127,7 +127,9 @@ pub fn App.scraps_up(mut a: App) {
 }
 
 /// A few words on a slip, its foot at `y`, two or three lines at most, kept inside the picture and clear of the messages and of the dodo.
-priv fn App.slip(mut a: App, x: f32, y: f32, say: str, size: f32, back: u32, solid: f32, ink: u32, k: f32) {
+fn App.slip(mut a: App, x: f32, y: f32, say: str, size: f32, back: u32, solid: f32, ink: u32, k: f32) {
+    // Every line of a note or of somebody's mutterings may be muted.
+    if say.len() == 0 { return }
     let pad: f32 = 11.0
     let whole = a.ui.width(BODY, size, say)
     let most: f32 = if a.ui.small { 250.0 } else { 310.0 }

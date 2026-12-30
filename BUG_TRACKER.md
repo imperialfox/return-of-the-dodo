@@ -11,6 +11,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| With the right line muted in the Words tab, a rope trap could be laid with no rope, against a wall or a fifth time, and a muted note, mutter or piece of advice showed as an empty card | Whether a trap may be laid was answered with the words that say why not, and no words meant yes. A reason is now a reason even when its line is muted. Nothing is muted yet, so nobody has met this |
 | In dev mode's builder, a change to one of the swamp's outermost mangroves, or a path or a round of staff carried near the edge of the map, was gone at the next visit | What comes back from storage may lie at most 70 metres out, but the swamp's trees stand up to 79 metres out, and carrying something could push its corners further still. The limit is 100 now, corners are kept within it, and parts of a stamp that would lie off the map are not laid |
 | With "As it was" on, something could be taken in hand in the builder and then not be put down | Nothing goes down on the map as it was, and choosing a new thing did not go back to the draft |
 | Whoever fell on a shared trip and watched the others could be left watching a dodo that only stood there, because its player had gone home | A dodo whose player has left counts as still on the trip, for when they come back. Only those with somebody there are watched now, and with none left the last page comes back by itself |
