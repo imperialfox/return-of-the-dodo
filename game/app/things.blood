@@ -1,0 +1,163 @@
+/// What everything in the world is called when somebody points at it: for dev mode, whose pins have to tell a builder exactly what is meant.
+namespace app
+
+/// Something that can be pointed at, and how to find it again in the code.
+pub struct Thing {
+    pub what: str
+    /// What it is to the program: `prop Palm`, `model 512`, `enemy 2`, `cache 0`, `door 1`, `building 3`, `ground 2`.
+    pub kind: str
+    pub x: f32, pub y: f32, pub z: f32
+    /// Roughly how wide and how tall it is, metres.
+    r: f32, h: f32
+    /// What is asked for first when several lie under the pointer: 0 what the rules know, 1 what is only for show, 2 a building, 3 the ground.
+    class: u32
+    /// How far the pointer is from it, in units of the screen.
+    off: f32
+}
+
+/// Every kind of thing a map is furnished with: its name in the code, in plain words, how wide from the middle and how tall.
+pub fn prop_words(k: sim.PropKind) -> (str, str, f32, f32) {
+    match k {
+        .Palm => ("Palm", "Palm", 0.9, 5.0), .Tree => ("Tree", "Tree", 1.5, 4.6), .Ebony => ("Ebony", "Ebony tree", 1.5, 5.0), .Filao => ("Filao", "Filao tree", 1.1, 6.0),
+        .Bush => ("Bush", "Bush", 0.8, 1.1), .Fern => ("Fern", "Fern", 0.6, 0.7), .Rock => ("Rock", "Rock", 0.7, 0.8), .Basalt => ("Basalt", "Basalt column", 1.0, 2.6),
+        .Cane => ("Cane", "Sugar cane", 0.5, 2.2), .Crate => ("Crate", "Crate", 0.6, 0.9), .CrateStack => ("CrateStack", "Stack of crates", 0.9, 1.8), .Barrel => ("Barrel", "Barrel", 0.5, 1.0),
+        .Sandbag => ("Sandbag", "Sandbags", 1.0, 0.8), .Fence => ("Fence", "Fence", 1.0, 1.0), .CartWreck => ("CartWreck", "Broken cart", 1.4, 1.2), .Boat => ("Boat", "Boat", 1.6, 1.0),
+        .Lamp => ("Lamp", "Lantern", 0.3, 2.2), .Sign => ("Sign", "Sign", 0.6, 1.7), .Table => ("Table", "Table", 0.9, 0.9), .Bed => ("Bed", "Bed", 1.1, 0.7),
+        .Shelf => ("Shelf", "Shelf", 0.9, 2.0), .Crusher => ("Crusher", "Cane crusher", 1.7, 2.2), .Vat => ("Vat", "Vat", 1.2, 1.5), .Chimney => ("Chimney", "Chimney", 1.4, 8.0),
+        .Locker => ("Locker", "Locker", 0.5, 1.8), .Strongbox => ("Strongbox", "Strongbox", 0.5, 0.7), .Drawer => ("Drawer", "Drawers", 0.6, 1.0), .Workbench => ("Workbench", "Workbench", 1.1, 1.1),
+        .Chest => ("Chest", "Chest", 0.7, 0.8), .Bell => ("Bell", "Bell", 0.6, 2.2), .Jetty => ("Jetty", "Jetty", 2.0, 0.5), .Pirogue => ("Pirogue", "Pirogue", 1.8, 0.8),
+        .Culvert => ("Culvert", "Culvert", 1.4, 1.6), .Rug => ("Rug", "Rug", 1.2, 0.1), .Stove => ("Stove", "Stove", 0.6, 1.4), .Traveller => ("Traveller", "Traveller's palm", 1.2, 4.6),
+        .Stump => ("Stump", "Stump", 0.5, 0.6), .Barrier => ("Barrier", "Barrier", 1.5, 1.1), .Tent => ("Tent", "Tent", 1.8, 2.0), .Flag => ("Flag", "Flag", 0.4, 3.6),
+        .NestBed => ("NestBed", "Nest", 1.0, 0.6), .Cart => ("Cart", "Cart", 1.4, 1.3), .Counter => ("Counter", "Counter", 1.2, 1.1), .Board => ("Board", "Notice board", 0.9, 1.8),
+        .Hatch => ("Hatch", "Hatch", 0.9, 0.4), .Cabinet => ("Cabinet", "Cabinet", 0.6, 1.8), .Remains => ("Remains", "Remains", 0.7, 0.4), .Bridge => ("Bridge", "Bridge", 2.0, 0.8),
+        .Logs => ("Logs", "Logs", 1.3, 0.9), .Mast => ("Mast", "Mast", 0.6, 8.0), .Wreck => ("Wreck", "Wreck", 2.2, 2.0), .Flume => ("Flume", "Flume", 1.5, 2.4),
+        .Bow => ("Bow", "The ship's bow", 4.0, 5.0), .Half => ("Half", "The ship's other half", 4.0, 5.0), .Spar => ("Spar", "Spar", 2.4, 0.8), .Cannon => ("Cannon", "Cannon", 1.0, 0.9),
+        .Boardwalk => ("Boardwalk", "Boardwalk", 1.5, 0.4), .Mangrove => ("Mangrove", "Mangrove", 1.5, 4.0), .Knees => ("Knees", "Mangrove roots", 0.7, 0.6), .Stubble => ("Stubble", "Cut cane", 0.5, 0.3), .Sheaf => ("Sheaf", "Sheaf of cane", 0.6, 1.2),
+    }
+}
+
+priv const GROUND: [str; 8] = ["Ground", "Road", "Sand", "Stone floor", "Field", "Water", "Boards", "Ground"]
+
+/// The place by name: the island, and the corner of it if that has one.
+pub fn App.place_name(a: App, x: f32, z: f32) -> str {
+    let m = a.sim.world.map
+    let whole = if sim.is_region(m) { "The ${sim.place_of(m).name}" } else if m == 1 { "The Nest" } else if m == sim.MILL { "The Old Mill" } else { "The test room" }
+    let k = a.sim.world.zone(x, z)
+    if k >= 0 { "$whole, ${a.sim.world.zones[k.to_u64()].name}" } else { whole }
+}
+
+/// The point of the ground under a spot of the screen.
+pub fn App.ground_at(a: App, px: f32, py: f32) -> sim.P2 {
+    let (sx, sy) = (px / a.ui.w * 2.0 - 1.0, 1.0 - py / a.ui.h * 2.0)
+    let q = a.scene.pick(sx, sy, 0.0)
+    for _i in 0..3u32 { q = a.scene.pick(sx, sy, a.sim.world.y(q.x, q.z)) }
+    q
+}
+
+/// How far a spot of the screen is from something upright, less half its width.
+priv fn App.off_by(a: App, px: f32, py: f32, x: f32, y: f32, z: f32, r: f32, h: f32) -> f32 {
+    let (x0, y0, w0) = a.place(x, y, z)
+    let (x1, y1, w1) = a.place(x, y + h, z)
+    if w0 <= 0.0 || w1 <= 0.0 { return 9999.0 }
+    let (dx, dy) = (x1 - x0, y1 - y0)
+    let l = dx * dx + dy * dy
+    let t = if l < 0.01 { 0.0 } else { sim.sat(((px - x0) * dx + (py - y0) * dy) / l) }
+    sim.dist(px, py, x0 + dx * t, y0 + dy * t) - r * a.scene.metre(a.ui.h)
+}
+
+/// How far off the pointer may be from a thing and still mean it.
+priv const SLACK: f32 = 5.0
+/// How many of them are offered, with the ground always the last.
+priv const OFFERED: u64 = 5
+
+/// Whatever lies under a spot of the screen, the likeliest first.
+pub fn App.things_at(a: App, px: f32, py: f32) -> Vec<Thing> {
+    let g = a.ground_at(px, py)
+    let all: Vec<Thing> = []
+    // What stands nearer to the camera than the ground behind it is found by looking wide enough.
+    let wide: f32 = 9.0
+    let (mx, mz) = (a.sim.me.x, a.sim.me.z)
+    let my = a.sim.world.y(mx, mz)
+    let mine = a.off_by(px, py, mx, my, mz, 0.45, 1.2)
+    if mine < SLACK { all.push(Thing { what: "The dodo", kind: "dodo", x: mx, y: my, z: mz, r: 0.45, h: 1.2, class: 0, off: mine }) }
+    for i in 0..a.sim.mobs.len() {
+        let (x, z, k) = (a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].kind)
+        if a.sim.mobs[i].mood == .Dead || (x - g.x).abs() > wide || (z - g.z).abs() > wide { continue }
+        let y = a.sim.world.y(x, z)
+        let off = a.off_by(px, py, x, y, z, 0.5, 1.4)
+        if off < SLACK { all.push(Thing { what: foe_name(k), kind: "enemy $k", x, y, z, r: 0.5, h: 1.4, class: 0, off }) }
+    }
+    for c in a.sim.caches {
+        if (c.x - g.x).abs() > wide || (c.z - g.z).abs() > wide { continue }
+        let y = a.sim.world.y(c.x, c.z)
+        let off = a.off_by(px, py, c.x, y, c.z, 0.6, 0.9)
+        if off < SLACK { all.push(Thing { what: "${CACHE_NAMES[c.kind.to_u64()]} to search", kind: "cache ${c.kind}", x: c.x, y, z: c.z, r: 0.6, h: 0.9, class: 0, off }) }
+    }
+    for d in a.sim.world.doors {
+        if (d.x - g.x).abs() > wide || (d.z - g.z).abs() > wide { continue }
+        let y = a.sim.world.y(d.x, d.z)
+        let off = a.off_by(px, py, d.x, y, d.z, 1.0, 2.2)
+        if off < SLACK { all.push(Thing { what: "Door of the ${sim.DOOR_NAMES[d.name().to_u64()]}", kind: "door ${d.name()}", x: d.x, y, z: d.z, r: 1.0, h: 2.2, class: 0, off }) }
+    }
+    let near: Vec<sim.P2> = []
+    for q in a.sim.world.props {
+        if (q.x - g.x).abs() > wide || (q.z - g.z).abs() > wide { continue }
+        near.push(sim.p2(q.x, q.z))
+        let (code, what, r, h) = prop_words(q.kind)
+        let y = a.sim.world.y(q.x, q.z)
+        let off = a.off_by(px, py, q.x, y, q.z, r * q.s, h * q.s)
+        if off < SLACK { all.push(Thing { what: move what, kind: "prop $code", x: q.x, y, z: q.z, r: r * q.s, h: h * q.s, class: 0, off }) }
+    }
+    // Grass, pots along a wall and whatever lies about indoors: only the picture knows them, so they go by the number of their model.
+    for q in a.scene.stills {
+        if (q.x - g.x).abs() > 3.0 || (q.z - g.z).abs() > 3.0 { continue }
+        let known = false
+        for p in near { if (p.x - q.x).abs() < 0.02 && (p.z - q.z).abs() < 0.02 { known = true; break } }
+        if known { continue }
+        let y = a.sim.world.y(q.x, q.z)
+        let r = sim.minf(q.reach * 0.3, 0.5)
+        let off = a.off_by(px, py, q.x, y, q.z, r, r)
+        if off < SLACK { all.push(Thing { what: "Small decoration, model ${q.mesh}", kind: "model ${q.mesh}", x: q.x, y, z: q.z, r, h: r, class: 1, off }) }
+    }
+    for i in 0..a.sim.world.buildings.len() {
+        let b = a.sim.world.buildings[i]
+        let top = a.scene.pick(px / a.ui.w * 2.0 - 1.0, 1.0 - py / a.ui.h * 2.0, a.sim.world.y((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5) + b.h)
+        let on = g.x > b.x0 - 0.3 && g.x < b.x1 + 0.3 && g.z > b.z0 - 0.3 && g.z < b.z1 + 0.3
+        if !on && !(top.x > b.x0 && top.x < b.x1 && top.z > b.z0 && top.z < b.z1) { continue }
+        let (x, z) = ((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
+        all.push(Thing { what: "Building ${i + 1}", kind: "building $i", x, y: a.sim.world.y(x, z), z, r: (b.x1 - b.x0) * 0.5, h: b.h, class: 2, off: 0.0 })
+    }
+    let out: Vec<Thing> = []
+    while out.len() + 1 < OFFERED && all.len() > 0 {
+        let best: u64 = 0
+        for i in 1..all.len() { if all[i].class < all[best].class || all[i].class == all[best].class && all[i].off < all[best].off { best = i } }
+        let .Some(t) = all.try_remove(best) else { break }
+        out.push(move t)
+    }
+    let s = a.sim.world.surface(g.x, g.z)
+    out.push(Thing { what: "${GROUND[(if s < 8 { s } else { 0 }).to_u64()]}, just here", kind: "ground $s", x: g.x, y: a.sim.world.y(g.x, g.z), z: g.z, r: 0.0, h: 0.0, class: 3, off: 0.0 })
+    out
+}
+
+/// Does something that was pinned still stand where it stood? Enemies, containers and bare ground are never missed.
+pub fn App.still_there(a: App, kind: str, x: f32, z: f32) -> bool {
+    if kind.starts_with("prop ") {
+        for q in a.sim.world.props { if (q.x - x).abs() < 0.3 && (q.z - z).abs() < 0.3 { let (code, _what, _r, _h) = prop_words(q.kind); if kind == "prop $code" { return true } } }
+        return false
+    }
+    if kind.starts_with("building ") {
+        for b in a.sim.world.buildings { if ((b.x0 + b.x1) * 0.5 - x).abs() < 0.3 && ((b.z0 + b.z1) * 0.5 - z).abs() < 0.3 { return true } }
+        return false
+    }
+    true
+}
+
+/// A menu by the name somebody would call it.
+pub fn screen_name(s: Screen) -> str {
+    match s {
+        .Play => "On the screen while playing", .Title => "Title", .Bag => "Inventory", .Trade => "Trader", .Bench => "Workbench", .Board => "Errand board", .Hatch => "Hatch", .Nest => "Nest", .Map => "Map", .Pause => "Pause menu",
+        .Settings => "Settings", .Help => "Help", .Over => "End of the trip", .Lab => "Test room menu", .Keys => "Keys", .Credits => "Credits", .Wiki => "Wiki", .Crew => "Friends", .Wrong => "That felt wrong", .Shelf => "Trips and saves",
+        .Ship => "Ship", .Story => "Story", .Proofs => "Proof of life", .Sight => "Make it easier", .About => "About an item", .Shift => "Shifts", .Glass => "Looking-glass", .Line => "Command line", .Graphics => "Graphics", .Ferry => "Moving a save",
+        .Ropes => "First trip", .Log => "Ship's Log", .Photo => "Photo mode", .Colour => "Colour grade", .Dev => "Dev mode", .Tune => "Sliders",
+    }
+}

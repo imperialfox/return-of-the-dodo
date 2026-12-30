@@ -65,3 +65,16 @@ fn Scene.posed(c: Scene, usual: f32) -> f32 { let k = c.studio.look; if k == 0 |
 
 /// How far up the picture the ground goes on for a camera this low, as a share of how far back it stands.
 fn reach_up(pitch: f32) -> f32 { let t = sim.maxf(pitch - HALF_LENS, 0.09); pitch.sin() * t.cos() / t.sin() - pitch.cos() + 0.12 }
+
+/// The same camera let loose over the whole map, for dev mode: lit everywhere, the roof off whatever it hangs over, and the colours of the place below it
+/// rather than of where the dodo stands. The world's own clock stands still meanwhile, so what eases here goes by the picture's.
+pub fn Scene.scout(mut c: Scene, w: sim.World, dt: f32) {
+    let (x, z) = (c.studio.x, c.studio.z)
+    c.adrift = true
+    c.fly_x = x
+    c.fly_z = z
+    c.feel(w, x, z, dt)
+    if w.map == sim.MILL { return }
+    let here = w.inside(x, z)
+    for i in 0..c.roofs.len() { c.roofs[i] = sim.mix(c.roofs[i], if here == i.to_i32() { 0.0 } else { 1.0 }, sim.ease(9.0, dt)) }
+}

@@ -10,14 +10,15 @@ import { Gauge } from './gauge.js';
 import { Tape, Meter } from './tape.js';
 import { Shelf } from './shelf.js';
 import { Ferry } from './ferry.js';
+import { Pins } from './pins.js';
 import { Store, download, pickFile } from './store.js';
 
 const $ = (id) => document.getElementById(id);
 const canvas = $('game'), probe = $('safe');
 const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
-const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, FERRY = 31, TEXT = new Set([2, 3, 13, WIKI, WRONG, SHELF, LINE, FERRY]); // the screens that have a text box, now and then or always
-const NAME = ['Name', 'Find something in the stash'], ASKS = { 2: NAME, 3: NAME, 13: ['Name: rifle, bandage, scope', 'Find an item'], [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [FERRY]: ['Code', 'The code from the other device'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
+const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, FERRY = 31, DEV = 36, TEXT = new Set([2, 3, 13, WIKI, WRONG, SHELF, LINE, FERRY, DEV]); // the screens that have a text box, now and then or always
+const NAME = ['Name', 'Find something in the stash'], ASKS = { [DEV]: ['What should change? Type it, or dictate', 'Comment on this pin'], 2: NAME, 3: NAME, 13: ['Name: rifle, bandage, scope', 'Find an item'], [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [FERRY]: ['Code', 'The code from the other device'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
 const OWN = 10000, KIN = 20000, OF_DODO = [[50, 62], [89, 98], [600, 636]].flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => a + i)); // its models, with what it wears: see game/art/models.blood
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
@@ -65,7 +66,7 @@ class Host {
     await this.dressUp((v) => bar(0.08 + v * 0.92));
     this.watch();
     this.reach();
-    this.last = this.loaded = performance.now(); this.due = 0; this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); this.ferry = new Ferry(this); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
+    this.last = this.loaded = performance.now(); this.due = 0; this.afresh(); this.gauge = new Gauge(this); this.note(() => this.gauge.listen(canvas)); this.meter = new Meter(); this.shelf = new Shelf(this); this.ferry = new Ferry(this); this.pins = new Pins(this); await this.pins.load(); try { this.tape = new Tape(this); this.tape.listen(canvas, this.ask); } catch (e) { console.warn('no recording', e); this.tape = null; } this.ready = true;
     this.tryOut(); addEventListener('hashchange', () => this.tryOut());
     document.body.classList.add('ready');
     if (!params.has('still')) requestAnimationFrame((t) => this.loop(t));
@@ -166,6 +167,7 @@ class Host {
       else if (document.fullscreenEnabled) document.documentElement.requestFullscreen({ navigationUI: 'hide' }).then(() => screen.orientation?.lock?.('landscape')).catch(() => {});
       else this.say(5);
     }
+    if (asks & 4194304) this.pins.obey(JSON.parse(this.take(18)));
     if (asks & 2097152) this.post?.act(this.take(15));
     if (asks & 64) this.post?.open();
     if (asks & 128) this.post?.go();
@@ -265,7 +267,7 @@ class Host {
   lend(dev) {
     const [x, y, w, h, size, on, rev] = this.g.floats('ask', 11, 16).data, q = this.ask;
     if (!!on !== !!this.asking) {
-      this.asking = !!on; q.classList.toggle('on', !!on);
+      this.asking = !!on; q.maxLength = this.state[0] === DEV ? 600 : 80; q.classList.toggle('on', !!on);
       // A phone's keyboard hides half the screen, so there it waits to be tapped.
       if (!on) { q.blur(); window.scrollTo(0, 0); } else if (dev === 0) q.focus({ preventScroll: true });
     }

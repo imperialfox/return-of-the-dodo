@@ -140,6 +140,19 @@ Choose Photograph in the pause menu, or type `/photo`. The world holds still for
 
 A shared trip has no photo mode, because the others would not hold still.
 
+## Dev mode
+<!-- also: dev devmode inspector inspectormode fly flying around map pin pins pinning comment comments tag tags point send to claude feedback change move this remove look around -->
+
+For whoever builds the game, so only the owner of the page gets in. Type `/dev` and everything holds still while you fly anywhere, seeing the whole island and everybody on it. Type it again, or press Done, and you are back with the dodo.
+
+- **Fly:** W A S D or the arrows, faster with Shift. The wheel zooms, Q and E turn, and the right mouse button drags the ground along. On a phone drag and pinch. On a controller the sticks fly and turn, and the shoulder buttons zoom.
+- **Pin:** click or tap anything. Say what it is about, give it a tag, and type or dictate a comment. Each pin keeps a picture. One with neither tag nor comment is not kept.
+- **Menus:** the ] key freezes whatever menu is open, and a click then pins a button instead of pressing it. Once you have used dev mode on a phone, every menu has a small Pin button for this. If the bar is in the way, tap its words and it moves to the other edge.
+- **The list:** L or Pins shows them all, by place and by what has become of them. Pins close together share one bubble. If a thing is no longer where you pinned it, the pin says so.
+- **Send:** hands over every open pin and copies one line to paste to Claude. "Copy in words" gives you all of them as text instead. `/dev send` does it from the command line.
+
+Pins stay on this device, through reloads and updates, and half a comment is kept too. Nothing leaves it until you press Send. There is no dev mode on a shared trip, because the others would not hold still.
+
 ## The live readout
 <!-- also: show fps counter frame rate ping latency monitor overlay -->
 
