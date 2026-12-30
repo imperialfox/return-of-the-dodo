@@ -465,3 +465,23 @@ pub fn Sim.spied(s: Sim) -> f32 {
     }
     most
 }
+
+// ── tall cane ────────────────────────────────────────────────────
+
+/// How far off anybody at all makes out a dodo in standing cane, in metres: still, creeping, walking and running.
+pub const THICK_STILL: f32 = 2.0
+pub const THICK_CREEP: f32 = 3.0
+pub const THICK_WALK: f32 = 4.0
+pub const THICK_RUN: f32 = 6.0
+/// And this much further for whoever has it in sight already.
+pub const THICK_KEEP: f32 = 1.0
+/// A noise as loud as this, which only guns and worse make, shows everybody where to look for about a second.
+const BANG: f32 = 20.0
+
+/// Does the cane close round the dodo, with nobody able to see in from outside?
+pub fn Sim.in_thick(s: Sim) -> bool { s.me.loud < BANG && s.world.in_cane(s.me.x, s.me.z) }
+
+/// How far off the dodo is made out in there, as it moves now.
+pub fn Sim.thicket(s: Sim) -> f32 {
+    if s.me.vx * s.me.vx + s.me.vz * s.me.vz < 0.3 { THICK_STILL } else if s.me.sneak { THICK_CREEP } else if s.me.sprint { THICK_RUN } else { THICK_WALK }
+}

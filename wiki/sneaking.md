@@ -25,13 +25,21 @@ The ground has opinions about your feet, and shares them.
 - Water slows you by more than a quarter.
 
 ## What they see
-<!-- also: vision sight spot detect notice meter eye cane grass dusk dark night fan fans cone cones lines when i crouch zoom out camera further -->
+<!-- also: vision sight spot detect notice meter eye cane grass tall long bushes vignette dusk dark night fan fans cone cones lines when i crouch zoom out camera further -->
 
 They see what is in front of them. Creeping makes you about a third as easy to spot as walking, and running makes you easier. Come straight at a clerk by day and it is sure of you at about 11 metres if you walk, and about 6 if you creep. Dusk and bad weather help you too.
 
 While you creep, hide or wear a clerk's coat, you see more than twice as far round you, and a fan on the ground shows which way everybody in sight is looking and how far they would make you out where you stand. It shrinks when you creep or step into the dark. Red means they are looking at you, and green that they take you for a clerk. Anybody within 28 metres whom you cannot see is a small ring, with a tail that points where they look.
 
-Tall cane is the best place to hide. Walking through it you are hard to see, and standing still in it you nearly vanish unless they are close enough to trip over you.
+Tall cane is the best place to hide, even from somebody who is chasing you. The edges of the picture darken while you are in it, and nobody sees far:
+
+- Stand still, and they have to come within 2 metres.
+- Creep, and it is 3 metres. Walk, and it is 4. Run, and it is 6.
+- Whoever has you in sight keeps you a metre further than that.
+- Fire a gun and everybody sees where you are for about a second, unless there is a corn cob on it.
+- The paths through it hide nobody.
+
+The fans show this without creeping, also for whoever is fighting you, and even behind your back for whoever is after you. Red still means they are looking at you: get out of the fan, then stop. They search the way they saw you run, so turn off once you are in.
 
 Offices and stores are the Company's own. Anybody who sees you in one makes up their mind a third faster.
 
