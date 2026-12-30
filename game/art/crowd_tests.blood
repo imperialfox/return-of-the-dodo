@@ -1,0 +1,60 @@
+/// Who is drawn in full in a crowd.
+namespace art
+
+/// This many in a line to one side, 8 cm apart, and a picture of them.
+priv fn herd(n: u32, kind: u32) -> (sim.Sim, Scene) {
+    let s = sim.Sim.new(5)
+    s.deploy(5)
+    s.mobs.clear()
+    for i in 0..n { let x = s.me.x + 1.0 + i.to_f32() * 0.08; s.add_mob(kind, x, s.me.z, x, s.me.z, 1.0, 0) }
+    for i in 0..s.mobs.len() { s.mobs[i].shown = 1.0 }
+    let c = Scene.new()
+    c.detail = 3
+    c.build(mut s, 1.0, 0.016, 0.0, 0.0)
+    (s, c)
+}
+priv fn lean(c: Scene) -> u32 { let n: u32 = 0; for q in c.lean { if q { n += 1 } }; n }
+
+test "a small crowd is all in full, and in a big one the nearest are" {
+    let (_s, few) = herd(18, sim.CLERK)
+    assert lean(few) == 0
+    let (s, c) = herd(70, sim.CLERK)
+    assert lean(c) > 30 && lean(c) < 60
+    // In order: once one is plain, so is everybody behind it.
+    let was = false
+    for q in c.lean { assert q || !was; was = q }
+    assert !c.plain_foes
+    // Late pictures: fewer in full.
+    let n = lean(c)
+    c.tight = true
+    c.build(mut s, 1.0, 0.016, 0.0, 0.0)
+    assert lean(c) > n
+    // The crowd thins, and everybody is back in full.
+    s.mobs.truncate(10)
+    c.tight = false
+    c.build(mut s, 1.0, 0.016, 0.0, 0.0)
+    assert !c.lean[0] && !c.lean[9]
+}
+
+test "a boss and a boar are always in full" {
+    let (_s, c) = herd(60, sim.BOAR)
+    assert lean(c) == 0
+    let (_t, d) = herd(60, sim.FACTOR)
+    assert lean(d) == 0
+}
+
+test "nobody at the edge changes back and forth" {
+    let (s, c) = herd(70, sim.CLERK)
+    let before = c.lean.clone()
+    for k in 0..20u32 {
+        for i in 0..s.mobs.len() { let q = if k % 2 == 0 { 0.2 } else { -0.2 }; s.mobs[i].x += q; s.mobs[i].px = s.mobs[i].x }
+        c.build(mut s, 1.0, 0.016, 0.0, 0.0)
+    }
+    let changed: u32 = 0
+    let now = c.lean.clone()
+    for i in 0..now.len() { if now[i] != before[i] { changed += 1 } }
+    for i in 0..s.mobs.len() { s.mobs[i].x += 0.2; s.mobs[i].px = s.mobs[i].x }
+    c.build(mut s, 1.0, 0.016, 0.0, 0.0)
+    for i in 0..now.len() { assert c.lean[i] == now[i] }
+    assert changed < 15
+}

@@ -1,0 +1,42 @@
+/// Who is drawn in full when there are many of them. The nearest are; those behind have under half of the triangles and none of the small mends.
+/// Nobody is left out, and the rules never know. In a small crowd everybody is drawn in full, and so always is a boss or a boar: the plain boar has a torn edge to its saddlecloth.
+namespace art
+
+/// How many are drawn in full, by graphics level from Balanced up. Fewer when pictures come late.
+priv const IN_FULL: [u32; 4] = [14, 20, 36, 60]
+/// Metres past the edge of the full ones before anybody changes, so that nobody at the edge flickers.
+priv const SLACK: f32 = 0.7
+/// The rings they are counted in, half a metre wide.
+priv const RINGS: u32 = 80
+
+fn Scene.in_full(c: Scene) -> u32 {
+    let n = IN_FULL[(if c.detail < 3 { 0u64 } else if c.detail > 4 { 3 } else { c.detail.to_u64() - 2 })]
+    if c.tight { n / 2 } else { n }
+}
+
+fn away(m: sim.Mob, px: f32, pz: f32) -> f32 { ((m.x - px) * (m.x - px) + (m.z - pz) * (m.z - pz)).sqrt() }
+
+/// How far from the dodo the full ones reach.
+fn reach_of(rings: Vec<u32>, most: u32) -> f32 {
+    let n: u32 = 0
+    for k in 0..rings.len() { n += rings[k]; if n > most { return k.to_f32() * 0.5 } }
+    1000.0
+}
+
+fn Scene.thin_out(mut c: Scene, s: sim.Sim, px: f32, pz: f32) {
+    // One that has just come starts as a full one, and changes at once if it stands far back: it is still climbing in.
+    while c.lean.len() < s.mobs.len() { c.lean.push(false) }
+    if c.plain_foes { return }
+    let rings = Vec.filled<u32>(RINGS.to_u64(), 0)
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i]
+        if m.shown <= 0.02 || !c.visible(m.x, m.z, 2.0) { continue }
+        rings[sim.minf(away(m, px, pz) * 2.0, RINGS.to_f32() - 1.0).to_u64()] += 1
+    }
+    let reach = reach_of(rings, c.in_full())
+    for i in 0..s.mobs.len() {
+        let m = s.mobs[i]
+        let d = away(m, px, pz)
+        c.lean[i] = !sim.is_boss(m.kind) && !sim.tusked(m.kind) && d > (if c.lean[i] { reach - SLACK } else { reach + SLACK })
+    }
+}
