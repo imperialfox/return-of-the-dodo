@@ -282,6 +282,11 @@ fn World.passable(w: World, mut n: Nav, at: P2) -> bool {
 /// The island for this trip. If a closed road ever cut something off, it is open after all.
 pub fn Sim.lay_out(mut s: Sim, seed: u64, start: u64) {
     let at = s.world.starts[start]
+    s.lay_out_at(seed, at)
+}
+
+/// The same for somebody who comes in anywhere else.
+fn Sim.lay_out_at(mut s: Sim, seed: u64, at: P2) {
     s.world.rearrange(seed, at)
     if s.world.closed == ALL_OPEN || s.world.passable(mut s.nav, at) { return }
     let map = s.world.map

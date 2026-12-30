@@ -12,7 +12,7 @@ const argv = process.argv.slice(2), has = (n) => argv.includes(`--${n}`), opt = 
 const ALL = ['mouse', 'touch', 'pad'], S = {};
 /** A suite: seconds for one run on GitHub's machines, four at a time (a thread's own machine takes about a third), the ways it can be run, and what it needs. `looks`: it measures its pictures, so all are drawn; `alone`: it keeps real time, so a busy machine makes it fail falsely. */
 const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split(' ')) S[n] = { s, ways, ...more }; };
-suite('about again chores compare find jobs keep loan loot marks roam sight vitals graphics ferry log', 15); suite('deck', 30, ['']); suite('hatch', 20); suite('photo colour dev', 25); suite('line', 35); suite('home', 40); suite('zoom', 32);
+suite('about again chores compare find jobs keep loan loot marks roam sight vitals graphics ferry log', 15); suite('deck', 30, ['']); suite('hatch', 20); suite('paths', 60); suite('photo colour dev', 25); suite('line', 35); suite('home', 40); suite('zoom', 32);
 suite('doors food glass fidget over parts tracker', 60); suite('bar blood bosses cartographer chief factor highlands proofs reef swamp throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
 suite('ropes sneak', 60); suite('scraps', 20); suite('breakables', 40); suite('trial', 110, ['mouse', 'touch']); suite('wear', 25); suite('walls footing effort', 25, ['']); suite('emotes', 60); suite('drag piano', 20); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
@@ -26,6 +26,7 @@ const SHARED = 'together nightcrew lobby nest smooth duel party friends wire hal
 const RULES = [
   [/^game\/sim\/(nightcrew(_tests)?|horde|throng)\.blood$|^game\/app\/horde\.blood$/, 'rule', 'nightcrew horde'],
   [/^game\/(sim|app|art)\/(cartographer|chief|factor|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|reef|swamp|ship|tracker|weather|about|again|bar|compare|hatch|keep|loot|lab|line|marks|shelf|ferry|sight|tape|wiki|fidget|over|wear|graphics|log|photo|walls|footing|effort|colour|trial|emotes|drag|dev)(_tests)?\.blood$/, 'own'],
+  [/^game\/(sim|app)\/paths\.blood$/, 'screen', 'paths'], [/^game\/sim\/paths\.blood$/, 'rule', 'together saves shelf'],
   [/^game\/app\/asks\.blood$/, 'screen', 'trial'],
   [/^game\/(app|art)\/scraps(_tests)?\.blood$/, 'screen', 'scraps'],
   [/^game\/((sim|app)\/heavy(_tests)?|art\/piano)\.blood$/, 'screen', 'piano'],
@@ -47,7 +48,7 @@ const RULES = [
   [/^game\/sim\/items\.blood$/, 'rule', 'raid parts lab compare about find'], [/^game\/sim\/fittings\.blood$/, 'rule', 'parts shots'], [/^game\/sim\/outfit\.blood$|^game\/(app|sim)\/tweaks(_tests)?\.blood$/, 'screen', 'hatch'],
   [/^game\/sim\/(cases|demand|glean|cover|tidy)\.blood$/, 'rule', 'about find again hatch loot'], [/^game\/sim\/clothes\.blood$|^game\/art\/clothes\.blood$/, 'rule', 'glass'],
   [/^game\/(sim\/frail|art\/broken)\.blood$/, 'screen', 'breakables'], [/^game\/sim\/shelter\.blood$/, 'rule', 'breakables raid'], [/^game\/sim\/(kegs|traps|works)\.blood$|^game\/art\/yard\.blood$/, 'rule', 'traps highlands'], [/^game\/sim\/pots\.blood$/, 'rule', 'throw'], [/^game\/(sim|art)\/(mill|overrun)\.blood$|^game\/art\/(still|lights)\.blood$|^game\/sim\/(motor|drill|workshop|rum)\.blood$/, 'rule', 'horde'],
-  [/^game\/sim\/(world|region)\.blood$/, 'rule', 'raid coast doors highlands reef swamp edge traps flee horde together'],
+  [/^game\/sim\/(world|region)\.blood$/, 'rule', 'raid coast doors highlands reef swamp paths edge traps flee horde together'],
   [/^game\/art\/(land|props|mesh|models|part)\.blood$/, 'rule', 'graphics raid highlands reef swamp edge pace speed'], [/^game\/art\/(beasts|poses|spine|macaque|rats|hogs|clay)\.blood$/, 'rule', 'wear raid foe chief factor tracker lab speed'], [/^game\/art\/(gunsmith|pistols|longarms)\.blood$/, 'rule', 'shots guns shelf raid speed'],
   [/^game\/art\/(poses|scene|fx|idle)\.blood$/, 'rule', 'footing effort'], [/^game\/art\/(dodo|gait|plumage|bird)\.blood$/, 'rule', 'raid melee glass'], [/^game\/art\/nest\.blood$/, 'rule', 'home'], [/^game\/art\/rain\.blood$/, 'rule', 'weather pace'],
   [/^game\/art\/(goods|rupees)\.blood$/, 'rule', 'fidget compare'], [/^game\/art\/fx\.blood$/, 'rule', 'shots blood raid'], [/^game\/art\/(marks|lamplight|nooks|mood)\.blood$/, 'rule', 'blood shots marks'],

@@ -674,6 +674,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         let (x, y) = sheet.at(q.x, q.z)
         a.chart_engine(sheet, x, y, a.sim.phase == .Raid && a.sim.steam < 900.0)
     }
+    a.chart_paths(sheet, w)
     a.chart_names(sheet, w)
     a.chart_closed(sheet, w)
     a.chart_exits(sheet, w)
@@ -712,6 +713,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         let tall: f32 = 14.0
         for k in 0..w.exits.len() { if !a.on_chart(w, k) { continue }; let (_n, t) = place.ways[k]; tall += 20.0 + a.ui.para_tall(BODY, size, ww, t) + gap }
         if more > 0 { tall += 24.0 }
+        tall += a.walk_count(w).to_f32() * WALK_LINE
         a.ui.pane(rect(x - 12.0, y - 10.0, ww + 24.0, tall), LESSER)
     }
     for k in 0..w.exits.len() {
@@ -722,7 +724,8 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.ui.text(HEAD, 17.0, x + 22.0, y + 6.0, if shut { "$n, shut today" } else { n }, CREAM, 1.0, .Left)
         y += 20.0 + a.ui.para(BODY, size, x, y + 18.0, ww, t, if live { CREAM } else { DIM }, if live { 0.85 } else { 1.0 }) + gap
     }
-    if more > 0 { a.ui.text(BODY, size, x, y + 4.0, unfound(more), DIM, 1.0, .Left) }
+    if more > 0 { a.ui.text(BODY, size, x, y + 4.0, unfound(more), DIM, 1.0, .Left); y += 24.0 }
+    let _ = a.walk_lines(w, x, y)
 }
 
 priv fn App.pause_panel(mut a: App) {
