@@ -131,6 +131,12 @@ pub fn App.shift_sign(mut a: App) {
     if a.sim.brimming() > 0.0 { a.power(y, art.EGG_INK[1], "Full pockets: nothing runs dry", a.sim.brimming(), sim.BRIM) }
 }
 
+/// How much room those lines take, so that the messages go under them all.
+pub fn App.powers_tall(a: App) -> f32 {
+    let n: f32 = (if a.sim.doubled() { 1.0f32 } else { 0.0 }) + (if a.sim.sure() { 1.0 } else { 0.0 }) + (if a.sim.brimming() > 0.0 { 1.0 } else { 0.0 })
+    if n > 0.0 { 34.0 + (n - 1.0) * (if a.ui.small { 42.0 } else { 46.0 }) } else { 0.0 }
+}
+
 /// Kills fill it. Full, it says which button spends it.
 priv fn App.bar_of_kills(mut a: App, y: f32) {
     if a.sim.doubled() || a.sim.phase != .Raid { return }

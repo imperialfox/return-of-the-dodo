@@ -169,7 +169,7 @@ pub fn App.messages(a: App) -> (f32, u64) {
     // Below what there is to build with.
     if a.lab.laying && a.testing() { return (a.ui.t + 124.0, 2) }
     let ferry = a.sim.boat < 900.0 && a.sim.boat > 0.0
-    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry || a.sim.sure() { 34.0 } else { 0.0 }) + (if a.sim.is_horde() { 20.0 } else { 0.0 }) + (if a.trying() && a.ui.dev != .Touch { 32.0 } else { 0.0 }) + (if a.sim.doubled() { 34.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && (a.sim.exit >= 0 || a.on_path()) { 1 } else if under || a.ui.small && (a.sim.is_horde() || a.testing_what() is .Some(_)) { 2 } else { 3 })
+    (a.ui.t + (if raid { if a.learning() && a.ui.dev == .Touch { 64.0 } else { 54.0 } } else if under { 64.0 } else { 20.0 }) + (if ferry { 34.0 } else { 0.0 }) + a.powers_tall() + (if a.sim.is_horde() { 20.0 } else { 0.0 }) + (if a.trying() && a.ui.dev != .Touch { 32.0 } else { 0.0 }) + a.ropes.tall, if raid && a.ui.small && (a.sim.exit >= 0 || a.on_path()) { 1 } else if under || a.ui.small && (a.sim.is_horde() || a.testing_what() is .Some(_)) { 2 } else { 3 })
 }
 
 /// Who the dodo has got into, in the corner. Its own guns, and their rounds, are on the hotbar.
