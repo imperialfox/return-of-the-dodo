@@ -14,7 +14,7 @@ Buildings, ways out and the guards of the big places are always where you learne
 A trip does not have to stay where it began. A signpost at the edge of a place marks a path to the next one: stand by it for 1.5 seconds, and after a dark moment you come out on the other side. There is nothing to press, and stepping back out calls it off.
 
 - The Cane Coast joins the [Ebony Highlands](highlands.md) in the north-east and the [Mangrove Swamp](swamp.md) in the east.
-- The Mangrove Swamp also joins [the wreck](wreck.md) in the north. That path stays shut until you have [the Cartographer's chart](wreck.md#earning-the-reef).
+- The Mangrove Swamp also joins [the reef](wreck.md) in the north. That path stays shut until you have [the Cartographer's chart](wreck.md#earning-the-reef).
 
 The map shows the paths in blue from your second trip on, and an arrow points to one when it is near. They are not ways home: for that you need a [way out](ways-out.md), and any in the place you are in will do.
 
