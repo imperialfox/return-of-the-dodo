@@ -157,7 +157,7 @@ Everything the game says is in `game/words/lines.txt`: speech, notes, signs, the
 - Surprises put in for the player to find get no plain label: say `clue:`, so that the tab hides them.
 - A thing with a name and a text (items, errands, small jobs, medals, clothes) has two groups, `[item.rope]` and `[item-text.rope]`, which the hub shows as one. In a browser suite `word('item.rope')` is the name as it stands.
 - Before a name changes, look for it in the other lines, in `wiki/` and in `game/app/wiki_tests.blood`: they do not follow by themselves.
-- Still in the code, until they move too: menus, buttons, settings.
+- Menus, buttons and settings stay in the code. `scripts/words-menus.mjs` finds them for the hub by what draws them, and puts Ivan's wording back there; a new screen needs a row in its `PLACES`, and a new helper that draws words one in `DRAWN`. After a batch, look at each changed screen at iPhone size.
 
 ## The Ship's Log
 The page in the game that says what is new, on the title screen and in the pause menu. Its entries are the text in `game/app/news.blood`, newest first.

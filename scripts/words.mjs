@@ -2,11 +2,12 @@
 // node scripts/words.mjs                   check the lines, then write lines.blood
 // node scripts/words.mjs --check           change nothing; fail if anything is wrong or out of date
 // node scripts/words.mjs --hub FILE        write what the Words tab of the hub shows; lines that FILE did not have yet get today's date
-// node scripts/words.mjs --apply FILE      put a batch of changes from the hub into lines.txt, then write lines.blood
+// node scripts/words.mjs --apply FILE      put a batch of changes from the hub into lines.txt, and those to menus into the code, then write lines.blood
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { ROOMS, faults, roomOf } from './words-rules.mjs';
+import { applyMenus, menus } from './words-menus.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), SOURCE = join(root, 'game/words/lines.txt'), MADE = join(root, 'game/words/lines.blood');
 
@@ -110,7 +111,7 @@ export const hub = (groups, was, today, commit) => {
   const old = new Map((was?.groups ?? []).flatMap((g) => g.lines.map((l) => [`${g.name}.${l.code}`, l])));
   const now = new Set(groups.flatMap((g) => g.lines.map((l) => `${g.name}.${l.code}`)));
   const gone = [...(was?.old ?? []), ...(was?.groups ?? []).flatMap((g) => g.lines.filter((l) => !now.has(`${g.name}.${l.code}`)).map((l) => ({ group: g.name, who: g.who, kind: g.kind, code: l.code, text: l.text, at: today })))];
-  return { commit, at: today, old: gone, groups: groups.map((g) => ({ name: g.name, kind: g.kind, who: g.who, when: g.when, room: roomOf(g), many: g.many, clue: g.clue, fills: g.fills, gone: g.gone,
+  return { commit, at: today, old: gone, groups: groups.map((g) => ({ name: g.name, kind: g.kind, who: g.who, when: g.when, room: roomOf(g), many: g.many, clue: g.clue, fills: g.fills, gone: g.gone, ...(g.wide && { wide: g.wide }),
     lines: g.lines.map((l) => { const o = old.get(`${g.name}.${l.code}`); return { code: l.code, text: l.text, ...(l.off && { off: true }), ...(l.own && { own: true }), ...(l.story && { story: l.story }), ...(o ? { ...(o.added && { added: o.added }), ...(o.text !== l.text ? { before: o.text, changed: today } : { ...(o.before && { before: o.before, changed: o.changed }) }) } : was ? { added: today } : {}) }; }) })) };
 };
 
@@ -147,7 +148,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const argv = process.argv.slice(2), opt = (n) => { const i = argv.indexOf(`--${n}`); return i < 0 ? null : argv[i + 1]; }, check = argv.includes('--check');
   let text = readFileSync(SOURCE, 'utf8');
   if (opt('apply')) {
-    const r = apply(text, JSON.parse(readFileSync(opt('apply'), 'utf8'))); text = r.text;
+    const batch = JSON.parse(readFileSync(opt('apply'), 'utf8')).filter((b) => !b.soon), r = apply(text, batch.filter((b) => !b.group.startsWith('menu-'))), m = applyMenus(batch.filter((b) => b.group.startsWith('menu-'))); text = r.text; r.failed.push(...m.failed);
+    for (const t of m.told) console.log(`words: ${t}`);
     for (const f of r.failed) console.error(`words: not done, ${f.group}.${f.code}: ${f.why}`);
     const bad = verify(parse(text)); if (!bad.length) writeFileSync(SOURCE, text); if (r.failed.length) process.exitCode = 1;
   }
@@ -158,7 +160,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   if (check) { if (made !== was) { console.error('words: game/words/lines.blood is out of date. Run node scripts/words.mjs'); process.exit(1); } } else if (made !== was) writeFileSync(MADE, made);
   if (opt('hub')) {
     const f = opt('hub'), old = existsSync(f) ? JSON.parse(readFileSync(f, 'utf8')) : null;
-    writeFileSync(f, JSON.stringify(hub(got.groups, old, new Date().toISOString().slice(0, 10), process.env.COMMIT ?? '')));
+    writeFileSync(f, JSON.stringify(hub([...got.groups, ...menus()], old, new Date().toISOString().slice(0, 10), process.env.COMMIT ?? '')));
   }
   console.log(`words: ${got.groups.reduce((n, g) => n + g.lines.length, 0)} lines in ${got.groups.length} places`);
 }

@@ -14,9 +14,11 @@ export const ROOMS = {
   // Names and what is said about things: as long as the longest that has been seen to fit.
   name: { what: 'a name', size: 15, wide: 160, rows: 1 }, about: { what: 'the line under a name', size: 14.5, wide: 415, rows: 1 }, job: { what: 'a paper on the board', size: 15, wide: 345, rows: 3 },
   medal: { what: 'the line under a name', size: 15, wide: 365, rows: 1 }, tip: { what: 'the advice after a death', size: 15, wide: 375, rows: 3 },
+  // Menus differ, so there each place brings its own limit, `wide`: a quarter more than what stands there.
+  menu: { what: 'its place', size: 16, wide: 560, rows: 9 },
 };
 /** Kinds that the game always needs words for, so that they can be rewritten and not muted. */
-export const NEEDED = ['item', 'job', 'medal'];
+export const NEEDED = ['item', 'job', 'medal', 'menu'];
 export const width = (s, size) => [...s].reduce((w, c) => w + (ADVANCE[c] ?? 500), 0) * size / 1000;
 /** The rows a text falls into, broken at spaces as Ui.para breaks it. */
 export const wrap = (s, size, wide) => { const out = []; let row = ''; for (const w of s.split(' ')) { const next = row ? `${row} ${w}` : w; if (row && width(next, size) > wide) { out.push(row); row = w; } else row = next; } return [...out, row]; };
@@ -40,5 +42,6 @@ export const faults = (g, l) => {
   if (/[{}]/.test(t.replace(/\{\w+\}/g, ''))) out.push('it has a stray { or }');
   const rows = wrap(example(g, t), room.size, room.wide);
   if (rows.length > room.rows + (l.own && room.rows > 1 ? 2 : 0) || rows.some((r) => width(r, room.size) > room.wide)) out.push(`it is too long for ${room.what} on a phone`);
+  else if (g.wide && width(example(g, t), room.size) > Math.max(g.wide, width(example(g, g.lines?.[0]?.text ?? ''), room.size))) out.push(`it is too long for ${room.what} on a phone`);
   return out;
 };
