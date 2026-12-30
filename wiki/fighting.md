@@ -45,9 +45,9 @@ Roll in the last eighth of a second before a hit would land and you know it: it 
 Keep running as you come out of a dodge and you leave it with a burst of speed: two fifths faster at first, gone in 0.6 seconds. It only works going roughly the way you dodged. Walking, aiming or firing ends it.
 
 ## Close calls
-<!-- also: whizz past head near miss screen jerk jolt just missed -->
+<!-- also: whizz whoosh past head near miss screen jerk jolt just missed -->
 
-A round that passes within half a metre of you whizzes by on its own side, and the picture ducks away from it. It does no harm. The rush and the harder jolt of a roll at the last moment are something else: that one would have hit. Camera shake in Settings makes both smaller.
+A round that passes within half a metre of you whizzes by on its own side with a whoosh of air behind it, and the picture ducks away from it. It does no harm. The rush and the harder jolt of a roll at the last moment are something else: that one would have hit. Camera shake in Settings makes both smaller.
 
 ## Vaulting
 <!-- also: vault jump jumping hop climb over fence sandbags crate hurdle leap across obstacle space -->
