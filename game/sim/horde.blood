@@ -168,7 +168,7 @@ const CALM: f32 = 4.5
 /// A dodo of its own, a pistol and the mill. `level` is the one the player has chosen for their trips.
 pub fn Sim.night_shift(seed: u64, goal: u32, level: u32) -> Sim {
     let s = Sim.new(seed)
-    s.world = mill()
+    s.world = mill_big()
     s.phase = .Raid
     s.dirty = false
     s.hour = 2
@@ -380,7 +380,7 @@ pub fn Sim.blackout(s: Sim, softly: bool) -> f32 {
 }
 
 /// One of the staff arrives. A body that has lain long enough gives up its number, so the list never grows for ever.
-priv fn Sim.come_up(mut s: Sim, kind: u32) {
+pub fn Sim.come_up(mut s: Sim, kind: u32) {
     let p = s.way_up()
     let dx = s.rng.range(-0.25, 0.25)
     let dz = s.rng.range(-0.25, 0.25)
@@ -418,6 +418,7 @@ priv fn Sim.spent(s: Sim, i: u64) -> bool {
 }
 
 pub fn Sim.horde_tick(mut s: Sim, dt: f32) {
+    s.me.hp = 100000.0
     s.horde[0].sure = maxf(s.horde[0].sure - dt, 0.0)
     if s.brimming() > 0.0 { s.horde[0].brim = .Some(maxf(s.brimming() - dt, 0.0)) }
     s.horde[0].stamp = maxf(s.horde[0].stamp - dt, 0.0)
@@ -554,7 +555,7 @@ pub fn Sim.temp(mut s: Sim, i: u64, dt: f32) {
     s.lower(i, dt)
     let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     if d < b.far {
-        if s.mobs[i].cool <= 0.0 && s.mobs[i].flinch <= 0.0 && s.world.touches(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) { s.turn_mood(i, .Windup); return }
+        if s.mobs[i].cool <= 0.0 && s.mobs[i].flinch <= 0.0 && (s.crowd < 3 || s.arms_up() < 4) && s.world.touches(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) { s.turn_mood(i, .Windup); return }
         s.halt(i, dt)
         s.face(i, s.me.x, s.me.z, 7.0, dt)
         return
@@ -901,3 +902,6 @@ pub fn Horde.sound(h: Horde) -> bool {
     if h.boiler is .Some(b) { if b.got > 7 || b.built && b.got != 7 { return false }; if b.pan > 2 || b.pipe > 2 || b.tap > 2 { return false } }
     true
 }
+
+/// How many have an arm raised. SCRATCH.
+fn Sim.arms_up(s: Sim) -> u32 { let n: u32 = 0; for m in s.mobs { if m.mood == .Windup { n += 1 } }; n }

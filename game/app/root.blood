@@ -348,6 +348,7 @@ pub fn dodo_debug_drops(h: u64, style: u32, ribbons: u32, zoom: f32) -> u32 {
 @export("dodo_debug_crowd")
 pub fn dodo_debug_crowd(h: u64, n: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
+    if n >= 1000 { a.sim.crowd = n - 1000; std.hot.box_put<App>(h, move a); return 1 }
     if a.sim.is_horde() { a.sim.pack_in(n); a.tape.cut() }
     std.hot.box_put<App>(h, move a)
     1
