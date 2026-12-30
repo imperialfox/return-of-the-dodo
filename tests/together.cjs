@@ -2,7 +2,7 @@
 // The post here is this script. What carries it between real players is not tested.
 // node tests/together.cjs [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, words } = require('./driver.cjs');
-const out = process.argv.slice(2).find((a) => a !== 'highlands') || '/tmp', LATE = 9;
+const out = process.argv.slice(2).find((a) => !['highlands', 'crossing'].includes(a)) || '/tmp', LATE = 9;
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  together: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 200)}`); if (!ok) bad++; };
 
@@ -27,16 +27,48 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  togeth
       }
     }
   };
+  /** Walk one of them to a spot with the keyboard, the two nearest of its eight ways, while both play on. */
+  const walk = async (g, x, z, near) => {
+    let down = [];
+    const KEYS = [['d'], ['d', 's'], ['s'], ['s', 'a'], ['a'], ['a', 'w'], ['w'], ['w', 'd']];
+    for (let k = 0; k < 120; k++) {
+      const p = await read(g), d = Math.hypot(x - p.x, z - p.z); if (d < near || d > 60) break;
+      const [sx, sy] = await g.way((x - p.x) / d, (z - p.z) / d), keys = KEYS[(Math.round(Math.atan2(sy, sx) / (Math.PI / 4)) + 8) % 8];
+      for (const q of down) if (!keys.includes(q)) await g.page.keyboard.up(q); for (const q of keys) if (!down.includes(q)) await g.page.keyboard.down(q); down = keys; await pass(6);
+    }
+    for (const q of down) await g.page.keyboard.up(q);
+  };
+  const said = async (g) => (await words(g.page)).map((w) => w.s).join(' | '), place = (g) => g.page.evaluate(() => dodo.state[9] & 15);
+  /** From the highlands to the coast on foot: one alone has to wait, and both arrive together. */
+  const cross = async () => {
+    await walk(one, 27, 54.2, 0.8); await pass(140);
+    const lone = [await place(one), await place(two), await said(one)]; check(lone[0] === 3 && lone[1] === 3 && /Waiting for the others/.test(lone[2]), 'one alone waits at the path', lone); await one.shot(`${out}/crossing_waits.jpg`);
+    await walk(two, 26, 54.2, 0.8); await pass(150);
+    const at = [await place(one), await place(two)], [a, b] = [await read(one), await read(two)];
+    check(at[0] === 0 && at[1] === 0, 'both walk over to the coast', [at, a, b]);
+    check(Math.hypot(a.x - 21, a.z + 52.5) < 5 && Math.hypot(a.x - b.x, a.z - b.z) < 4, 'and come out side by side', [a, b]); await one.shot(`${out}/crossing_one.jpg`); await two.shot(`${out}/crossing_two.jpg`);
+    marks.forEach((m) => m.clear()); await one.page.keyboard.down('a'); await pass(60); await one.page.keyboard.up('a'); await pass(240);
+    const c = await read(one), n = agree(); check(Math.hypot(c.x - a.x, c.z - a.z) > 0.5, 'where they can walk on', [a, c]); check(n > 3, 'and both copies have the same raid at every full second', n);
+  };
+  const finish = async () => {
+    check(one.errors.length + two.errors.length === 0, 'no errors in either page', [...one.errors, ...two.errors]);
+    await one.browser.close();
+    console.log(bad ? `together: ${bad} FAILED` : 'together: all passed');
+    process.exit(bad ? 1 : 0);
+  };
   const agree = () => { let n = 0; for (const [t, m] of marks[0]) if (marks[1].has(t)) { if (marks[1].get(t) !== m) return { differs: t }; n++; } return n; };
 
   await one.step(5); await two.step(5);
   const crew = [{ name: 'Raphus', profile: await one.page.evaluate(() => dodo.g.profile()) }, { name: 'Cucullatus the Second', profile: await two.page.evaluate(() => dodo.g.profile()) }];
-  // `node tests/together.cjs highlands` goes to the other place the leader can choose.
-  if (process.argv.includes('highlands')) crew[0].profile = crew[0].profile.replace('"place":0', '"place":3');
+  // `node tests/together.cjs highlands` goes to the other place the leader can choose, and `crossing` only walks from there to the coast.
+  const crossing = process.argv.includes('crossing'), seed = crossing ? 7 : 5; // On island 7 they surface near the path.
+ 
+  if (crossing || process.argv.includes('highlands')) crew[0].profile = crew[0].profile.replace('"place":0', '"place":3');
   check(!(await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, [c, { name: 'x', profile: '{}' }]), crew[0])), 'a profile that makes no sense is refused');
-  const began = [await one.page.evaluate((c) => dodo.g.setOut([5, 0], 0, c, true), crew), await two.page.evaluate((c) => dodo.g.setOut([5, 0], 1, c, true), crew)];
+  const began = [await one.page.evaluate(([c, s]) => dodo.g.setOut([s, 0], 0, c, true), [crew, seed]), await two.page.evaluate(([c, s]) => dodo.g.setOut([s, 0], 1, c, true), [crew, seed])];
   check(began[0] && began[1], 'both set out', began);
   await pass(30);
+  if (crossing) { await cross(); return finish(); }
   // One plays zoomed all the way out and the other all the way in, throughout: what a player sees must never reach the rules.
   for (const [g, way] of [[one, 60], [two, -60]]) for (let i = 0; i < 6; i++) { await g.page.evaluate((way) => document.getElementById('game').dispatchEvent(new WheelEvent('wheel', { deltaY: way * 3, bubbles: true, cancelable: true })), way); await pass(1); }
   const seen = await Promise.all(both.map((g) => g.page.evaluate(() => JSON.parse(dodo.take(1)).zoom)));
@@ -80,8 +112,5 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  togeth
   for (let i = 0; i < 40; i++) await one.step(1);
   const alone = await read(one);
   check(alone.t > stuck.t + 0.5 && alone.shared.slow === -1, 'and carries on when they are gone', [stuck, alone]);
-  check(one.errors.length + two.errors.length === 0, 'no errors in either page', [...one.errors, ...two.errors]);
-  await one.browser.close();
-  console.log(bad ? `together: ${bad} FAILED` : 'together: all passed');
-  process.exit(bad ? 1 : 0);
+  await finish();
 })().catch((e) => { console.error(e); process.exit(1); });

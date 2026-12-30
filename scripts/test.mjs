@@ -17,7 +17,7 @@ suite('doors food glass fidget over parts tracker', 60); suite('bar blood bosses
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
 suite('ropes sneak', 60); suite('scraps', 20); suite('breakables', 40); suite('trial', 110, ['mouse', 'touch']); suite('wear', 25); suite('walls footing effort', 25, ['']); suite('emotes', 60); suite('drag piano', 20); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
 suite('pace speed pointer shots ears', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
-suite('faults', 290, ['']); suite('edge', 160, ['coast wide', 'coast phone', 'highlands wide', 'highlands phone', 'reef wide', 'reef phone', 'swamp wide', 'swamp phone']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands']);
+suite('faults', 290, ['']); suite('edge', 160, ['coast wide', 'coast phone', 'highlands wide', 'highlands phone', 'reef wide', 'reef phone', 'swamp wide', 'swamp phone']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands', 'crossing']);
 suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true }); suite('nightcrew', 45, ['']);
 suite('party', 78, [''], { alone: true, relay: true }); suite('friends', 50, [''], { alone: true, relay: true }); suite('wire', 93, [''], { alone: true, ext: 'mjs' }); suite('hall', 1, [''], { ext: 'mjs' });
 const SHARED = 'together nightcrew lobby nest smooth duel party friends wire hall';
