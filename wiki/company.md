@@ -39,7 +39,7 @@ The Company dresses and arms them for where they work, so look at the hat:
 
 - **Straw hat and waistcoat**, on the Cane Coast. A Ti-Kreol, two or three shots at a time, 9 damage each.
 - **Oilskin rain hat and cape**, in the Ebony Highlands. An Overseer carbine: also two or three shots of 9, but they fly faster and reach further, and the rest between them is longer. Do not count on distance.
-- **Striped jersey and black hat**, on the [wrecked ship](wreck.md). The Dissent, one barrel at a time. It is bad up close and hardly anything past ten metres, and they come nearer to use it.
+- **Striped jersey and black hat**, on the [wrecked ship](wreck.md). The Dissent, one barrel at a time, with a good two seconds between them. All of it at once takes 18 health up close, and it is hardly anything past ten metres, so they come nearer to use it.
 
 At the old mill they wear the green coat and cap of the office. Dead clerks leave a carbine or a shotgun less often than a pistol. Whatever they wear, the coat you can [take from one](sneaking.md) is the green one.
 
