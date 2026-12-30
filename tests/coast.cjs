@@ -12,9 +12,9 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
   await step(5);
   await page.evaluate((boss) => {
     const t = dodo.take(0), j = JSON.parse(t.slice(t.indexOf('{'))), it = (id, n, load = 0, round = 0) => ({ id, n, cond: 1, load, round });
-    if (boss) { j.pro.worn[0] = it(4, 1, 20, 10); j.pro.worn[2] = it(16, 1); j.pro.pack[0] = it(10, 60); j.pro.pack[1] = it(11, 5); j.pro.pack[2] = it(10, 60); j.pro.pack[3] = it(12, 3); j.pro.pack[4] = it(12, 3);
-      // The Factor has had three times the health since PR 279, and with 140 rounds this player mostly ran dry first: that is no answer to whether he can be beaten.
-      j.pro.worn[4] = it(20, 1); while (j.pro.pack.length < 14) j.pro.pack.push(it(0, 0)); for (let i = 5; i < 11; i++) j.pro.pack[i] = it(10, 60); }
+    if (boss) { j.pro.worn[0] = it(4, 1, 20, 10); j.pro.worn[2] = it(16, 1); j.pro.pack[0] = it(10, 60); j.pro.pack[1] = it(11, 10); j.pro.pack[2] = it(10, 60); j.pro.pack[3] = it(12, 6); j.pro.pack[4] = it(12, 6);
+      // The Factor has had six times the health he began with since 2026-12-29, and with 140 rounds this player mostly ran dry first: that is no answer to whether he can be beaten.
+      j.pro.worn[4] = it(20, 1); while (j.pro.pack.length < 14) j.pro.pack.push(it(0, 0)); for (let i = 5; i < 11; i++) j.pro.pack[i] = it(10, 120); }
     const b = JSON.stringify(j); let h = 0xcbf29ce484222325n;
     for (let i = 0; i < b.length; i++) h = ((h ^ BigInt(b.charCodeAt(i))) * 0x100000001b3n) & 0xffffffffffffffffn;
     if (!dodo.give(0, `DODO 1 ${h} ${b}`)) throw new Error('the prepared save was refused');
@@ -48,7 +48,7 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${what
     let s = await read(), b = s.mobs.find((m) => m.kind === 4);
     check(!!b, 'the Factor is on the island');
     let mends = 0, shots = 0, down = false, seen = 0, had = 1e9, dull = 0;
-    for (let k = 0; k < 700 && b; k++) {
+    for (let k = 0; k < 1400 && b; k++) {
       s = await read(); b = s.mobs[b.i];
       if (b.hp <= 0 || s.phase !== 1) break;
       // Badly hurt: break off, mend out of sight, come back. What a careful player does, though this one never steps out of his wedge.
