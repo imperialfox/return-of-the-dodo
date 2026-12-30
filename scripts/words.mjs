@@ -6,26 +6,9 @@
 import { readFileSync, writeFileSync, readdirSync, existsSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { ROOMS, faults, roomOf } from './words-rules.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), SOURCE = join(root, 'game/words/lines.txt'), MADE = join(root, 'game/words/lines.blood');
-
-// ── how long a line may be ──
-// How far the pen moves for each letter, in thousandths of the size: Barlow Semi Condensed Medium, the face all of this is set in, as web/font.js measures it.
-const ACCENTS = 'àâçèéêëîïôùûÈÉ';
-const PEN = `200 295 286 634 495 808 619 141 272 272 379 468 227 360 238 395 507 309 480 471 505 471 472 431 478 463 291 260 468 468 468 438 791 533 540 530 544 515 487 535 560 240 507 541 488 623 587 542 522 516 533 507 507 559 529 762 526 514 476 355 395 355 432 445 202 471 492 470 492 478 326 483 487 233 227 467 213 742 487 490 497 497 341 437 322 485 445 659 449 432 408 313 169 313 492
-  470 470 470 477 477 477 477 199 199 483 487 487 515 515`.split(/\s+/).map(Number);
-export const ADVANCE = Object.fromEntries([...Array.from({ length: 95 }, (_, i) => String.fromCharCode(i + 32)), ...ACCENTS].map((c, i) => [c, PEN[i]]));
-/** On an iPhone, the smallest picture the game is played on: the size of the letters, how wide the words may run, and in how many lines. */
-export const ROOMS = {
-  mutter: { what: 'a slip over somebody\'s head', size: 14, wide: 250, rows: 3 }, note: { what: 'a slip of paper', size: 15, wide: 250, rows: 3 },
-  toast: { what: 'a message at the top', size: 15, wide: 560, rows: 1 }, test: { what: 'a message at the top', size: 15, wide: 730, rows: 1 },
-  page: { what: 'a page of the story', size: 18, wide: 720, rows: 5 }, bell: { what: 'beside the bell of the ship', size: 14.5, wide: 340, rows: 4 }, part: { what: 'the card of a part of the ship', size: 13, wide: 340, rows: 3 },
-};
-export const width = (s, size) => [...s].reduce((w, c) => w + (ADVANCE[c] ?? 500), 0) * size / 1000;
-/** The rows a text falls into, broken at spaces as Ui.para breaks it. */
-export const wrap = (s, size, wide) => { const out = []; let row = ''; for (const w of s.split(' ')) { const next = row ? `${row} ${w}` : w; if (row && width(next, size) > wide) { out.push(row); row = w; } else row = next; } return [...out, row]; };
-const roomOf = (g) => g.room || (g.kind === 'story' ? (g.many ? 'page' : 'toast') : g.kind === 'note' ? 'note' : g.kind === 'speech' && g.many ? 'mutter' : g.kind === 'test' ? 'test' : 'toast');
-export const example = (g, s) => s.replace(/\{(\w+)\}/g, (all, id) => g.fills.find((f) => f.id === id)?.like ?? all);
 
 // ── reading ──
 export const KINDS = ['speech', 'note', 'story', 'message', 'test'];
@@ -45,29 +28,12 @@ export const parse = (text) => {
     else if ((m = /^fill: (\w+) = ([^=]+) = (.+)$/.exec(row))) g.fills.push({ id: m[1], what: m[2].trim(), like: m[3].trim() });
     else if ((m = /^clue: (.+)$/.exec(row))) g.clue = m[1];
     else if ((m = /^gone: (.+)$/.exec(row))) g.gone = m[1].trim().split(/\s+/);
-    else if ((m = LINE.exec(row))) { const f = m[2] ? m[2].split(', ') : []; g.lines.push({ code: m[1], off: f.includes('off'), story: f.find((q) => q !== 'off') ?? '', text: m[3], at: i }); for (const q of f) if (!['off', 'ship', 'certificate'].includes(q)) bad(`"${q}" is not a label a line can have`); }
+    else if ((m = LINE.exec(row))) { const f = m[2] ? m[2].split(', ') : []; g.lines.push({ code: m[1], off: f.includes('off'), own: f.includes('own'), story: f.find((q) => q !== 'off' && q !== 'own') ?? '', text: m[3], at: i }); for (const q of f) if (!['off', 'own', 'ship', 'certificate'].includes(q)) bad(`"${q}" is not a label a line can have`); }
     else bad(`"${row.slice(0, 40)}" has no name. A line is "k7: The words."`);
   });
   return { groups, wrong };
 };
 const constant = (name) => name.toUpperCase().replace(/[.-]/g, '_');
-
-/** What is wrong with one line, in words for whoever wrote it. The Words tab asks the same (words.js in the hub). */
-export const faults = (g, l) => {
-  const out = [], t = l.text, room = ROOMS[roomOf(g)];
-  if (!t.trim()) return ['it is empty. Mute it instead'];
-  if (t !== t.trim() || t.includes('  ')) out.push('it has a space too many');
-  const odd = [...new Set([...t].filter((c) => !(c in ADVANCE)))]; if (odd.length) out.push(`the game's letters have no ${odd.join(' ')}`);
-  if (/[$\\]/.test(t)) out.push('it cannot have a $ or a \\');
-  if (['speech', 'note'].includes(g.kind) && t.includes('!')) out.push('nobody shouts: no exclamation mark');
-  const holes = [...t.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
-  for (const f of g.fills) if (holes.filter((h) => h === f.id).length !== 1) out.push(`it needs {${f.id}}, ${f.what}, once`);
-  for (const h of holes) if (!g.fills.some((f) => f.id === h)) out.push(`the game has nothing to put in {${h}}`);
-  if (/[{}]/.test(t.replace(/\{\w+\}/g, ''))) out.push('it has a stray { or }');
-  const rows = wrap(example(g, t), room.size, room.wide);
-  if (rows.length > room.rows || rows.some((r) => width(r, room.size) > room.wide)) out.push(`it is too long for ${room.what} on a phone`);
-  return out;
-};
 
 export const verify = ({ groups, wrong }) => {
   const out = [...wrong], names = new Map(), said = new Map();
@@ -140,34 +106,37 @@ export const blood = (groups) => {
 /** What the Words tab shows. `was` is what it showed before, so that a new line can be told from an old one. */
 export const hub = (groups, was, today, commit) => {
   const old = new Map((was?.groups ?? []).flatMap((g) => g.lines.map((l) => [`${g.name}.${l.code}`, l])));
-  return { commit, at: today, advance: ADVANCE, rooms: ROOMS, groups: groups.map((g) => ({ name: g.name, kind: g.kind, who: g.who, when: g.when, room: roomOf(g), many: g.many, clue: g.clue, fills: g.fills, gone: g.gone,
-    lines: g.lines.map((l) => { const o = old.get(`${g.name}.${l.code}`); return { code: l.code, text: l.text, ...(l.off && { off: true }), ...(l.story && { story: l.story }), ...(o ? { ...(o.added && { added: o.added }), ...(o.text !== l.text ? { before: o.text, changed: today } : { ...(o.before && { before: o.before, changed: o.changed }) }) } : was ? { added: today } : {}) }; }) })) };
+  const now = new Set(groups.flatMap((g) => g.lines.map((l) => `${g.name}.${l.code}`)));
+  const gone = [...(was?.old ?? []), ...(was?.groups ?? []).flatMap((g) => g.lines.filter((l) => !now.has(`${g.name}.${l.code}`)).map((l) => ({ group: g.name, who: g.who, kind: g.kind, code: l.code, text: l.text, at: today })))];
+  return { commit, at: today, old: gone, groups: groups.map((g) => ({ name: g.name, kind: g.kind, who: g.who, when: g.when, room: roomOf(g), many: g.many, clue: g.clue, fills: g.fills, gone: g.gone,
+    lines: g.lines.map((l) => { const o = old.get(`${g.name}.${l.code}`); return { code: l.code, text: l.text, ...(l.off && { off: true }), ...(l.own && { own: true }), ...(l.story && { story: l.story }), ...(o ? { ...(o.added && { added: o.added }), ...(o.text !== l.text ? { before: o.text, changed: today } : { ...(o.before && { before: o.before, changed: o.changed }) }) } : was ? { added: today } : {}) }; }) })) };
 };
 
-/** A batch from the hub: [{ do: 'edit' | 'mute' | 'unmute' | 'gone' | 'add', group, code, was, text }]. Answers the new file, and what could not be done. */
+/** A batch from the hub, each change saying how a line should be: { group, code, text, off, gone, add, was: [what it may say until now] }. Answers the new file, and what could not be done. */
 export const apply = (text, batch) => {
-  const failed = [], notes = [];
+  const failed = [];
   for (const b of batch) {
     const rows = text.split('\n'), g = parse(text).groups.find((q) => q.name === b.group), l = g?.lines.find((q) => q.code === b.code), no = (why) => failed.push({ ...b, why });
+    const row = (q) => { const f = [q.off && 'off', q.own && 'own', q.story].filter(Boolean); return `${q.code}${f.length ? ` (${f.join(', ')})` : ''}: ${q.text}`; };
+    const next = (from, ok) => { const i = rows.findIndex((r, k) => k > from && ok(r)); return i < 0 ? rows.length : i; };
     if (!g) { no('there is no such place'); continue; }
-    if (b.do !== 'add' && !l) { no('that line is not there any more'); continue; }
-    const row = (q) => `${q.code}${q.off || q.story ? ` (${[q.off && 'off', q.story].filter(Boolean).join(', ')})` : ''}: ${q.text}`;
-    if (b.do === 'edit') { if (b.was !== undefined && b.was !== l.text) { no(`it says something else by now: ${l.text}`); continue; } const f = faults(g, { ...l, text: b.text }); if (f.length) { no(f.join('; ')); continue; } rows[l.at] = row({ ...l, text: b.text }); }
-    else if (b.do === 'mute' || b.do === 'unmute') rows[l.at] = row({ ...l, off: b.do === 'mute' });
-    else if (b.do === 'gone') {
+    if (b.gone) {
+      if (!l) continue;
       if (!g.many) { no('the game asks for exactly one line here. Mute it instead'); continue; }
-      rows.splice(l.at, 1); const k = rows.findIndex((r, i) => i > g.at && r.startsWith('gone: ')), end = rows.findIndex((r, i) => i > g.at && !r.trim());
-      if (k > 0 && (end < 0 || k < end)) rows[k] += ` ${l.code}`; else rows.splice(rows.findIndex((r, i) => i > g.at + 1 && (LINE.test(r) || !r.trim())), 0, `gone: ${l.code}`);
-    } else if (b.do === 'add') {
-      if (g.many !== 'turns') { no('there is room for one line only here'); continue; }
-      const f = faults(g, { text: b.text }); if (f.length) { no(f.join('; ')); continue; }
-      const taken = new Set([...g.gone, ...g.lines.map((q) => q.code)]); let code = b.code; for (let k = 0; !code || taken.has(code); k++) code = 'abcdefghjkmnpqrstuvwxyz'[(b.text.length * 7 + k * 5) % 23] + '23456789'[(b.text.length + (k * 5 / 23 | 0)) % 8];
-      if (!/^[a-z][2-9]$/.test(code)) { no('that is no name for a line'); continue; }
-      rows.splice((g.lines.at(-1)?.at ?? rows.findIndex((r, i) => i > g.at && !r.trim()) - 1) + 1, 0, row({ code, text: b.text })); if (b.code !== code) notes.push({ ...b, code });
-    } else { no('nothing is known of doing that'); continue; }
+      rows.splice(l.at, 1); const end = next(g.at, (r) => !r.trim()), k = next(g.at, (r) => r.startsWith('gone: '));
+      if (k < end) rows[k] += ` ${l.code}`; else rows.splice(next(g.at + 1, (r) => LINE.test(r) || !r.trim()), 0, `gone: ${l.code}`);
+    } else {
+      if (!l && !b.add) { no('that line is not there any more'); continue; }
+      if (!l && (g.many !== 'turns' || !/^[a-z][2-9]$/.test(b.code) || g.gone.includes(b.code))) { no('a line cannot be added there under that name'); continue; }
+      if (l && b.text !== l.text && b.was && !b.was.includes(l.text)) { no(`it says something else by now: ${l.text}`); continue; }
+      const want = { code: b.code, story: l?.story ?? '', own: l?.own && l.text === b.text, off: !!b.off, text: b.text };
+      if (faults(g, want).length) want.own = true;
+      const f = l && l.text === want.text ? [] : faults(g, want); if (f.length) { no(f.join('; ')); continue; }
+      if (l) rows[l.at] = row(want); else rows.splice(g.lines.length ? g.lines.at(-1).at + 1 : next(g.at, (r) => !r.trim()), 0, row(want));
+    }
     text = rows.join('\n');
   }
-  return { text, failed, notes };
+  return { text, failed };
 };
 
 // ── from the command line ──
@@ -176,7 +145,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   let text = readFileSync(SOURCE, 'utf8');
   if (opt('apply')) {
     const r = apply(text, JSON.parse(readFileSync(opt('apply'), 'utf8'))); text = r.text;
-    for (const f of r.failed) console.error(`words: not done, ${f.do} ${f.group}.${f.code ?? 'new'}: ${f.why}`);
+    for (const f of r.failed) console.error(`words: not done, ${f.group}.${f.code}: ${f.why}`);
     const bad = verify(parse(text)); if (!bad.length) writeFileSync(SOURCE, text); if (r.failed.length) process.exitCode = 1;
   }
   const got = parse(text), bad = [...verify(got), ...elsewhere()];
