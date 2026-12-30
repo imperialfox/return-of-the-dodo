@@ -15,7 +15,7 @@ layout(std140) uniform Frame {
   vec4 uMisc;     // how plainly sunbeams show, daylight indoors, shadow half width, lens
   vec4 uTurn; /* sin and cos of the camera's turn, how wide treetops part round a dodo indoors, width over height of the picture */ vec4 uTiltK; /* tilt 2, mist, map */ vec4 uGaps[3]; // the same as uHole for three animals in sight
   vec4 uRoom;     // the walls round the dodo: least x and z, greatest x and z
-  vec4 uEdge;     // the borders of the picture: how red they are for bleeding, and how far they have closed in while aiming; the rest is free
+  vec4 uEdge;     // the borders of the picture: how red they are for bleeding, and how far they have closed in while aiming; then nothing, and how dry the swamp's arms are
 };`;
 
 const LIGHT = `
@@ -578,9 +578,12 @@ void main() {
     c *= mix(1.0, 0.52, wet); rough = mix(rough, 0.28, wet); gloss = mirror;
     c = mix(c, c * vec3(0.70, 0.92, 0.90) + vec3(0.0, 0.030, 0.032), film); rough = mix(rough, 0.07, film);
     c = mix(c, vec3(0.86, 0.90, 0.90), froth * 0.85);
+    // The bed of a drained channel: brown mud with a shine on it, and no light playing through water that is gone.
+    float dried = SWAMP * step(0.0005, uEdge.w) * smoothstep(0.0, 1.0, max(uEdge.w / 1000.0, fract(uEdge.w) / 0.99)) * smoothstep(-0.22, -0.32, vP.y);
+    c = mix(c, mix(vec3(0.115, 0.074, 0.046), vec3(0.260, 0.180, 0.110), smoothstep(0.2, 0.75, e.r * 0.6 + n1.r * 0.45)), dried * 0.85); rough = mix(rough, 0.42, dried);
     if (vP.y < 0.05) {
       float k = texture(uNoise, w * 0.22 + uEye.w * vec2(0.021, 0.013)).r - texture(uNoise, w * 0.22 - uEye.w * vec2(0.017, 0.022) + 0.4).r;
-      c *= 1.0 + 1.4 * pow(1.0 - min(abs(k) * 5.0, 1.0), 4.0) * smoothstep(-2.5, -0.1, vP.y);
+      c *= 1.0 + 1.4 * pow(1.0 - min(abs(k) * 5.0, 1.0), 4.0) * smoothstep(-2.5, -0.1, vP.y) * (1.0 - dried);
     }
     // Rain fills the low places first: puddles creep out from between the stones.
     float low = n1.r * 0.60 + n2.r * 0.40 + s.r * 0.05 + (0.42 - e.r) * 0.10, dry = (1.0 - shore) * (1.0 - crag) * smoothstep(0.30, 0.50, uSky.w);
@@ -602,23 +605,27 @@ void main() {
 export const sea = {
   vs: HEAD + FRAME + ROLL + `
 layout(location=0) in vec3 aPos; layout(location=2) in vec4 aCol; layout(location=9) in vec2 aDeep;
-out vec3 vP; out vec2 vK; out float vRoll;
+out vec3 vP; out vec2 vK; out float vRoll; out float vEbb;
 void main() {
-  vRoll = rolling(aPos.xz);
+  vRoll = rolling(aPos.xz); vEbb = 0.0;
   vec3 p = aPos; float d = aDeep.x;
+  // The swamp's arms can be drained: how far each has run dry is in one number, and the third colour says which arm this is and how much of it goes.
+  if (SWAMP > 0.5 && uEdge.w > 0.0) { float east = floor(uEdge.w) / 1000.0, south = fract(uEdge.w) / 0.99, low = 0.95 * (aCol.b > 0.505 ? (aCol.b - 0.51) / 0.49 * east : aCol.b / 0.49 * south); p.y -= low; d -= low; vEbb = low; }
   float h = smoothstep(0.0, 2.2, d);
   p.y += (sin(p.x * 0.42 + uEye.w * 1.1) * 0.05 + sin(p.z * 0.33 - uEye.w * 0.9 + p.x * 0.13) * 0.05) * h * (1.0 + uSunDir.w * 2.5);
-  vP = p; vK = aDeep; gl_Position = uView * vec4(p, 1.0);
+  vP = p; vK = vec2(d, aDeep.y); gl_Position = uView * vec4(p, 1.0);
 }`,
   fs: HEAD + FRAME + LIGHT + SWELL + `
-in vec3 vP; in vec2 vK; in float vRoll; out vec4 o;
+in vec3 vP; in vec2 vK; in float vRoll; in float vEbb; out vec4 o;
 void main() {
-  if (vK.x < -0.12) discard;
   vec2 w = vP.xz; float t = uEye.w;
+  // Where a channel has drained, what is left lies in puddles with a ragged edge.
+  float deep = vK.x + (vEbb > 0.0 ? (texture(uNoise, w * 0.11).g - 0.5) * 0.55 * smoothstep(0.0, 0.3, vEbb) : 0.0);
+  if (deep < (vEbb > 0.05 ? 0.0 : -0.12)) discard;
   float a = texture(uNoise, w * 0.055 + t * vec2(0.008, 0.005)).r;
   float b = texture(uNoise, w * 0.12 - t * vec2(0.013, -0.009)).g;
   float c2 = texture(uNoise, w * 0.31 + t * vec2(0.02, 0.026)).b;
-  float d = max(vK.x, 0.0), high = max(HIGHLANDS, SWAMP);
+  float d = max(deep, 0.0), high = max(HIGHLANDS, SWAMP);
   vec2 sw = swell(vRoll, d + (b - 0.5) * 0.35);
   // Which way is out to sea, from how the depth changes across the picture.
   vec2 wx = dFdx(w), wy = dFdy(w); float dx = dFdx(vK.x), dy = dFdy(vK.x), det = wx.x * wy.y - wx.y * wy.x;
@@ -662,8 +669,8 @@ void main() {
   float thin = smoothstep(0.62, 0.74, run) * smoothstep(0.75, 0.15, d) * 0.6 + smoothstep(-0.15, -0.8, vP.y) * smoothstep(0.42, 0.62, texture(uNoise, vec2(w.x * 0.5, w.y * 0.16 - t * 0.5)).g);
   foam = mix(foam, thin * smoothstep(-31.0, -25.0, w.y) * (1.0 - SWAMP), high);
   c = mix(c, (uSky.rgb * 0.7 + uSunCol.rgb * 0.33) * vec3(0.95, 0.98, 1.0), clamp(foam, 0.0, 0.92));
-  float alpha = clamp(smoothstep(-0.06, 1.7, d) * 0.9 + 0.22 * smoothstep(-0.05, 0.1, d) + foam * 0.8 + sp, 0.0, 1.0) * max(high, smoothstep(0.01, 0.26, vK.x)); // The sea thins to nothing before it dips under the sand, so the edge never shows as a line.
-  alpha = max(alpha, SWAMP * 0.80 * smoothstep(0.02, 0.22, vK.x));
+  float alpha = clamp(smoothstep(-0.06, 1.7, d) * 0.9 + 0.22 * smoothstep(-0.05, 0.1, d) + foam * 0.8 + sp, 0.0, 1.0) * max(high, smoothstep(0.01, 0.26, deep)); // The sea thins to nothing before it dips under the sand, so the edge never shows as a line.
+  alpha = max(alpha, SWAMP * 0.80 * smoothstep(0.02, 0.22, deep));
   alpha = max(alpha, REEFY * 0.42 * smoothstep(0.03, 0.17, vK.x)); // A shoal is wide enough to have a colour of its own.
   o = vec4(fogged(c, vP), alpha);
 }`,

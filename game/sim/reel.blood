@@ -121,6 +121,7 @@ pub fn from_still(text: str) -> Option<Sim> {
     // Before anything is told which barrels have gone.
     if got.puts is .Some(q) { if got.god { for p in q { if !p.in_order() { return .None } }; s.stand(q) } }
     for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
+    s.set_sluice(got.doors)
     if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out(); s.barred = g.shut(); s.world.set_dents(g.dents) }
     s.horde = move shifts
     if got.cheat is .Some(c) { if got.god { s.cheat = c.sound() } }
@@ -137,7 +138,7 @@ pub fn from_still(text: str) -> Option<Sim> {
 
 priv fn fair(got: Still) -> bool {
     // What is in reach is looked for again on the first tick, but it may be acted on before that.
-    if got.focus == .Station && (got.map != MILL || got.focus_i >= mill().stations.len()) || got.focus == .Friend || got.focus == .Piano || got.focus == .Door && got.focus_i >= 4 || got.focus == .Trap && !(got.rig is .Some(_)) || got.focus == .Works && got.focus_i >= 1 { return false }
+    if got.focus == .Station && (got.map != MILL || got.focus_i >= mill().stations.len()) || got.focus == .Friend || got.focus == .Piano || got.focus == .Door && got.focus_i >= 4 || got.focus == .Trap && !(got.rig is .Some(_)) || got.focus == .Works && got.focus_i >= 1 || got.focus == .Sluice && got.focus_i >= 2 || got.focus == .Dig && got.focus_i >= HEAPS { return false }
     let map = if got.map == LAB || got.map == MILL { 0u32 } else { got.map }
     sound(SaveBody { pro: got.pro.clone(), raid: [RaidSave {
         map, seed: got.seed, t: got.t, hour: got.hour, rng: got.rng, me: got.me.clone(), mobs: got.mobs.clone(), caches: got.caches.clone(),
