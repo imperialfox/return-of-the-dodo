@@ -94,10 +94,14 @@ test "it leaves with them by a way that is wide enough, and pays everybody" {
         let e = s.world.exits[k]
         s.house.piano = Piano { on: true, x: e.x, z: e.z, ..no_piano() }
         s.exit = k.to_i32()
+        // One of them has had one before. The other keeps it.
+        s.pro.grand = .Some(1)
+        s.seats[1].pro.grand = .None
         let (a, b) = (s.pro.cash, s.seats[1].pro.cash)
         s.load_piano()
-        let paid = if e.kind == 1 { 0u32 } else { PIANO_PAY }
-        assert s.pro.cash == a + paid && s.seats[1].pro.cash == b + paid && s.house.piano.home == (e.kind != 1)
+        let away = e.kind != 1
+        assert s.pro.cash == a + (if away { PIANO_PAY } else { 0 }) && s.house.piano.paid[0] == away && !s.house.piano.kept[0]
+        assert s.seats[1].pro.cash == b && s.seats[1].pro.has_piano() == away && s.house.piano.kept[1] == away && s.house.piano.home == away
     }
     // Left behind, it pays nobody.
     s.house.piano = Piano { on: true, x: 0.0, z: 0.0, ..no_piano() }
@@ -105,6 +109,55 @@ test "it leaves with them by a way that is wide enough, and pays everybody" {
     let had = s.pro.cash
     s.load_piano()
     assert s.pro.cash == had
+}
+
+test "it stands in the Nest from then on, out of the way of everything, and a save knows of it" {
+    let s = Sim.new(5)
+    assert !s.pro.has_piano() && s.looks()[8] & HAS_PIANO == 0
+    s.pro.grand = .Some(1)
+    s.pro.levels[3] = 2
+    let done = s.looks()[8]
+    assert done & HAS_PIANO != 0 && home_stage(done) == 2
+    let kept = std.json.encode(s.pro)
+    let back: Profile = std.json.decode<Profile>(kept) catch { _ => new_profile() }
+    assert back.has_piano()
+    // As every save before this one has it.
+    let old: Profile = std.json.decode<Profile>(kept.replace(",\"grand\":1", "")) catch { _ => { assert false; new_profile() } }
+    assert !old.has_piano() && old.levels[3] == 2
+    for n in 1..5u64 {
+        for me in 0..n {
+            let w = nest_for(n, me, true)
+            assert w.seats_all(n, me, true) && !w.seats_all(n, me, false) && !nest_for(n, me, false).seats_all(n, me, true)
+            assert w.blocked(PARLOUR.0, PARLOUR.1, 0.36)
+            for q in w.stations {
+                assert !w.blocked(q.x, q.z, 0.3) || nest().blocked(q.x, q.z, 0.3)
+                let a = w.starts[0]
+                assert walks(w, a, p2(q.x, q.z))
+            }
+        }
+    }
+}
+
+/// Can a dodo get from one to within reach of the other, indoors?
+fn walks(w: World, from: P2, to: P2) -> bool {
+    let seen = Vec.filled<bool>(80 * 80, false)
+    let open: Vec<(i32, i32)> = [(((from.x + 10.0) * 4.0).to_i32(), ((from.z + 10.0) * 4.0).to_i32())]
+    let k: u64 = 0
+    while k < open.len() {
+        let (a, b) = open[k]
+        k += 1
+        for (dx, dz) in [(1i32, 0i32), (-1, 0), (0, 1), (0, -1)] {
+            let (c, d) = (a + dx, b + dz)
+            if c < 0 || d < 0 || c > 79 || d > 79 { continue }
+            let id = (d * 80 + c).to_u64()
+            let (x, z) = (c.to_f32() * 0.25 - 10.0, d.to_f32() * 0.25 - 10.0)
+            if seen[id] || w.blocked(x, z, 0.36) { continue }
+            if dist(x, z, to.x, to.z) < 0.7 { return true }
+            seen[id] = true
+            open.push((c, d))
+        }
+    }
+    false
 }
 
 test "there is one on every island, where it can be got at and got away, whatever is closed" {

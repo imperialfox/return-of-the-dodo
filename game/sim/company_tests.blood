@@ -4,19 +4,19 @@ test "the Nest has a chest for each friend, and only one of them opens" {
     let ok = true
     for n in 1..=4u64 {
         for me in 0..n {
-            let w = nest_for(n, me)
+            let w = nest_for(n, me, false)
             let mine: u64 = 0
             let theirs: u64 = 0
             for q in w.stations { if q.kind == 0 { mine += 1 }; if q.kind >= THEIRS { theirs += 1; if q.kind - THEIRS == me.to_u32() { ok = false } } }
-            if mine != 1 || theirs != n - 1 || !w.seats_all(n, me) { ok = false }
+            if mine != 1 || theirs != n - 1 || !w.seats_all(n, me, false) { ok = false }
         }
     }
     assert ok
-    assert !nest().seats_all(2, 0)
+    assert !nest().seats_all(2, 0, false)
 }
 
 test "every chest can be walked up to, and none stands in another" {
-    let w = nest_for(4, 2)
+    let w = nest_for(4, 2, false)
     let far: f32 = 0.0
     let close: f32 = 99.0
     for i in 0..4u64 {

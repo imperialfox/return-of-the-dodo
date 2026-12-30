@@ -1,0 +1,115 @@
+/// The swamp's puzzle: that it can be solved on every trip, that only one channel is ever dry, and that nobody is left in the water.
+namespace sim
+
+priv fn mired(seed: u64) -> Sim {
+    let s = Sim.new(1)
+    s.pro.place = SWAMP
+    s.deploy(seed)
+    s.mobs.clear()
+    move s
+}
+
+test "both wheels, the old map and every place to dig can be reached once the right wheel is turned" {
+    let w = swamp()
+    let n = Nav.new()
+    let from = w.starts[0]
+    let missed: u32 = 0
+    for q in WHEELS { let r = n.route(w, from, p2(q.0, q.1)); if r.len() == 0 || dist(r[r.len() - 1].x, r[r.len() - 1].z, q.0, q.1) > 1.6 { dbg(("wheel", q.0, q.1)); missed += 1 } }
+    let r = n.route(w, from, p2(OLD_MAP.0, OLD_MAP.1))
+    if r.len() == 0 || dist(r[r.len() - 1].x, r[r.len() - 1].z, OLD_MAP.0, OLD_MAP.1) > 1.7 { dbg("map"); missed += 1 }
+    for pair in BURIED {
+        for (i, q) in [(0u32, pair.0), (1, pair.1)] {
+            let arm = arm_at(q.x, q.z)
+            w.let_out_of(FULL)
+            if i == 0 { assert arm != FULL && !w.walkable(q.x, q.z) }
+            if mire(q.x, q.z) < -0.9 { w.let_out_of(arm) }
+            if !w.walkable(q.x, q.z) || w.blocked(q.x, q.z, 0.4) || w.on_jetty(q.x, q.z) || n.route(w, from, q).len() == 0 { dbg("dig ${q.x} ${q.z} arm $arm bank ${w.bank(q.x, q.z)} walk ${w.walkable(q.x, q.z)} blocked ${w.blocked(q.x, q.z, 0.4)}"); missed += 1 }
+        }
+    }
+    assert missed == 0
+}
+
+test "the map points to where a mirror would, and it matters which trip it is" {
+    for pair in BURIED {
+        let q = mirrored(pair.0.x, pair.0.z)
+        assert dist(q.x, q.z, pair.1.x, pair.1.z) < 0.4
+        let back = mirrored(q.x, q.z)
+        assert dist(back.x, back.z, pair.0.x, pair.0.z) < 0.1
+    }
+    let seen: u32 = 0
+    for seed in 1..40u64 { let s = Sim.new(1); s.seed = seed; let (real, _) = s.buried(); for i in 0..4u64 { if BURIED[i].0 == real { seen |= 1u32 << i.to_u32() } } }
+    assert seen == 15
+}
+
+test "a wheel empties its own channel and fills the other" {
+    let s = mired(3)
+    let press = idle_intent()
+    press.act = true
+    let (e, d) = (p2(-3.4, -18.9), p2(-16.4, -10.0))
+    assert !s.world.walkable(e.x, e.z) && !s.world.walkable(d.x, d.z)
+    for (i, dry, wet) in [(0u64, e, d), (1, d, e)] {
+        s.put_at(WHEELS[i].0 + 0.9, WHEELS[i].1 + 0.5)
+        s.tick(idle_intent())
+        assert s.focus == .Sluice && s.focus_i == i
+        s.tick(press)
+        assert s.world.walkable(dry.x, dry.z) && !s.world.walkable(wet.x, wet.z) && s.world.surface(dry.x, dry.z) == 1
+        s.mobs.clear()
+        s.tick(idle_intent())
+    }
+    // Turned again it lets the water back, and all is as it was.
+    s.tick(press)
+    let fresh = swamp()
+    assert s.world.sluice == FULL && s.world.nav == fresh.nav && s.world.ground == fresh.ground
+}
+
+test "nobody is left standing in the water when it comes back" {
+    let s = mired(3)
+    s.turn_wheel(0)
+    s.on_duty(CLERK, -3.4, -18.9, 1.0, 0.0)
+    s.put_at(2.0, -15.4)
+    assert s.world.walkable(s.me.x, s.me.z)
+    s.turn_wheel(1)
+    assert s.world.walkable(s.me.x, s.me.z) && dist(s.me.x, s.me.z, 2.0, -15.4) < 8.0
+    for m in s.mobs { assert s.world.walkable(m.x, m.z) }
+}
+
+test "digging finds the strongbox in one place, and an apology in the other" {
+    for seed in 1..9u64 {
+        let s = mired(seed)
+        let (real, seems) = s.buried()
+        s.turn_wheel(if arm_at(real.x, real.z) == EAST_ARM { 0 } else { 1 })
+        let n = s.caches.len()
+        let press = idle_intent()
+        press.act = true
+        s.mobs.clear()
+        s.put_at(real.x + 0.8, real.z)
+        s.tick(idle_intent())
+        assert s.focus == .Dig && heap(s.focus_i) == real
+        s.tick(press)
+        assert s.caches.len() == n + 1 && s.caches[n].kind == 3 && bag_count(s.caches[n].items, T_DUCAT) >= 4 && s.dug(real) && !s.dug(seems)
+        s.tick(idle_intent())
+        assert s.focus == .Cache
+        for i in 0..HEAPS { s.dig(i) }
+        assert s.caches.len() == n + 2 && s.caches[n + 1].kind == 0 && s.dug(seems)
+    }
+}
+
+test "the map, the water and what was dug up are kept with the trip" {
+    let s = mired(5)
+    s.put_at(OLD_MAP.0, OLD_MAP.1 + 1.2)
+    s.tick(idle_intent())
+    assert s.focus == .OldMap && !s.has_old_map()
+    let press = idle_intent()
+    press.act = true
+    s.tick(press)
+    assert s.has_old_map()
+    s.turn_wheel(1)
+    for i in 0..HEAPS { if heap(i) == s.buried().0 { s.dig(i) } }
+    let t = Sim.new(9)
+    let ok = true
+    t.load_text(s.save_text()) catch { _ => { ok = false } }
+    assert ok && t.has_old_map() && t.world.sluice == SOUTH_ARM && t.world.nav == s.world.nav && t.buried() == s.buried() && t.dug(s.buried().0)
+    // The next trip starts with both channels full and the map on its table.
+    s.deploy(6)
+    assert s.world.sluice == FULL && !s.has_old_map()
+}

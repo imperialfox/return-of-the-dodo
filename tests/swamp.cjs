@@ -47,6 +47,15 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   // The map is a picture of its own.
   if (pad) await h.press(13); else if (touch) await h.hit(2256); else await g.key('m'); await step(4); check(await state() === 8 && await chart() === MIRE && /stilt/i.test(await text()), 'the map shows the swamp', await text()); await shot('map'); for (const n of ['painted', 'survey']) { await h.hit(3840); await step(4); await shot(`map-${n}`); } check(await state() === 8 && /stilt/i.test(await text()), 'in every style', await text()); await h.hit(3840); if (pad) await h.press(1); else if (touch) await h.hit(1); else await g.key('Escape'); await step(3);
 
+  // The puzzle: a map off the table, a wheel turned, and whatever is under the stones. The rules have tests of their own; this is the buttons and the pictures.
+  const use = async (n = 5) => { if (touch) await h.hit(2064); else if (pad) await h.press(0); else await g.key('f'); await step(n); }, water = async () => +(await save()).match(/"doors":(\d+)/)[1];
+  await change(start, alone); await warp(-28, -41.8); check(/old map/i.test(await text()), 'the old map can be taken', await text()); await use();
+  check(await state() === 8 && /three lines/i.test(await text()) && !/stilt/i.test(await text()), 'and is looked at straight away', await text()); await shot('old-map');
+  await h.hit(4250); await step(4); check(/stilt/i.test(await text()), 'with today\'s behind it', await text()); if (pad) await h.press(1); else if (touch) await h.hit(1); else await g.key('Escape'); await step(3);
+  await warp(-7.6, -14.8); check(/red wheel/i.test(await text()), 'a wheel can be turned', await text()); await use(200); check(await water() === 5, 'and drains its channel', await water()); await shot('drained');
+  await warp(-3.4, -18.1); s = await read(); check(Math.abs(s.x + 3.4) < 1 && Math.abs(s.z + 18.1) < 1 && /dig/i.test(await text()), 'so that one can stand and dig in the bed of it', [s, await text()]); await use(30); await shot('dug');
+  await change(await save(), () => {}); check(await water() === 5 && Math.abs((await read()).z + 18.1) < 1, 'and it is still dry when the trip is taken up again', [await water(), await read()]);
+
   // Closed in the swamp and opened again.
   await warp(4, 9); const kept = await save(); check(/"map":6/.test(kept), 'a trip there can be kept'); await change(kept, () => {});
   s = await read(); check(s.phase === 1 && Math.abs(s.x - 4) < 1 && Math.abs(s.z - 9) < 1 && await chart() === MIRE, 'and taken up in the same spot', s);

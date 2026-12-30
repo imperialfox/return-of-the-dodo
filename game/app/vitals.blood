@@ -119,7 +119,7 @@ priv const SPENT: u32 = 0x2b5f86
 /// Wind. Its far end goes dark by as much as the pack has taken, and that goes when the walk ends.
 priv fn App.wind_bar(mut a: App, b: Box) {
     let owed = a.sim.toil > 0.0
-    a.ui.bar(b, a.sim.me.wind / 100.0, if owed { SPENT } else { SKY }, 0.0)
+    a.ui.bar(b, a.sim.me.wind / 100.0, if owed { SPENT } else if a.sim.me.easy_legs() { GOLD } else { SKY }, 0.0)
     if owed { a.ui.fill(rect(b.x, b.y, sim.maxf(b.w * sim.sat(a.sim.wind_left() / 100.0), b.h), b.h), SKY, 1.0, b.h * 0.5) }
 }
 
@@ -139,7 +139,7 @@ priv fn App.stomach(mut a: App, x: f32, y: f32, q: f32) {
         a.ui.label(BODY, sim.maxf(14.0 * q, 12.0), x, y, word, GOLD, if t.left < 5.0 { 0.6 + 0.4 * (a.ui.time * 7.0).sin() } else { 1.0 }, .Left)
         return
     }
-    let (word, ink) = if me.brisk > 0.0 { ("Easy wind", SKY) } else if me.meal > 0.0 { ("Fed", LEAF) } else if me.peckish() { ("Peckish", CREAM) } else { ("", CREAM) }
+    let (word, ink) = if me.easy_legs() { ("Easy legs", GOLD) } else if me.brisk > 0.0 { ("Easy wind", SKY) } else if me.meal > 0.0 { ("Fed", LEAF) } else if me.peckish() { ("Peckish", CREAM) } else { ("", CREAM) }
     if word.len() > 0 { a.ui.label(BODY, sim.maxf(14.0 * q, 12.0), x, y, word, ink, if me.peckish() { 0.75 } else { 0.95 }, .Left) }
 }
 

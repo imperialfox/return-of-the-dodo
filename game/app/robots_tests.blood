@@ -36,7 +36,10 @@ test "robots go in pairs, come to an end, and are told apart from the map as it 
     let n: u64 = 0
     while a.robots_out() && n < 60000 { a.robots_on(0.016); n += 1 }
     assert !a.robots_out() && a.make.crew.mine.len() == 12 && a.make.crew.plain.len() == 12 && a.make.crew.slips.len() == 24
-    assert homes(a.make.crew.mine) < homes(a.make.crew.plain) && a.make.crew.verdict().contains("arder")
+    // The same dodo goes twice, so whatever differs is the draft's doing.
+    let other: u64 = 0
+    for i in 0..12u64 { let (m, p) = (a.make.crew.mine[i].time, a.make.crew.plain[i].time); if m != p { other += 1 } }
+    assert other >= 6 && a.make.crew.verdict().len() > 0
     assert a.make.crew.figures().len() == 4 && !a.robots_old()
     // A dozen more join them, unless the draft has changed: then they start again.
     a.send_robots()
@@ -66,4 +69,20 @@ test "robots wait while the draft is played, and the builder goes on under them"
     assert a.building()
     a.put_back()
     assert !a.testing()
+}
+
+priv fn crew_of(mine: u64, plain: u64, of: u64) -> str {
+    let one = pilot.Trip.new(0, [], 1, .None)
+    let c = new_crew()
+    for i in 0..of { let t = one.tale(); t.home = i < mine; c.mine.push(t); let u = one.tale(); u.home = i < plain; c.plain.push(u) }
+    c.verdict()
+}
+
+test "the verdict goes by more than luck" {
+    assert crew_of(0, 0, 0) == ""
+    assert crew_of(2, 10, 12) == "Harder than before" && crew_of(10, 2, 12) == "Easier than before"
+    assert crew_of(6, 7, 12) == "About as hard as before" && crew_of(12, 12, 12) == "About as hard as before"
+    assert crew_of(5, 8, 12).contains("More would tell")
+    // The same share of more of them says more.
+    assert crew_of(20, 32, 48) == "Harder than before"
 }

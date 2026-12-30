@@ -1,0 +1,154 @@
+/// The row in the wood, and what comes of going over it.
+namespace sim
+
+fn at_row(z: f32, north: bool) -> Sim {
+    let s = Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.pro.worn[4] = EMPTY
+    s.pro.pack = Vec.filled<Item>(s.pro.pack.len(), EMPTY)
+    s.me.x = lane_x(z); s.me.z = z; s.me.px = s.me.x; s.me.pz = z; s.me.wind = 100.0
+    s.me.yaw = if north { PI } else { 0.0 }
+    move s
+}
+
+/// The middle of the row, this far north.
+priv fn lane_x(z: f32) -> f32 { 7.0 + (-17.0 - z) * 0.1875 }
+
+/// The way two keys take it.
+priv fn going(s: Sim, dz: f32, run: bool) -> Intent { let w = idle_intent(); w.mz = dz * 0.983; w.mx = dz * -0.184; w.ax = s.me.x + w.mx * 6.0; w.az = s.me.z + dz * 6.0; w.sprint = run; w }
+
+/// Up and down the row for `secs`, pressing in time, with wind for as long as `fresh`. Answers the most in a row.
+priv fn shuttle(mut s: Sim, secs: f32, run: bool, fresh: bool) -> u32 {
+    let north = true
+    let best: u32 = 0
+    for _i in 0..(secs / TICK).to_u32() {
+        if fresh { s.me.wind = 100.0 }
+        if s.me.z < HURDLES[HURDLES.len() - 1].1 - 1.0 && !s.me.airborne() { north = false } else if s.me.z > HURDLES[0].1 + 1.0 && !s.me.airborne() { north = true }
+        let w = going(s, if north { -1.0 } else { 1.0 }, run)
+        w.dodge = s.over_what(w) is .Some(_)
+        s.tick(w)
+        if s.me.romp is .Some(r) { if r.n > best { best = r.n } }
+    }
+    best
+}
+
+test "the row can be reached, is clear, and has room to come down between any two" {
+    let w = island()
+    for k in 0..HURDLES.len() {
+        let (x, z, _b) = HURDLES[k]
+        assert !w.blocked(x, z + 1.7, 0.4) && !w.blocked(x, z - 1.7, 0.4)
+        assert w.way_over(x, z + 1.0, 0.0, -1.0, 0.8) is .Some(_)
+        assert w.way_over(x, z - 1.0, 0.0, 1.0, 0.8) is .Some(_)
+    }
+    for p in w.posts { assert dist(p.x, p.z, 9.0, -27.0) > p.r + 8.0 }
+    // Nor on the trips that find the staff somewhere else.
+    for t in HAUNTS { if t.0 == 0 { for q in [p2(t.3, t.4), p2(t.5, t.6)] { assert dist(q.x, q.z, lane_x(clampf(q.z, -37.0, -17.0)), clampf(q.z, -37.0, -17.0)) > 13.0 } } }
+    for r in w.roads { assert seg_dist(r, HURDLES[0].0, HURDLES[0].1) > 4.0 }
+}
+
+test "one after another they count, up the row and back down it" {
+    let s = at_row(-15.0, true)
+    assert shuttle(mut s, 16.0, false, true) > 13
+}
+
+test "wind runs out before long at a run, and easy legs carry it on" {
+    let s = at_row(-15.0, true)
+    let tired = shuttle(mut s, 25.0, true, false)
+    assert tired >= SHOWS && tired < 10
+    let q = at_row(-15.0, true)
+    q.tick(idle_intent())
+    if q.me.romp is .Some(r) { let k = r; k.zest = ZEST; q.me.romp = .Some(k) }
+    let light = shuttle(mut q, 25.0, true, false)
+    assert light > tired * 2
+}
+
+test "nothing is said before the fifth, and a break says what was lost" {
+    let s = at_row(-15.0, true)
+    let heard: Vec<(f32, f32)> = []
+    for _i in 0..900u32 {
+        let w = going(s, -1.0, false)
+        w.dodge = s.over_what(w) is .Some(_)
+        s.tick(w)
+        for e in s.events { if e.kind == .Romp { heard.push((e.a, e.b)) } }
+        s.events.clear()
+    }
+    assert heard.len() == 4
+    assert heard[0].0 == 5.0 && heard[1].0 == 6.0 && heard[2].0 == 7.0
+    assert heard[3].0 == 0.0 && heard[3].1 == 7.0
+}
+
+priv fn three() -> Sim {
+    let s = at_row(-15.0, true)
+    for _i in 0..600u32 {
+        if s.me.romp is .Some(r) { if r.n == 3 { return move s } }
+        let w = going(s, -1.0, false)
+        w.dodge = s.over_what(w) is .Some(_)
+        s.tick(w)
+    }
+    move s
+}
+
+priv fn in_row(s: Sim) -> u32 { if s.me.romp is .Some(r) { r.n } else { 0 } }
+
+test "a roll, a bump, a hit, a long rest or going back over the same one breaks the row" {
+    let s = three()
+    assert in_row(s) == 3
+    let w = going(s, -1.0, false)
+    w.dodge = true
+    w.mz = 0.0
+    w.mx = 1.0
+    s.tick(w)
+    assert s.me.dodge > 0.0 && in_row(s) == 0
+    // Into the next one without the button.
+    let b = three()
+    for _i in 0..90u32 { b.tick(going(b, -1.0, false)) }
+    assert in_row(b) == 0
+    let h = three()
+    h.harm(3.0, "Test", 1.0, 0.0, false)
+    h.tick(idle_intent())
+    assert in_row(h) == 0
+    let l = three()
+    for _i in 0..130u32 { l.tick(idle_intent()) }
+    assert in_row(l) == 0
+    let back = three()
+    let turned = going(back, 1.0, false)
+    for _i in 0..60u32 { let q = going(back, 1.0, false); q.dodge = back.over_what(q) is .Some(_); back.tick(q) }
+    assert turned.mz > 0.0 && in_row(back) == 1
+}
+
+priv fn silly(mut s: Sim, steps: [bool; 4], gap: u32) {
+    for round in steps {
+        if round { let _ = s.obey(twirl(0)) } else { let w = idle_intent(); w.sneak = true; if s.me.sneak { s.tick(w) }; s.tick(w) }
+        for _i in 0..gap { s.tick(idle_intent()) }
+    }
+}
+
+test "the silly thing gives easy legs, in that order only, in time only, and there only" {
+    let s = at_row(-15.0, true)
+    s.me.wind = 20.0
+    s.tick(idle_intent())
+    silly(mut s, [true, false, false, true], 40)
+    assert s.me.easy_legs() && s.me.wind > 99.0
+    // Not taken away from here.
+    s.me.x = 0.0
+    s.me.z = 12.0
+    s.tick(idle_intent())
+    assert !s.me.easy_legs()
+    silly(mut s, [true, false, false, true], 40)
+    assert !s.me.easy_legs()
+    let q = at_row(-15.0, true)
+    q.tick(idle_intent())
+    silly(mut q, [true, false, true, false], 40)
+    assert !q.me.easy_legs()
+    silly(mut q, [true, false, false, true], 200)
+    assert !q.me.easy_legs()
+}
+
+test "easy legs wear off" {
+    let s = at_row(-15.0, true)
+    s.tick(idle_intent())
+    silly(mut s, [true, false, false, true], 30)
+    for _i in 0..(ZEST / TICK).to_u32() + 5 { s.tick(idle_intent()) }
+    assert !s.me.easy_legs()
+}

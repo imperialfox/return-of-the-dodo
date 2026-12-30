@@ -3,9 +3,9 @@ import { Tunes } from './tunes.js';
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
-EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank'; EV[74] = 'huff'; EV[72] = 'tune'; EV[73] = 'shatter';
+EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank'; EV[79] = 'romp'; EV[74] = 'huff'; EV[72] = 'tune'; EV[73] = 'shatter';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
-EV[75] = 'splinter'; EV[76] = 'hollow'; EV[77] = 'whizz'; EV[78] = 'piano';
+EV[75] = 'splinter'; EV[76] = 'hollow'; EV[77] = 'whizz'; EV[78] = 'piano'; EV[82] = 'sluice';
 // Warnings, by number: they stay clear when low health muffles the rest. Peck, notice, alert, lost, snort, crash, laser, blast, panic, rocket, lit fuse, trip wire, murmur, own breath, a near miss.
 const KEEN = new Set([11, 13, 14, 15, 16, 17, 36, 38, 41, 42, 50, 52, 63, 74, 77]);
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
@@ -358,6 +358,14 @@ export class Sound {
     this.tone(o, 'sine', 120 * j, 70, 0.07, 0.6); this.hiss(o, 'bandpass', 1300 * j, 700, 1.2, 0.05, 0.5);
     for (const t of [0.05, 0.17]) { this.hiss(o, 'bandpass', 520 * j, 1500, 0.9, 0.09, 0.9 - t, t, 0.03); this.hiss(o, 'lowpass', 420, 190, 0.8, 0.08, 0.7, t + 0.04, 0.02); }
   }
+  /** One more hurdle in a row: a wooden note that climbs, and starts over an octave up every ten. `a` 0 is the row breaking, and -1 legs that have come right. */
+  romp(v, p, a) {
+    const o = this.out(v * 0.4, p), scale = [0, 2, 4, 7, 9], wood = (f, g, at) => { this.tone(o, 'sine', f, f * 0.995, 0.22, g, at, 0.002); this.tone(o, 'triangle', f * 3.9, f * 3.8, 0.05, g * 0.35, at, 0.001); };
+    const note = (n) => 392 * 2 ** ((scale[n % 5] + 12 * Math.floor(n / 5)) / 12);
+    if (a < 0) [0, 2, 4, 5, 7].forEach((n, i) => wood(note(n), 0.7, i * 0.075));
+    else if (a === 0) { wood(294, 0.6, 0); wood(220, 0.6, 0.12); }
+    else wood(note((a - 5) % 10), 0.9, 0);
+  }
   /** `a` is an item id for a dodo, whose hands are heard step by step (see `hands`), and a gun number for the staff, who get two of them. */
   reload(v, p, a, b) { if (b) { this.hands(v, p, a, 0); this.hands(v, p, a, 1, 0.55); } }
   loaded(v, p, a) { if (a) this.hands(v, p, a === 53 ? 6 : a, 5); else { const o = this.out(v * 0.55, p); this.tone(o, 'triangle', 260, 150, 0.05, 0.8); this.hiss(o, 'bandpass', 3100, 2300, 5, 0.035, 1); } }
@@ -542,6 +550,9 @@ export class Sound {
   lay(v, p, done) { const o = this.out(v * 0.4, p); if (done) { this.tone(o, 'triangle', 300, 420, 0.09, 0.7); this.hiss(o, 'bandpass', 2400, 1500, 3, 0.05, 0.7, 0.02); } else for (let i = 0; i < 4; i++) this.hiss(o, 'bandpass', rnd(900, 1400), 1900, 2, 0.16, 0.5, i * 0.33, 0.05); }
   twang(v, p) { const o = this.out(v * 0.8, p, 0.1); for (const [f, g] of [[196, 0.8], [394, 0.4], [590, 0.2]]) this.tone(o, 'triangle', f * 1.12, f, 0.32, g); this.hiss(o, 'highpass', 2600, 4200, 0.8, 0.05, 0.5); }
   /** 0 the lever and the first roar, 1 one turn of the wheel (`b` is how fast, 0 once it runs), 2 the whistle. */
+  /** A dry wheel going round three times, and then a channel's worth of water on its way. */
+  sluice(v, p) { const o = this.out(v * 0.8, p, 0.3); for (let i = 0; i < 3; i++) { const t = i * 0.42; this.tone(o, 'triangle', rnd(620, 700), rnd(880, 960), 0.26, 0.13, t, 0.05); this.tone(o, 'sine', 96, 70, 0.12, 0.5, t + 0.3); } this.hiss(o, 'lowpass', 900, 320, 0.6, 2.8, 0.55, 0.7, 0.8); this.hiss(o, 'bandpass', 420, 1300, 1.2, 1.9, 0.22, 1.1, 0.5); }
+
   engine(v, p, a, b) {
     if (a === 1) { const o = this.out(v * 0.6, p, 0.2), k = 1 + b * 0.4; this.tone(o, 'sine', 92 * k, 44, 0.16, 1); this.hiss(o, 'bandpass', 620 * k, 260, 1, 0.2, 0.55, 0.03, 0.02); this.hiss(o, 'highpass', 2800, 1900, 0.7, 0.12, 0.2, 0.3, 0.03); return; }
     const o = this.out(Math.max(v, 0.16), p, 0.5);

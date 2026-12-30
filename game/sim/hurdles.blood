@@ -1,0 +1,153 @@
+/// The Company meant to close a road in the ebony wood, and gave up on the road. What it left is a row of barriers and sandbags in a line,
+/// just far enough apart to go over one after another. Nobody is told: no sign, no errand and nothing on the map.
+/// Whoever goes over them in a row without a slip finds, after a while, that somebody is counting. And there is a silly thing to do here that
+/// gives a dodo easy legs until it leaves.
+namespace sim
+
+/// The row, south to north, on the coast: where each stands, and whether it is sandbags. The gaps are not all alike, so it cannot be done by counting.
+/// It leans a little to the east, because that is the way two keys take a dodo under the turned camera: one can run the length of it without steering.
+pub const HURDLES: [(f32, f32, bool); 7] = [(7.0, -17.0, false), (7.6, -20.4, false), (8.3, -23.8, true), (8.8, -26.8, false), (9.6, -30.6, false), (10.1, -33.6, true), (10.8, -37.0, false)]
+/// Kept clear of trees, with a little run at either end, and further to the east, where a crown would hang between the row and the camera.
+pub const HURDLE_LANE: Rect = Rect { x0: 4.4, z0: -39.6, x1: 16.5, z1: -12.0 }
+/// Where it counts, and where easy legs last.
+const ROUND_IT: Rect = Rect { x0: 0.0, z0: -45.0, x1: 17.0, z1: -8.0 }
+
+/// Nobody hears of the count before this many in a row.
+pub const SHOWS: u32 = 5
+/// How long a dodo may take from one to the next, and at the end of the row, where it has to turn round.
+const ON_TO_NEXT: f32 = 2.0
+const TURN_ROUND: f32 = 4.5
+/// Running into one is a slip, but not a touch in the moment before the button.
+const BUMP: f32 = 0.18
+
+/// The silly thing: round once, down twice, and round again, each within so many seconds of the last.
+const ANTIC: [bool; 4] = [true, false, false, true]
+const ANTIC_GAP: f32 = 3.0
+/// How long easy legs last, and what is left of what running and vaulting cost.
+pub const ZEST: f32 = 60.0
+const ZEST_COST: f32 = 0.25
+
+/// What a dodo is up to there. None anywhere else, so most saves never hold one.
+@derive(Copy, std.Json)
+pub struct Romp {
+    /// How many in a row, which was the last, and whether it goes north.
+    pub n: u32, pub at: u32, pub north: bool
+    /// Seconds since then, and seconds spent against one.
+    pub t: f32, pub bump: f32
+    /// The count that was just lost, for as long as it takes to say so.
+    pub fell: u32
+    /// How much of the silly thing is done, seconds since, whether it was creeping a tick ago, and seconds of easy legs left.
+    pub step: u32, pub step_t: f32, pub low: bool, pub zest: f32
+}
+
+const NO_ROMP: Romp = Romp { n: 0, at: 0, north: false, t: 9.0, bump: 0.0, fell: 0, step: 0, step_t: 0.0, low: false, zest: 0.0 }
+
+pub fn Player.easy_legs(p: Player) -> bool { p.romp is .Some(r) && r.zest > 0.0 }
+
+/// What is left of the cost of running and vaulting.
+pub fn Player.legs(p: Player) -> f32 { if p.easy_legs() { ZEST_COST } else { 1.0 } }
+
+fn World.lay_hurdles(mut w: World) {
+    for (x, z, bags) in HURDLES { if bags { w.square(.Sandbag, x, z, 0, 1.2, 0.4, 0.9) } else { w.square(.Barrier, x, z, 0, 1.5, 0.12, 1.0) } }
+}
+
+/// Which hurdle lies between these two, or -1.
+fn hurdle_between(q: Leap) -> i32 {
+    for i in 0..HURDLES.len() { let (x, z, _b) = HURDLES[i]; if (mix(q.x0, q.x1, 0.5) - x).abs() < 1.9 && (q.z0 - z) * (q.z1 - z) < 0.0 { return i.to_i32() } }
+    -1
+}
+
+/// Once a tick for whoever is there.
+fn Sim.romp_tick(mut s: Sim, want: Intent, dt: f32) {
+    if s.phase != .Raid || s.world.map != 0 || s.me.dead || s.down > 0.0 { s.me.romp = .None; return }
+    if !ROUND_IT.has(s.me.x, s.me.z) { s.romp_left(dt); return }
+    let r = if s.me.romp is .Some(q) { q } else { Romp { low: s.me.sneak, ..NO_ROMP } }
+    let up = s.me.airborne()
+    if !up { r.t = minf(r.t + dt, 9.0) }
+    r.step_t = minf(r.step_t + dt, 9.0)
+    r.zest = maxf(r.zest - dt, 0.0)
+    // Up against one and still pushing.
+    let touching = false
+    if !up && want.mx * want.mx + want.mz * want.mz > 0.1 {
+        for (x, z, bags) in HURDLES {
+            let (hx, hz): (f32, f32) = if bags { (1.2, 0.4) } else { (1.5, 0.12) }
+            if (s.me.x - x).abs() < hx + 0.2 && (s.me.z - z).abs() < hz + 0.40 && (z - s.me.z) * want.mz > 0.0 { touching = true }
+        }
+    }
+    r.bump = if touching { r.bump + dt } else { 0.0 }
+    let end = r.at == 0 && !r.north || r.at + 1 == HURDLES.len().to_u32() && r.north
+    let slip = r.t > (if end { TURN_ROUND } else { ON_TO_NEXT }) || r.bump > BUMP || s.me.dodge > 0.0 || s.me.hurt > 0.0
+    let ducked = s.me.sneak && !r.low
+    r.low = s.me.sneak
+    s.me.romp = .Some(r)
+    if r.n > 0 && slip { s.romp_ends() }
+    if ducked { s.antic(false) }
+}
+
+/// Gone from there. A count that was up is seen to drop, and then there is nothing left of it.
+fn Sim.romp_left(mut s: Sim, dt: f32) {
+    if s.me.romp is .None { return }
+    if s.me.romp is .Some(q) { if q.n > 0 { s.romp_ends() } }
+    let .Some(q) = s.me.romp else { return }
+    s.me.romp = if q.t + dt > 1.5 { .None } else { .Some(Romp { fell: q.fell, t: q.t + dt, low: s.me.sneak, ..NO_ROMP }) }
+}
+
+/// The row is broken. Only a count that was up says so.
+fn Sim.romp_ends(mut s: Sim) {
+    let .Some(q) = s.me.romp else { return }
+    let r = q
+    if r.n >= SHOWS { r.fell = r.n; s.emit(.Romp, s.me.x, s.me.z, 0.0, r.n.to_f32()) } else { r.fell = 0 }
+    r.n = 0
+    r.t = 0.0
+    s.me.romp = .Some(r)
+}
+
+/// Down on the other side of something. The next has to be the next one along, and at the end the same one back.
+fn Sim.romp_over(mut s: Sim, q: Leap) {
+    if s.me.romp is .None { return }
+    let i = hurdle_between(q)
+    if i < 0 { return }
+    let north = q.z1 < q.z0
+    if s.me.romp is .Some(r) {
+        if r.n > 0 {
+            let last = HURDLES.len().to_i32() - 1
+            let due = if r.north { if r.at.to_i32() == last { last } else { r.at.to_i32() + 1 } } else if r.at == 0 { 0 } else { r.at.to_i32() - 1 }
+            let turned = r.north && r.at.to_i32() == last || !r.north && r.at == 0
+            if i != due || north != (r.north != turned) { s.romp_ends() }
+        }
+    }
+    let .Some(was) = s.me.romp else { return }
+    let r = was
+    r.n += 1
+    r.at = i.to_u32()
+    r.north = north
+    r.t = 0.0
+    r.bump = 0.0
+    s.me.romp = .Some(r)
+    if r.n >= SHOWS { s.emit(.Romp, s.me.x, s.me.z, r.n.to_f32(), 0.0) }
+}
+
+/// Round it went, or down.
+fn Sim.antic(mut s: Sim, round: bool) {
+    let .Some(q) = s.me.romp else { return }
+    let r = q
+    if r.step_t > ANTIC_GAP { r.step = 0 }
+    // Out of order it begins again, and a turn is always a beginning.
+    r.step = if ANTIC[r.step.to_u64()] == round { r.step + 1 } else if round { 1 } else { 0 }
+    r.step_t = 0.0
+    if r.step.to_u64() == ANTIC.len() {
+        r.step = 0
+        r.zest = ZEST
+        s.me.wind = 100.0
+        s.toil = 0.0
+        s.emit(.Romp, s.me.x, s.me.z, -1.0, 0.0)
+        s.say("You feel ridiculous. Your legs feel wonderful.")
+    }
+    s.me.romp = .Some(r)
+}
+
+/// Could a save hold this?
+fn Player.romp_fits(p: Player) -> bool {
+    let .Some(r) = p.romp else { return true }
+    r.n < 1000000 && r.at.to_u64() < HURDLES.len() && r.step.to_u64() < ANTIC.len() && r.zest >= 0.0 && r.zest <= ZEST && r.t >= 0.0 && r.step_t >= 0.0
+}

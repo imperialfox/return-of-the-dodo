@@ -1,0 +1,87 @@
+/// The old map of the swamp, as whoever lived in the Old Stone House drew it: neat, dated, and the wrong way round. See game/sim/sluice.blood.
+namespace app
+
+
+/// The button that changes between it and today's map.
+pub const OLD_SHEET: u32 = 4250
+/// As he wrote them, in the order of `sim.LANDMARKS`.
+priv const LANDMARK_NAMES: [str; 3] = ["eel smoker", "net house", "fisher"]
+priv const VELLUM: u32 = 0xdcc791
+priv const BROWN: u32 = 0x4a3420
+priv const OLD_WATER: u32 = 0x8fa98d
+
+/// Whoever picks it up looks at it straight away.
+fn App.old_map_found(mut a: App) {
+    let has = a.sim.has_old_map()
+    if has == a.old_had { return }
+    a.old_had = has
+    a.old_up = has
+    if has && a.screen == .Play && !a.watching() && sim.dist(a.sim.me.x, a.sim.me.z, sim.OLD_MAP.0, sim.OLD_MAP.1) < 3.0 { a.open(.Map) }
+}
+
+/// Is it the old map that the map panel shows?
+fn App.old_shown(a: App) -> bool { a.old_up && a.sim.has_old_map() }
+
+/// Where something really there lies on it: as far to one side of the middle as it should be to the other.
+priv fn old_at(c: Chart, x: f32, z: f32) -> (f32, f32) {
+    let (q, y) = c.at(x, z)
+    (c.m.x * 2.0 + c.m.w - q, y)
+}
+
+/// Dots from one place to another, `gap` metres apart. A bent brush would need a new kind of shape for one drawing.
+priv fn Ui.dotted(mut u: Ui, c: Chart, a: (f32, f32), b: (f32, f32), gap: f32, size: f32, hex: u32) {
+    let n = sim.maxf((sim.dist(a.0, a.1, b.0, b.1) / gap).ceil(), 1.0)
+    for i in 0..n.to_u32() {
+        let t = i.to_f32() / n
+        let (wx, wz) = (sim.mix(a.0, b.0, t), sim.mix(a.1, b.1, t))
+        if wx.abs() > 63.0 || wz.abs() > 63.0 { continue }
+        let (x, y) = old_at(c, wx, wz)
+        u.fill(rect(x - size * 0.5, y - size * 0.5, size, size), hex, 1.0, size * 0.5)
+    }
+}
+
+fn App.old_chart(mut a: App, m: Box) {
+    let c = Chart { m, turn: a.scene.turn }
+    let k = c.unit()
+    let metre = m.w / SHOWN
+    a.ui.frame(m, VELLUM, 1.0, 3.0, BROWN, 1.0, 2.0)
+    a.ui.frame(rect(m.x + 9.0 * k, m.y + 9.0 * k, m.w - 18.0 * k, m.h - 18.0 * k), VELLUM, 0.0, 0.0, BROWN, 0.7, 1.2)
+    for (wide, hex) in [(7.6f32, BROWN), (6.2, OLD_WATER)] {
+        for i in 0..sim.CREEK.len() - 1 { a.ui.dotted(c, sim.CREEK[i], sim.CREEK[i + 1], 1.5, wide * metre, hex) }
+        for i in 0..sim.DITCH.len() - 1 { a.ui.dotted(c, sim.DITCH[i], sim.DITCH[i + 1], 1.5, (wide - 1.0) * metre, hex) }
+    }
+    // A line from each landmark, through the place and a little past it.
+    let (real, _seems) = a.sim.buried()
+    for q in sim.LANDMARKS {
+        let d = sim.dist(q.0, q.1, real.x, real.z)
+        let far = 1.0 + 9.0 / d
+        a.ui.dotted(c, q, (sim.mix(q.0, real.x, far), sim.mix(q.1, real.z, far)), 2.6, 2.6 * k, RED_PENCIL)
+    }
+    for i in 0..3u64 {
+        let name = LANDMARK_NAMES[i]
+        let (x, y) = old_at(c, sim.LANDMARKS[i].0, sim.LANDMARKS[i].1)
+        a.ui.tri(x, y - 5.0 * k, 9.0 * k, 0.0, BROWN, 1.0)
+        a.ui.fill(rect(x - 5.5 * k, y - 1.0 * k, 11.0 * k, 8.0 * k), BROWN, 1.0, 0.0)
+        a.ui.edged(PENCIL, 22.0 * k, x, y + (if i == 1 { 19.0 } else { -25.0 }) * k, name, BROWN, VELLUM, 1.2, .Mid)
+    }
+    let (hx, hy) = old_at(c, -30.0, -42.0)
+    a.ui.edged(PENCIL, 22.0 * k, hx, hy, "my house", BROWN, VELLUM, 1.2, .Mid)
+    let (vx, vy) = old_at(c, 10.0, 6.0)
+    a.ui.edged(PENCIL, 22.0 * k, vx, vy, "the village", BROWN, VELLUM, 1.2, .Mid)
+    let (x, y) = old_at(c, real.x, real.z)
+    a.ui.arc(x, y, 12.0 * k, 2.2 * k, 0.0, 1.0, RED_PENCIL, 1.0)
+    a.ui.edged(PENCIL, 20.0 * k, m.x + m.w * 0.5, m.y + 25.0 * k, "Where the three lines cross, in the bed of the channel.", BROWN, VELLUM, 1.0, .Mid)
+}
+
+/// From the one map to the other, in the corner of the sheet.
+fn App.old_button(mut a: App, m: Box) {
+    if !a.sim.has_old_map() || a.watching() { return }
+    let size: f32 = if a.ui.small { 13.5 } else { 16.0 }
+    let s = if a.old_up { "Today's map" } else { "The old map" }
+    let (wide, tall) = (a.ui.width(HEAD, size, "Today's map") + 26.0, if a.ui.small { 32.0f32 } else { 36.0 })
+    let b = rect(m.x + m.w - wide - 10.0, m.y + m.h - tall - 10.0, wide, tall)
+    let h = a.ui.nub(OLD_SHEET, b)
+    a.ui.frame(b, INK, 0.85, 12.0, CREAM, if h.hot { 0.9 } else { 0.3 }, 1.3)
+    a.ui.text(HEAD, size, b.x + b.w * 0.5, b.y + b.h * 0.5, s, GOLD, 1.0, .Mid)
+    if h.click { a.ui.clicks.push(2); a.old_up = !a.old_up }
+}

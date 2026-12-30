@@ -214,17 +214,18 @@ Two dodos can share a trip, but only in a copy of the game that has a room to me
 - "Leave" in "Play together" takes you back to your own Nest. So does going up the hatch alone.
 
 ## The piano
-<!-- also: grand piano music carry heavy lift together two people job for two teamwork swan lake tchaikovsky deliver madame rale reward -->
+<!-- also: grand piano music carry heavy lift together two people job for two teamwork swan lake tchaikovsky deliver madame rale reward notes keys duet nest home instrument -->
 
-On a shared trip a grand piano stands somewhere on the island. The map shows where. Madame Rale wants it, and has not said why.
+On a shared trip a grand piano stands somewhere on the island. The map shows where. Bring it home and it stands in your Nest.
 
 - **Carrying it:** one of you presses Search at each end, then walk the same way. It goes at a little over half your pace, and nobody can run.
 - **Neither of you can shoot.** Shooting, throwing, pecking, eating or rolling drops it, and everyone near hears that. A third friend can cover you. Search puts it down quietly.
 - **It plays as it goes**, and staff come to listen. They are not there for the music.
 - **Alone** you can shove it along, very slowly and out of tune.
-- **Getting it home:** take it into a way out with you, and everybody still on the trip gets 350 rupees at once. It does not fit through the narrow way out of any place.
+- **Getting it home:** take it into a way out with you. From then on there is one in the Nest of everybody still on the trip. How is best not asked. Whoever has one already gets 350 rupees from Madame Rale instead. It does not fit through the narrow way out of any place.
+- **At the keys:** stand at the keys in the Nest and press Search, once for each note of Swan Lake. The rhythm is up to you. With friends about, one plays the tune and another the low part, at the other end of the keys. Either can go on where the other stopped, and in a shared Nest everybody hears it. Leave it for a few seconds and it starts from the beginning.
 
-There is no piano when you go alone.
+There is no piano on the island when you go alone. The one in your Nest stays, and you can play it by yourself.
 
 ## The test room
 <!-- also: practice shooting range dps timer compare build own room level editor share code custom challenge restart reset undo repeat favourite favourites god mode spawn cheat sandbox try training invincible teleport travel slow motion pause time change weather unlimited ammo infinite ammo endless bullets no reload -->

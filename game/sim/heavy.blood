@@ -2,9 +2,11 @@
 /// between them, with no wing free for a gun, and it plays as it goes.
 ///
 /// It is part of `House`, so it is there only among several and is never saved. Alone the island is as it always was.
+/// What is saved is that it got home: from then on one stands in the Nest, to be played (game/app/encore.blood).
+/// Only a dodo that has none keeps it. Whoever has one is paid for theirs.
 namespace sim
 
-/// What everybody still on the trip gets when it leaves the island.
+/// What Madame Rale gives whoever has a piano already, when it leaves the island.
 pub const PIANO_PAY: u32 = 350
 /// From its middle to whoever has an end, how wide it is among walls, how near an end is in reach, and how far off is too far to hold on.
 pub const ARM: f32 = 1.20
@@ -22,14 +24,17 @@ const HAUL: f32 = 4.5
 const SWIVEL: f32 = 3.0
 
 /// Swan Lake, the notes by their number on a keyboard and how many of the shortest each lasts.
-const THEME: [(u32, u32); 21] = [(78, 4), (71, 1), (73, 1), (74, 1), (76, 1), (78, 3), (74, 1), (78, 3), (74, 1), (78, 3), (71, 1), (74, 1), (71, 1), (67, 1), (74, 1), (71, 5), (76, 1), (74, 1), (73, 1), (71, 1), (73, 2)]
+pub const THEME: [(u32, u32); 21] = [(78, 4), (71, 1), (73, 1), (74, 1), (76, 1), (78, 3), (74, 1), (78, 3), (74, 1), (78, 3), (71, 1), (74, 1), (71, 1), (67, 1), (74, 1), (71, 5), (76, 1), (74, 1), (73, 1), (71, 1), (73, 2)]
+
+/// What goes with each of those notes at the low end of the keyboard.
+pub const BASS: [u32; 21] = [47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 47, 43, 43, 47, 42, 42, 42, 42, 42]
 
 /// Where it stands on each island, and what is said about it as the trip begins.
 const PARLOURS: [(u32, f32, f32, f32, str); 4] = [
-    (0, 45.0, 13.0, 1.2, "There is a grand piano outside the Overseer's House. Madame Rale wants it. It takes two."),
-    (HIGH, 47.0, 13.0, 0.5, "There is a grand piano outside the Tea House. Madame Rale wants it. It takes two."),
-    (REEF, 19.0, -9.0, 1.2, "A grand piano has washed up by the Great Cabin. Madame Rale wants it. It takes two."),
-    (SWAMP, 2.0, 8.0, 0.7, "There is a grand piano in the Stilt Village. Madame Rale wants it. It takes two."),
+    (0, 45.0, 13.0, 1.2, "There is a grand piano outside the Overseer's House."),
+    (HIGH, 47.0, 13.0, 0.5, "There is a grand piano outside the Tea House."),
+    (REEF, 19.0, -9.0, 1.2, "A grand piano has washed up by the Great Cabin."),
+    (SWAMP, 2.0, 8.0, 0.7, "There is a grand piano in the Stilt Village."),
 ]
 
 @derive(Copy)
@@ -42,16 +47,19 @@ pub struct Piano {
     pub ends: [u64; 2]
     /// Metres since the last note, which note that was, and whether anybody has been told that it does not fit.
     gone: f32, note: u64, told: bool
-    /// It has left the island, and whom that paid.
-    pub home: bool, pub paid: [bool; 4]
+    /// It has left the island, whom that paid, and who kept it.
+    pub home: bool, pub paid: [bool; 4], pub kept: [bool; 4]
 }
 
-fn no_piano() -> Piano { Piano { on: false, x: 0.0, z: 0.0, yaw: 0.0, px: 0.0, pz: 0.0, pyaw: 0.0, ends: [NOONE, NOONE], gone: 99.0, note: 20, told: false, home: false, paid: [false, false, false, false] } }
+fn no_piano() -> Piano { Piano { on: false, x: 0.0, z: 0.0, yaw: 0.0, px: 0.0, pz: 0.0, pyaw: 0.0, ends: [NOONE, NOONE], gone: 99.0, note: 20, told: false, home: false, paid: [false, false, false, false], kept: [false, false, false, false] } }
 
 fn Piano.print(p: Piano) -> u32 {
     if !p.on { return bit(p.home, 5) }
     p.x.to_bits() ^ p.z.to_bits() << 7 ^ p.yaw.to_bits() >> 3 ^ (p.ends[0] & 15).to_u32() << 11 ^ (p.ends[1] & 15).to_u32() << 19 ^ (p.note & 31).to_u32() << 26
 }
+
+/// Has one come home to this dodo?
+pub fn Profile.has_piano(p: Profile) -> bool { p.grand is .Some(_) }
 
 /// Where an end is taken hold of.
 pub fn Piano.grip(p: Piano, k: u64) -> P2 { let q = if k == 0 { ARM } else { 0.0 - ARM }; p2(p.x + p.yaw.sin() * q, p.z + p.yaw.cos() * q) }
@@ -76,7 +84,12 @@ fn Sim.bring_piano(mut s: Sim) {
     for q in PARLOURS {
         if q.0 != s.world.map { continue }
         s.house.piano = Piano { on: true, x: q.1, z: q.2, yaw: q.3, px: q.1, pz: q.2, pyaw: q.3, ..no_piano() }
-        s.say_all(q.4)
+        let me = s.at
+        for i in 0..s.seats.len() {
+            s.sit(i)
+            s.say("${q.4} ${if s.pro.has_piano() { "Madame Rale would like one as well." } else { "There is room for it in the Nest." }} It takes two.")
+        }
+        s.sit(me)
     }
 }
 
@@ -229,7 +242,7 @@ priv fn Sim.play_on(mut s: Sim, both: bool) {
     if s.house.piano.told { s.say_all("The piano does not fit through there. Somebody had to try.") }
 }
 
-/// Whoever is sitting is leaving. If it stands in the same way out it goes along, and everybody still on the trip is paid.
+/// Whoever is sitting is leaving. If it stands in the same way out it goes along, and everybody still on the trip has it or is paid for it.
 fn Sim.load_piano(mut s: Sim) {
     let .Some(p) = s.piano() else { return }
     if s.exit < 0 { return }
@@ -240,10 +253,16 @@ fn Sim.load_piano(mut s: Sim) {
     for i in 0..s.seats.len() {
         if !s.live(i) { continue }
         s.sit(i)
-        s.pro.cash += PIANO_PAY
-        s.house.piano.paid[i] = true
+        if s.pro.has_piano() {
+            s.pro.cash += PIANO_PAY
+            s.house.piano.paid[i] = true
+            s.say("The piano is away. You have one, so Madame Rale paid ${PIANO_PAY} rupees for this one.")
+        } else {
+            s.pro.grand = .Some(1)
+            s.house.piano.kept[i] = true
+            s.say("The piano is away. It will be in your Nest, and somebody will have to play it.")
+        }
         s.dirty = true
-        s.say("The piano is away. ${PIANO_PAY} rupees each, and nobody has to learn to play it.")
         s.emit(.Coin, s.me.x, s.me.z, 0.0, 0.0)
     }
     s.sit(me)

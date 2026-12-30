@@ -1,0 +1,187 @@
+/// The swamp's puzzle: two sluice wheels and a map drawn wrongly.
+///
+/// The creek parts by the Stilt Village, and there is a gate across the mouth of either arm. Turning a wheel lets the water out of its own arm and into the other,
+/// so only one can be dry at a time, and a dry one can be walked along. Something is buried in the bed of one of them, and which one changes from trip to trip.
+/// A map in the Old Stone House says where: under the crossing of three lines, each from a landmark. Whoever drew it did so through the back of the paper, so
+/// everything on it lies the wrong way round. Digging where it seems to point turns up an old crate that says as much.
+/// There are heaps of stones in other places too, with nothing under them.
+///
+/// Which arm is dry, and whether the map has been taken, are kept with the doors of a trip. The swamp has no doors.
+namespace sim
+
+/// Neither, the creek's eastern arm, or the southern one. As they are in `World.sluice`.
+pub const FULL: u32 = 0
+pub const EAST_ARM: u32 = 1
+pub const SOUTH_ARM: u32 = 2
+/// In `Sim.doors`, above those two: the old map has been taken.
+const MAP_TAKEN: u32 = 4
+
+/// The arms, point by point from their gates.
+priv const EAST_BED: [(f32, f32); 4] = [(-8.9, -19.9), (10.0, -12.0), (24.0, -26.0), (120.0, -36.0)]
+priv const SOUTH_BED: [(f32, f32); 4] = [(-15.35, -16.15), (-20.0, 4.0), (-4.0, 22.0), (-14.0, 120.0)]
+
+/// Where each wheel is turned, and where the old map lies.
+pub const WHEELS: [(f32, f32); 2] = [(-8.6, -15.4), (-20.6, -10.4)]
+pub const OLD_MAP: (f32, f32) = (-28.0, -43.0)
+
+/// Four places to bury it, each with the one the map seems to point to. Both of a pair lie clear of the boards.
+pub const BURIED: [(P2, P2); 4] = [
+    (P2 { x: -3.4, z: -18.9 }, P2 { x: -16.4, z: -10.0 }), (P2 { x: -16.4, z: -10.0 }, P2 { x: -3.4, z: -18.9 }),
+    (P2 { x: 33.5, z: -27.4 }, P2 { x: -37.7, z: 21.3 }), (P2 { x: -5.2, z: 33.4 }, P2 { x: 33.0, z: 7.3 }),
+]
+
+/// Every one of those places has a heap of stones on it, whatever the trip, so that nobody finds it by looking for the heap. The first two pairs are the same places.
+pub const HEAPS: u64 = 6
+pub fn heap(i: u64) -> P2 { let q = BURIED[1 + i / 2]; if i % 2 == 0 { q.0 } else { q.1 } }
+
+/// Where the gates stand, and which way the water goes through them.
+pub const GATES: [(f32, f32, f32, f32); 2] = [(-8.9, -19.9, 0.923, 0.385), (-15.35, -16.15, -0.225, 0.974)]
+
+/// Three things anybody can see from far off, for the lines on the map: the eel smoker's, the net house and the fisher's.
+pub const LANDMARKS: [(f32, f32); 3] = [(4.0, -45.0), (43.0, 8.0), (-43.0, 7.0)]
+
+/// How far a turning wheel is heard, and how far a claw in the mud.
+const WHEEL_LOUD: f32 = 34.0
+const DIG_LOUD: f32 = 11.0
+
+/// Which arm this lies in, or neither: past the gate, and within reach of the deep.
+pub fn arm_at(x: f32, z: f32) -> u32 {
+    let (e, s) = (creep(EAST_BED, x, z), creep(SOUTH_BED, x, z))
+    if e < s { if e < 6.5 && (x + 8.9) * 0.923 + (z + 19.9) * 0.385 > 0.0 { return EAST_ARM } }
+    else if s < 6.5 && (z + 16.15) * 0.974 - (x + 15.35) * 0.225 > 0.0 { return SOUTH_ARM }
+    FULL
+}
+
+/// Deep water that has been let out. There is mud here now.
+pub fn World.drained(w: World, x: f32, z: f32) -> bool { w.map == SWAMP && w.sluice != FULL && arm_at(x, z) == w.sluice && mire(x, z) < -0.9 }
+
+/// Mud has gathered under the boards where they cross a channel, so that nobody has to climb a post to get from one to the other. How high it lies, at most.
+fn World.silt(w: World, x: f32, z: f32, bed: f32) -> f32 {
+    let near: f32 = 9.0
+    for b in w.bridges { near = minf(near, dist(x, z, clampf(x, b.x0, b.x1), clampf(z, b.z0, b.z1))) }
+    mix(maxf(bed, -0.35), bed, smooth(0.6, 3.4, near))
+}
+
+/// Let the water out of one arm, or out of neither, and work out afresh where anybody can go.
+pub fn World.let_out_of(mut w: World, arm: u32) {
+    if w.map != SWAMP || w.sluice == arm { return }
+    w.sluice = arm
+    for gz in 0..128u64 {
+        for gx in 0..128u64 { if by_the_deep(gx.to_f32() - HALF + 0.5, gz.to_f32() - HALF + 0.5) { w.nav_cell(gx, gz) } }
+    }
+}
+
+/// The same from what was kept with a trip.
+pub fn Sim.set_sluice(mut s: Sim, doors: u32) {
+    if s.world.map != SWAMP { return }
+    let arm = doors & 3
+    if arm == 3 { arm = FULL }
+    s.doors = doors & MAP_TAKEN | arm
+    s.world.let_out_of(arm)
+}
+
+/// Has anybody on this trip picked up the old map? It is no use anywhere else.
+pub fn Sim.has_old_map(s: Sim) -> bool { s.phase == .Raid && s.world.map == SWAMP && s.doors & MAP_TAKEN != 0 }
+
+/// Where it is buried on this trip, and where the map seems to say.
+pub fn Sim.buried(s: Sim) -> (P2, P2) { BURIED[blend(s.seed, SWAMP.to_u64(), 63) % 4] }
+
+/// Has somebody dug here already?
+pub fn Sim.dug(s: Sim, at: P2) -> bool { s.caches.any({ c => c.x == at.x && c.z == at.z }) }
+
+/// The way through a mirror held to the middle of a map as it is drawn, which is turned to match the picture.
+pub fn mirrored(x: f32, z: f32) -> P2 { p2(z * 0.932 - x * 0.3624, x * 0.932 + z * 0.3624) }
+
+/// A wheel, the map or something buried, if one is nearer than whatever else there is.
+fn Sim.find_sluice(mut s: Sim, best: f32) {
+    if s.world.map != SWAMP || s.phase != .Raid { return }
+    let near = best
+    for i in 0..2u64 {
+        let d = dist(s.me.x, s.me.z, WHEELS[i].0, WHEELS[i].1)
+        if d < near + 0.3 { near = d; s.focus = .Sluice; s.focus_i = i }
+    }
+    if s.doors & MAP_TAKEN == 0 {
+        let d = dist(s.me.x, s.me.z, OLD_MAP.0, OLD_MAP.1)
+        if d < near + 0.4 && s.world.reaches(s.me.x, s.me.z, OLD_MAP.0, OLD_MAP.1) { near = d; s.focus = .OldMap; s.focus_i = 0 }
+    }
+    for i in 0..HEAPS {
+        let q = heap(i)
+        let d = dist(s.me.x, s.me.z, q.x, q.z)
+        if d < near && !s.dug(q) { near = d; s.focus = .Dig; s.focus_i = i }
+    }
+}
+
+/// Turn a wheel: its own arm runs dry and the other fills. Turned again, it lets the water back.
+pub fn Sim.turn_wheel(mut s: Sim, i: u64) {
+    if s.world.map != SWAMP || i > 1 { return }
+    let own = if i == 0 { EAST_ARM } else { SOUTH_ARM }
+    let was = s.world.sluice
+    let arm = if was == own { FULL } else { own }
+    s.set_sluice(s.doors & MAP_TAKEN | arm)
+    let (x, z) = WHEELS[i]
+    s.emit(.Sluice, x, z, i.to_f32(), 0.0)
+    s.say_all(if arm == FULL { "The gate comes up. The water is back in both channels." } else if was == FULL { "The gate goes down. The water runs out of this channel, and leaves the mud." } else { "This channel runs dry, and the water comes back into the other one." })
+    s.noise(x, z, WHEEL_LOUD, true)
+    s.off_the_bed()
+    s.dirty = true
+}
+
+/// Whoever stood in the bed when the water came back is washed up beside it.
+priv fn Sim.off_the_bed(mut s: Sim) {
+    for i in 0..s.mobs.len() {
+        if s.mobs[i].mood == .Dead || s.world.walkable(s.mobs[i].x, s.mobs[i].z) { continue }
+        let q = s.world.ashore(p2(s.mobs[i].x, s.mobs[i].z))
+        s.mobs[i].x = q.x
+        s.mobs[i].z = q.z
+    }
+    let me = s.at
+    for i in 0..s.crew() {
+        s.sit(i)
+        if s.phase != .Raid || s.world.walkable(s.me.x, s.me.z) { continue }
+        let q = s.world.ashore(p2(s.me.x, s.me.z))
+        s.me.x = q.x
+        s.me.z = q.z
+        s.say("The water comes back, and puts you ashore.")
+    }
+    s.sit(me)
+}
+
+/// The nearest place to stand. No channel is wider than ten metres.
+priv fn World.ashore(w: World, p: P2) -> P2 {
+    for k in 1..=24u32 {
+        for i in 0..16u32 {
+            let a = i.to_f32() * TAU / 16.0
+            let q = p2(p.x + a.sin() * k.to_f32() * 0.5, p.z + a.cos() * k.to_f32() * 0.5)
+            if w.walkable(q.x, q.z) && !w.blocked(q.x, q.z, 0.36) { return q }
+        }
+    }
+    p
+}
+
+pub fn Sim.take_old_map(mut s: Sim) {
+    if s.world.map != SWAMP || s.doors & MAP_TAKEN != 0 { return }
+    s.doors |= MAP_TAKEN
+    s.emit(.Take, OLD_MAP.0, OLD_MAP.1, 0.0, 0.0)
+    s.say_all("An old map of the swamp. Three lines cross on it. Something about it is not right.")
+    s.dirty = true
+}
+
+/// Dig at one of the heaps. Under one lies what the map is about, under the one it seems to point to what the last to believe it left behind, and under the rest nothing.
+pub fn Sim.dig(mut s: Sim, i: u64) {
+    if s.world.map != SWAMP || i >= HEAPS { return }
+    let q = heap(i)
+    if s.dug(q) { return }
+    let (real, seems) = s.buried()
+    s.emit(.Scratch, q.x, q.z, 0.0, 0.0)
+    s.noise(q.x, q.z, DIG_LOUD, true)
+    s.dirty = true
+    if q != real && q != seems { s.say_all("Stones, mud, a crab. Nothing is buried here."); return }
+    let b = bag(if q == real { 6 } else { 8 })
+    if q == real {
+        b[0] = item(T_DUCAT, 4)
+        b[1] = item(T_FIGURE, 1)
+        for k in 2..5u64 { b[k] = s.roll_loot(3) }
+    } else { b[0] = item(M_RUM, 1); b[1] = s.roll_loot(1) }
+    s.caches.push(Cache { kind: if q == real { 3 } else { 0 }, x: q.x, z: q.z, yaw: 0.0, items: move b, known: 0, search: 0.0, breed: 0 })
+    s.say_all(if q == real { "Your claw hits iron. The strongbox was here all along." } else { "An old crate. On its lid: \"I drew the map through the back of the paper. Sorry.\"" })
+}
