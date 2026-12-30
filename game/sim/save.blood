@@ -212,7 +212,7 @@ fn sound(d: SaveBody) -> bool {
 
 /// Animals and containers whose numbers can be trusted.
 fn sound_things(mobs: [Mob], caches: [Cache]) -> bool {
-    if mobs.len() > 200 { return false }
+    if mobs.len() > BODIES + 80 { return false }
     for m in mobs { if m.kind >= BREEDS.len().to_u32() || !m.in_order() || !(m.x.abs() < 70.0) || !(m.z.abs() < 70.0) || !(m.yaw.abs() < 10.0) || (m.path.len() > 0 && m.step >= m.path.len()) { return false } }
     for c in caches { if !good_bag(c.items) || c.known.to_u64() > c.items.len() || c.kind > 7 || (c.kind == 5 && c.breed.to_u64() >= mobs.len()) { return false } }
     true

@@ -79,7 +79,7 @@ pub const COMMANDS: [Command; 118] = [
     Command { name: "tough", args: "<how much>", say: "Multiply their health. 1 is normal", group: FOES, free: false, words: "1 2 5 0.5" },
     Command { name: "killall", args: "", say: "Everybody lies down", group: FOES, free: false, words: "" },
     Command { name: "count", args: "", say: "Who is here, and how many", group: FOES, free: false, words: "" },
-    Command { name: "wave", args: "[how many]", say: "A crowd, already cross", group: FOES, free: false, words: "5 10 20 40" },
+    Command { name: "wave", args: "[how many]", say: "A crowd, already cross", group: FOES, free: false, words: "10 40 120 500" },
     Command { name: "horde", args: "[last shift]", say: "Leave for a night in the mill", group: FOES, free: false, words: "5 12 20" },
 
     Command { name: "tp", args: "<where>", say: "Be somewhere else", group: WAYS, free: false, words: "@place" },
@@ -789,7 +789,7 @@ priv fn App.about_foes(mut a: App, name: str, rest: str) -> Reply {
     }
     if name == "squad" { for k in [sim.CLERK, sim.CLERK, sim.AUDITOR, sim.TRACKER] { if !a.sim.summon(k) { return no("There is no room for them all") } }; return done("Two clerks, an auditor and a tracker") }
     if name == "wave" {
-        let n = if number_of(rest) is .Some(k) { sim.clampf(k, 1.0, 40.0).to_u32() } else { 10u32 }
+        let n = if number_of(rest) is .Some(k) { sim.clampf(k, 1.0, sim.CROWD.to_f32()).to_u32() } else { 10u32 }
         let came: u32 = 0
         for _i in 0..n { let k = [sim.CLERK, sim.CLERK, sim.CLERK, sim.MACAQUE, sim.AUDITOR, sim.TRACKER, sim.BOAR, sim.TEMP][a.scene.rng.pick(8)]; if a.sim.room_for_one() && a.sim.summon(k) { came += 1 } }
         a.sim.rouse(true)
@@ -813,7 +813,7 @@ priv fn App.about_foes(mut a: App, name: str, rest: str) -> Reply {
     let (ax, az) = (a.sim.me.aim_x, a.sim.me.aim_z)
     if name == "dummy" { return if a.sim.summon_at(kind, ax, az, sim.DUMMY) { done("${foe_name(kind)}, stuffed. Do your worst") } else { no("The room is full. Clear it first") } }
     if name == "boss" && kind == sim.CARTOGRAPHER && a.sim.world.map == sim.LAB { return a.to_boss(kind) }
-    let many = sim.clampf(n, 1.0, 40.0).to_u32()
+    let many = sim.clampf(n, 1.0, sim.CROWD.to_f32()).to_u32()
     let came: u32 = 0
     for _i in 0..many { if a.sim.room_for_one() && (if name == "spawnat" { a.sim.summon_at(kind, ax, az, 0) } else { a.sim.summon(kind) }) { came += 1 } }
     if came == 0 { return no("The room is full. /killall or Clear room makes some") }
