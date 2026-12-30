@@ -70,7 +70,8 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Photo mode | `blood test game/app`, `node tests/photo.cjs mouse`, `touch`, `pad` |
 | Dev mode: flying, pinning and sending (a new screen needs its name in `screen_name`, a new kind of prop its row in `prop_words`) | `blood test game/app/dev_tests.blood`, `node tests/dev.cjs mouse`, `touch`, `pad`, and `node tests/markup.cjs` the same for areas, arrows, distances, eyes and the heat map |
 | Dev mode's builder: drafts, stamps, versions (`game/app/build.blood`; the list of changes and how it is laid over a map is `game/sim/draft.blood`; a new `PropKind` needs its place in `KINDS`, at the end, and in `group_of`) | `blood test game/sim/draft_tests.blood game/app/build_tests.blood`, `node tests/build.cjs mouse`, `touch`, `pad` |
-| Painting in the builder: mixtures, paths, wear, the speed meter and the check that blends (`game/app/paint.blood`; a new plant needs its place in `MIXTURES`) | `blood test game/app/paint_tests.blood`, `node tests/paint.cjs mouse`, `touch`, `pad` |
+| Painting in the builder: mixtures, paths, wear, the air, the speed meter and the check that blends (`game/app/paint.blood`; a new plant needs its place in `MIXTURES`), and an area described in words (`game/app/wish.blood`; a new thing needs its word in `NOUNS`) | `blood test game/app/paint_tests.blood game/app/wish_tests.blood`, `node tests/paint.cjs mouse`, `touch`, `pad` |
+| Robots that try a draft out (`game/app/robots.blood`; the dodo they play is `game/pilot`) | `blood test game/pilot game/app/robots_tests.blood`, `node tests/tryout.cjs mouse`, `touch`, `pad` |
 | The colour panel, its nodes and the grain | `blood test game/app`, `node tests/colour.cjs mouse`, `touch`, `pad` |
 | How wide shots go, how the crosshair opens with distance and how far a shot flies for where it was aimed (`aim.blood`), the look of your own rounds, the reload ring, and the tuning area with its sliders (`#try-gun-tuning`, `tune.blood`) | `blood test game/sim/aim_tests.blood game/app/tune_tests.blood`, `node tests/tune.cjs mouse`, `node tests/shots.cjs` |
 | The pause on a hit, the hollow last rounds and the glance at the gun, how heavy each gun is to turn, rounds that just miss | `blood test game/sim/trial_tests.blood game/app/rumble_tests.blood game/art/glance_tests.blood`, `node tests/shots.cjs`, `node tests/trial.cjs mouse` |
@@ -124,11 +125,11 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The Ship's Log, what is new | `blood test game/app/log_tests.blood`, `node tests/log.cjs mouse`, `touch`, `pad` |
 | Moving a save to another device | `blood test game/app`, `node tests/ferry.cjs mouse`, `touch`, `pad` |
 | Whole trips, kept moments and what they add up to | `node tests/shelf.cjs mouse`, `touch`, `pad` |
-| Robot playtesters | `blood test game/bots`, then `node scripts/robots.mjs` (7,680 raids in about four minutes; the report is `dist/robots/index.html`) |
+| Robot playtesters | `blood test game/pilot game/bots`, then `node scripts/robots.mjs` (7,680 raids in about four minutes; the report is `dist/robots/index.html`) |
 | Reports, play-back and the live readout | `node tests/tape.cjs mouse`, `touch`, `pad` |
 
 ## Robot playtesters
-`game/bots` holds robot dodos that play raids through the same `Intent` a person's buttons make. They see only what the screen would show, react late and aim unsteadily, sell and buy between raids, and write down where they die, get stuck or find little.
+`game/pilot` holds robot dodos that play raids (`game/bots` sends them out by the thousand, dev mode a dozen at a time to try a draft) through the same `Intent` a person's buttons make. They see only what the screen would show, react late and aim unsteadily, sell and buy between raids, and write down where they die, get stuck or find little.
 - Run them after changing loot, staff, weapons or the ground. `--before older/summary.json` lists what changed by more than luck.
 - Any raid can be played again: the summary gives the command, such as `dist/dodobots play 5 1 3 8 0`, and `trip` says which line of its output.
 - Their skill is a guess. Trust one place, start or difficulty against another, not the percentages.

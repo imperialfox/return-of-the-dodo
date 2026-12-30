@@ -326,30 +326,42 @@ priv fn App.fill_round(mut a: App) {
         }
     }
     // And last what grows, between it all.
+    let grown: u32 = 0
     if wish.grow.len() > 0 {
         let g = wish.gap / wish.thick.sqrt()
         let all: f32 = 0.0
         for q in wish.grow { all += q.1 }
         for j in (z0 / g).floor().to_i32()..=(z1 / g).ceil().to_i32() {
             for k in (x0 / g).floor().to_i32()..=(x1 / g).ceil().to_i32() {
-                let px = (k.to_f32() + (sim.hash2(k, j, salt + 5) - 0.5) * 0.8) * g
-                let pz = (j.to_f32() + (sim.hash2(k, j, salt + 6) - 0.5) * 0.8) * g
-                if !within(pts, px, pz) { continue }
-                let deep = depth(pts, px, pz)
-                if wish.open && deep > reach * 0.35 { continue }
-                if sim.hash2(k, j, salt + 7) > 0.35 + 0.6 * sim.smooth(0.0, 3.0, deep) { continue }
-                let roll = (sim.hash2(k, j, salt + 8) * 0.6 + sim.fbm(px * 0.21, pz * 0.21, salt) * 0.8).fract() * all
-                let kind = wish.grow[wish.grow.len() - 1].0
-                for q in wish.grow { if roll < q.1 { kind = q.0; break }; roll -= q.1 }
-                let c = sim.Change { x: px, z: pz, s: 0.8 + sim.hash2(k, j, salt + 9) * 0.5, yaw: sim.hash2(k, j, salt + 10) * sim.TAU - sim.PI, v: sim.hash2(k, j, salt + 11), ..blank_change(sim.S_PROP, kind) }
-                if !is_plant(kind) { c.s = 1.0; if sim.keeps_square(sim.S_PROP, kind) { c.yaw = (sim.hash2(k, j, salt + 10) * 4.0).floor() * sim.PI * 0.5 } }
-                if no_room(w, kind, px, pz) != 0 { continue }
-                let near = false
-                for q in new { if sim.dist(q.x, q.z, px, pz) < g * 0.5 { near = true; break } }
-                if !near { for q in w.props { if (q.x - px).abs() < g * 0.5 && (q.z - pz).abs() < g * 0.5 { near = true; break } } }
-                if near { continue }
-                mind(mut w, c)
-                new.push(c)
+                // Where the first place will not do, a few more round it are tried, so that a crowded spot still gets what was asked for.
+                for t in 0..6u32 {
+                    let more = salt + t * 1009
+                    let loose = if t == 0 { 0.8f32 } else { 1.3 }
+                    let px = (k.to_f32() + (sim.hash2(k, j, more + 5) - 0.5) * loose) * g
+                    let pz = (j.to_f32() + (sim.hash2(k, j, more + 6) - 0.5) * loose) * g
+                    if !within(pts, px, pz) { continue }
+                    let deep = depth(pts, px, pz)
+                    if wish.open && deep > reach * 0.35 { continue }
+                    if sim.hash2(k, j, salt + 7) > 0.35 * wish.thick + 0.6 * sim.smooth(0.0, 3.0, deep) { break }
+                    let roll = (sim.hash2(k, j, salt + 8) * 0.6 + sim.fbm(px * 0.21, pz * 0.21, salt) * 0.8).fract() * all
+                    let kind = wish.grow[wish.grow.len() - 1].0
+                    for q in wish.grow { if roll < q.1 { kind = q.0; break }; roll -= q.1 }
+                    let c = sim.Change { x: px, z: pz, s: 0.8 + sim.hash2(k, j, salt + 9) * 0.5, yaw: sim.hash2(k, j, salt + 10) * sim.TAU - sim.PI, v: sim.hash2(k, j, salt + 11), ..blank_change(sim.S_PROP, kind) }
+                    if !is_plant(kind) { c.s = 1.0; if sim.keeps_square(sim.S_PROP, kind) { c.yaw = (sim.hash2(k, j, salt + 10) * 4.0).floor() * sim.PI * 0.5 } }
+                    if no_room(w, kind, px, pz) != 0 { continue }
+                    let near = false
+                    // A palm may stand among bushes; only what is as big as it needs the whole gap.
+                    for q in new { let d = if is_plant(q.kind) && q.sort == sim.S_PROP { g * 0.5 } else { sim.minf(g * 0.5, 1.2) }; if sim.dist(q.x, q.z, px, pz) < d { near = true; break } }
+                    if !near {
+                        let low = if tall_plant(kind) { 0.5f32 } else { sim.minf(g * 0.5, 0.9) }
+                        for q in w.props { let o = sim.kind_no(q.kind); let d = if tall_plant(o) { g * 0.5 } else { low }; if (q.x - px).abs() < d && (q.z - pz).abs() < d { near = true; break } }
+                    }
+                    if near { continue }
+                    mind(mut w, c)
+                    new.push(c)
+                    grown += 1
+                    break
+                }
             }
         }
     }
@@ -357,7 +369,7 @@ priv fn App.fill_round(mut a: App) {
     let laid: u64 = 0
     for c in new { if a.make.shed.drafts[i].changes.len() < DRAFT_FULL { a.make.shed.drafts[i].changes.push(c.clone()); laid += 1 } }
     a.make.paint.filled = list_no(a.make.shed.drafts[i].changes)
-    a.dev.said = if laid < new.len() { "Only $laid of ${new.len()} fitted: one draft holds $DRAFT_FULL changes." } else { "$laid laid out${if off.len() > 0 { ", ${off.len()} cleared" } else { "" }}${if refused > 0 { ", $refused had no room" } else { "" }}." }
+    a.dev.said = if laid < new.len() { "Only $laid of ${new.len()} fitted: one draft holds $DRAFT_FULL changes." } else { "$laid laid out${if off.len() > 0 { ", ${off.len()} cleared" } else { "" }}${if refused > 0 { ", $refused had no room" } else { "" }}${if wish.grow.len() > 0 && grown == 0 { ", no room to grow anything" } else { "" }}." }
     a.again()
     a.ui.clicks.push(2)
 }
@@ -378,7 +390,7 @@ pub fn App.words_leaf(mut a: App, x: f32, top: f32, iw: f32, foot: f32) {
         if heard.len() > 0 { y += a.ui.para(BODY, size, x + 2.0, y + 8.0, iw - 4.0, "Read as: $heard", CREAM, 1.0) + 6.0 }
         let missed = ""
         for q in wish.missed { missed = if missed.len() == 0 { q.clone() } else { "$missed, $q" } }
-        if missed.len() > 0 { y += a.ui.para(BODY, size, x + 2.0, y + 8.0, iw - 4.0, "Not known: $missed", GOLD, 1.0) + 6.0 }
+        if missed.len() > 0 { y += a.ui.para(BODY, size, x + 2.0, y + 8.0, iw - 4.0, "Not known: $missed", GOLD, 1.0) + 10.0 }
         if !wish.empty() { a.ui.text(BODY, size, x + 2.0, y + 9.0, "Now draw round the area.", LEAF, 1.0, .Left); y += 24.0 }
     } else { a.ui.text(BODY, size, x + 2.0, y + 9.0, a.ui.fit(BODY, size, "Say what it should be like, or take one:", iw), DIM, 1.0, .Left); y += 24.0 }
     for k in 0..SAYINGS.len() {
