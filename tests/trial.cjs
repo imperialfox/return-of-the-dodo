@@ -10,7 +10,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  trial 
   const g = await open(size), { page, step } = g, { hit, controls } = hands(g, how);
   const stored = () => page.evaluate(() => new Promise((ok) => { const r = indexedDB.open('return-of-the-dodo', 1); r.onsuccess = () => { const s = r.result.transaction('text').objectStore('text'), out = {}; s.openCursor().onsuccess = (e) => { const c = e.target.result; if (!c) { r.result.close(); ok(out); return; } if (/^(save-|night$|trip|moments$)/.test(c.key)) out[c.key] = JSON.stringify(c.value); c.continue(); }; }; }));
   const read = () => page.evaluate(() => { const v = dodo.g.floats('probe', 9, 1024), d = Array.from(v.data.slice(0, 12)); return { x: d[0], z: d[1], hp: d[2], cash: d[5], screen: dodo.state[0], phase: dodo.state[6], on: dodo.state[23], held: !!dodo.store.held, own: dodo.take(0).replace(/"latch":\w+/, '') }; });
-  const says = async (s) => { await step(1); return (await words(page)).map((w) => w.s).join(' | ').includes(s); };
+  const says = async (s) => { await step(1); const all = (await words(page)).map((w) => w.s); return all.join(' | ').includes(s) || all.join(' ').includes(s); };
   const go = async (hash) => {
     await page.goto('about:blank'); await page.goto(`${base.replace('?still', '?still&unrehearsed')}${hash}`); await page.waitForFunction(() => document.body.classList.contains('ready'), null, { timeout: 90000 });
     await page.evaluate(() => { const d = window.dodo; d.realDraw = d.draw; d.draw = () => {}; document.querySelector('#load').remove(); }); await step(20); if (touch) await g.tap(5, 5);

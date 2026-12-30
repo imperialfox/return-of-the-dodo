@@ -19,8 +19,8 @@ const SPOKES = [[9, 'Thumbs up'], [13, 'High five'], [8, 'Point'], [11, 'Big hon
   await step(30);
   const says = async (s) => (await words(page)).map((w) => w.s).join(' | ').includes(s);
   check(await says('Griff') && await says(pad ? 'Stand still and hold' : touch ? 'Tap to wave' : 'Hold it and move the mouse'), 'a friend is there, and the way to wave is on the glass', (await words(page)).map((w) => w.s));
-  // The hint has a cap with the same word, higher up; the button is the lower one.
-  const hi = touch ? (await words(page)).filter((w) => w.s === 'Hi').sort((a, b) => b.y - a.y).map((w) => [w.x + 8, w.y - 6])[0] : null;
+  // The hint has a cap with the same word; the button is at the left edge.
+  const hi = touch ? (await words(page)).filter((w) => w.s === 'Hi').sort((a, b) => a.x - b.x).map((w) => [w.x + 8, w.y - 6])[0] : null;
   const down = () => pad ? con([10]) : touch ? finger('touchStart', hi) : page.keyboard.down('b').then(() => step(1));
   const pull = (i, n) => { const a = i / 10 * 2 * Math.PI, x = Math.sin(a), y = -Math.cos(a); return pad ? con([10], [0, 0, x * 0.95, y * 0.95], n) : touch ? finger('touchMove', [hi[0] + x * 60, hi[1] + y * 60], n) : page.mouse.move(W / 2 + x * 80, H * 0.72 + y * 80).then(() => step(n)); };
   const up = async (n = 1) => { if (pad) await con([], undefined, n); else if (touch) await finger('touchEnd', null, n); else { await page.keyboard.up('b'); await step(1); await page.mouse.move(W / 2, H * 0.72); await step(n); } };
