@@ -37,3 +37,51 @@ test "what is turned in the tuning area is kept in a recording, and nowhere else
     let t = from_still(s.still_text())
     assert t is .Some(q) && q.aim.hip == 1.5
 }
+
+/// Shoot at somebody `far` off with the aim `aimed` off. Were they hit?
+priv fn tried(far: f32, aimed: f32, open: bool, depth: Option<Depth>) -> bool {
+    let s = Sim.test_room(5)
+    let _ = s.set_range(false)
+    s.dismiss()
+    let _ = s.recruit(Recruit { kind: CLERK, gun: 0, stout: 1.0, post: DUMMY }, .Some(p2(STAND.x - far, STAND.z)))
+    s.mobs[0].x = s.me.x - far
+    s.mobs[0].z = s.me.z
+    s.mobs[0].hx = s.mobs[0].x
+    s.mobs[0].hz = s.mobs[0].z
+    s.pro.worn[0] = loaded(G_CARB, 1.0)
+    s.me.slot = 0
+    s.aim = Aim { depth, hip: 0.0, ads: 0.0, ..AIM }
+    let was = s.mobs[0].hp
+    let w = Intent { ax: s.me.x - aimed, az: s.me.z, open, ..idle_intent() }
+    for _i in 0..60u32 { s.tick(w) }
+    // A target mends itself after a moment, so look all the time.
+    let hit = false
+    for i in 0..60u32 { w.fire = i == 0; s.tick(w); if s.mobs[0].hp < was || s.mobs[0].mood == .Dead { hit = true } }
+    hit
+}
+
+test "aimed too short a shot comes down before it gets there, and about far enough is enough" {
+    for d in [6.0f32, 10.0] {
+        assert tried(d, d, false, .Some(DEPTH)) && tried(d, d - 1.2, false, .Some(DEPTH)) && tried(d, d + 6.0, false, .Some(DEPTH))
+        assert !tried(d, d - 3.0, false, .Some(DEPTH))
+        // Without it, with a stick, and right in front, how far is not asked.
+        assert tried(d, d - 3.0, false, .None) && tried(d, d - 3.0, true, .Some(DEPTH))
+    }
+    assert tried(2.8, 0.7, false, .Some(DEPTH)) && tried(4.4, 4.4, false, .Some(DEPTH))
+}
+
+test "that a stick aimed goes with the turn, to friends and into recordings" {
+    let t = Turn { away: false, seen: 0, want: Intent { open: true, fire: true, ..idle_intent() }, orders: [] }
+    let out: Vec<u32> = []
+    t.pack(mut out)
+    let back = unpack(out)
+    assert back is .Some(q) && q.len() == 1 && q[0].want.open && q[0].want.fire && q[0].orders.len() == 0
+    let words: Vec<u32> = []
+    let r = Reel.new()
+    r.write(t.want, [], mut words)
+    r.write(idle_intent(), [], mut words)
+    let at: u64 = 0
+    let o = Reel.new()
+    assert o.read(words, mut at) is .Some(q) && q.want.open
+    assert o.read(words, mut at) is .Some(q) && !q.want.open
+}

@@ -32,10 +32,12 @@ pub struct Intent {
     pub slot: i32
     /// How strongly aim is drawn to a visible target, 0 for a mouse.
     pub assist: f32
+    /// Aimed with a stick or a thumb, which says which way but not how far. Such a shot is not held to a distance, see aim.blood.
+    pub open: bool
 }
 
 pub fn idle_intent() -> Intent {
-    Intent { mx: 0.0, mz: 0.0, ax: 0.0, az: 1.0, aim: false, fire: false, sprint: false, sneak: false, dodge: false, reload: false, act: false, peck: false, heal: false, ammo: false, pot: false, toss: false, slot: -1, assist: 0.0 }
+    Intent { mx: 0.0, mz: 0.0, ax: 0.0, az: 1.0, aim: false, fire: false, sprint: false, sneak: false, dodge: false, reload: false, act: false, peck: false, heal: false, ammo: false, pot: false, toss: false, slot: -1, assist: 0.0, open: false }
 }
 
 @derive(Copy, Eq)
@@ -370,6 +372,8 @@ pub struct Sim {
     pub cheat: Cheat
     /// How wide shots go: `AIM`, but for the try where the player turns it.
     pub aim: Aim
+    /// `Intent.open` of whoever is being moved. Set anew before every shot, so it is not kept.
+    pub loose: bool
     /// What it has stood about the place.
     pub puts: Vec<Put>
     /// Can dodos on one trip hurt each other? The same in every copy: whoever started it decides. Means nothing alone.

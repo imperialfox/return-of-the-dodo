@@ -1019,7 +1019,12 @@ pub fn Sim.shots_tick(mut s: Sim, dt: f32) {
                         turned = true
                     }
                 }
-            } else if b.left <= len || b.x.abs() > 66.0 || b.z.abs() > 66.0 { done = true; if b.owner < 0 && b.met == 0 { s.missed(k) } }
+            } else if b.left <= len || b.x.abs() > 66.0 || b.z.abs() > 66.0 {
+                done = true
+                if b.owner < 0 && b.met == 0 { s.missed(k) }
+                // Aimed too short, it goes into the ground, where that can be seen.
+                if b.owner < 0 && s.aim.depth is .Some(_) { s.emit(.Impact, b.x + b.dx * b.left, b.z + b.dz * b.left, -1.0, yaw_of(-b.dx, -b.dz)) }
+            }
             break
         }
         if turned { k += 1; continue }

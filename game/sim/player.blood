@@ -131,6 +131,7 @@ pub fn Sim.player_tick(mut s: Sim, want: Intent, dt: f32) {
         yaw = to
         reach = far
     }
+    s.loose = want.open
     let settle = (if armed { fitted(gun).settle } else { 9.0 }) * s.aim.settle
     s.me.kick = mix(s.me.kick, 0.0, ease(settle, dt))
     s.me.climb = mix(s.me.climb, 0.0, ease(settle, dt))
@@ -270,6 +271,14 @@ priv fn pattern(n: u32) -> f32 {
     if k == 0 { 0.2 } else if k == 1 { 0.6 } else if k == 2 { 0.9 } else if k == 3 { 0.4 } else if k == 4 { -0.5 } else if k == 5 { -1.0 } else if k == 6 { -0.8 } else if k == 7 { 0.1 } else if k == 8 { 0.8 } else { 0.5 }
 }
 
+/// How far from the barrel a shot fired now can get: as far as the gun sends it, or only about as far as it is aimed.
+pub fn Sim.shot_far(s: Sim, g: GunDef) -> f32 {
+    let most = g.range * 1.35
+    let .Some(q) = s.aim.depth else { return most }
+    if s.loose || s.bent(C_AIM) { return most }
+    clampf(q.reach(dist(s.me.x, s.me.z, s.me.aim_x, s.me.aim_z)) - 0.55, 0.1, most)
+}
+
 pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let it = s.pro.worn[i]
     if !s.endless && s.brimming() <= 0.0 {
@@ -283,10 +292,11 @@ pub fn Sim.fire(mut s: Sim, i: u64, g: GunDef) {
     let mz = s.me.z + s.me.yaw.cos() * 0.55
     let pen = s.defs[it.round.to_u64()].b
     let luck = s.shot_luck()
+    let far = s.shot_far(g)
     let lot: Option<u32> = if g.pellets > 1 || s.doubled() { .Some((s.ticks & 0xFFFFFF).to_u32() + 1) } else { .None }
     for _p in 0..g.pellets.to_u64() {
         let a = s.me.yaw + (luck.f() + luck.f() - 1.0) * sp
-        let one = Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: g.range * 1.35, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, through: g.bodies - 1, met: 0, lot, rum: if it.rum() { .Some(it.flavour()) } else { .None } }
+        let one = Shot { x: mx, z: mz, dx: a.sin(), dz: a.cos(), speed: g.speed, left: far, gone: 0.0, dmg: g.dmg, range: g.range, pen, owner: s.mark(), steady: s.me.ads > 0.75, through: g.bodies - 1, met: 0, lot, rum: if it.rum() { .Some(it.flavour()) } else { .None } }
         // Two for the price of one, side by side.
         if s.doubled() { s.shots.push(Shot { x: mx + a.cos() * 0.11, z: mz - a.sin() * 0.11, ..one }); one.x -= a.cos() * 0.11; one.z += a.sin() * 0.11 }
         s.shots.push(one)
