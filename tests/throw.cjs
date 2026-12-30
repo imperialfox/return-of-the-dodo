@@ -66,7 +66,8 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ${how}
   if (touch) { const q0 = await pack(); await hit(4048); await step(40); const q1 = await pack(); check(q1.reduce((a, b) => a + b) === q0.reduce((a, b) => a + b) - 1, 'a plain tap throws too', [q0, q1]); }
   if (touch) {
     // Things to throw and something in reach: the most buttons a thumb ever has. Each answers 5 units past its edge, and no touch may press two.
-    await warp(-56.5, -14.3); const c = await page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 1024), d = Array.from(v.data.slice(0, v.n)), c = []; for (let i = 1; i < d.length; i += 5) if (d[i] > 2000 && !(d[i] >= 3340 && d[i] < 3370)) c.push({ id: d[i] - 2000, x: d[i + 1] + d[i + 3] / 2, y: d[i + 2] + d[i + 4] / 2, r: d[i + 3] / 2 }); return c; });
+    // Twice: a boss may just have hit it, and the shove goes on after the first and carries it out of the bell's reach.
+    await warp(-56.5, -14.3); await step(60); await warp(-56.5, -14.3); const c = await page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 1024), d = Array.from(v.data.slice(0, v.n)), c = []; for (let i = 1; i < d.length; i += 5) if (d[i] > 2000 && !(d[i] >= 3340 && d[i] < 3370)) c.push({ id: d[i] - 2000, x: d[i + 1] + d[i + 3] / 2, y: d[i + 2] + d[i + 4] / 2, r: d[i + 3] / 2 }); return c; });
     check([64, 2048, 4096].every((id) => c.some((q) => q.id === id)), 'use, throw and swap are all up', c.map((q) => q.id));
     const clash = []; c.forEach((p, i) => c.slice(i + 1).forEach((q) => { const gap = Math.hypot(p.x - q.x, p.y - q.y) - p.r - q.r - 10; if (gap < -0.5) clash.push([p.id, q.id, Math.round(gap)]); }));
     const bar = await page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 1024), d = Array.from(v.data.slice(0, v.n)), c = []; for (let i = 1; i < d.length; i += 5) if (d[i] >= 3340 && d[i] < 3370) c.push(d.slice(i, i + 5)); return c; });
