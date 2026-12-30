@@ -658,6 +658,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
         a.ui.label(HEAD, if small { 20.0 } else { 26.0 }, m.x - 4.0, a.ui.t + (if small { 27.0 } else { 34.0 }), place.name, CREAM, 1.0, .Left)
         a.shut_button()
     }
+    if a.old_shown() { a.old_chart(m); a.old_button(m); return }
     let sheet = a.chart_up(m, if live { 0.80 } else { 1.0 })
     // A key in hand marks its door. The name goes beside the mark: above it, the museum's ran into the Culvert's on a phone.
     // Drawn before the place names, so that no mark covers one.
@@ -688,6 +689,7 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     }
     // After the map, so that a controller begins on that.
     if live { let q: f32 = if small { 38.0 } else { 42.0 }; a.restyle(a.ui.w - a.ui.r - (if small { 18.0 } else { 30.0 }) - q, a.ui.t + (if small { 8.0 } else { 13.0 }), q) } else { a.restyle(b.x + b.w - (if small { 34.0 } else { 50.0 }), a.top + 5.0, if small { 32.0 } else { 48.0 }) }
+    a.old_button(m)
     a.marks_on(sheet)
     if a.sim.phase == .Raid {
         for c in a.sim.caches { if c.kind == 6 { let (x, y) = sheet.at(c.x, c.z); a.ui.fill(rect(x - 12.0, y - 12.0, 24.0, 24.0), INK, 0.85, 12.0); a.ui.sym(17.0, x, y, S_SKULL, RED, 1.0) } }

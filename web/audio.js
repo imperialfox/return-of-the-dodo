@@ -5,7 +5,7 @@ EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
 EV[60] = 'farThunder'; EV[61] = 'twirl'; EV[62] = 'hat'; EV[63] = 'murmur'; EV[64] = 'honk'; EV[65] = 'marker'; EV[66] = 'slip'; EV[67] = 'puff'; EV[68] = 'thump'; EV[69] = 'land'; EV[70] = 'vault'; EV[71] = 'prank'; EV[79] = 'romp'; EV[74] = 'huff'; EV[72] = 'tune'; EV[73] = 'shatter';
 [EV[50], EV[51], EV[52], EV[53]] = ['lit', 'lay', 'twang', 'engine'];
-EV[75] = 'splinter'; EV[76] = 'hollow'; EV[77] = 'whizz'; EV[78] = 'piano';
+EV[75] = 'splinter'; EV[76] = 'hollow'; EV[77] = 'whizz'; EV[78] = 'piano'; EV[82] = 'sluice';
 // Warnings, by number: they stay clear when low health muffles the rest. Peck, notice, alert, lost, snort, crash, laser, blast, panic, rocket, lit fuse, trip wire, murmur, own breath, a near miss.
 const KEEN = new Set([11, 13, 14, 15, 16, 17, 36, 38, 41, 42, 50, 52, 63, 74, 77]);
 // A recording for each gun, by its number (`gun_no` in game/sim/items.blood), and how loud it plays. They are not in the repository: see scripts/build.sh.
@@ -550,6 +550,9 @@ export class Sound {
   lay(v, p, done) { const o = this.out(v * 0.4, p); if (done) { this.tone(o, 'triangle', 300, 420, 0.09, 0.7); this.hiss(o, 'bandpass', 2400, 1500, 3, 0.05, 0.7, 0.02); } else for (let i = 0; i < 4; i++) this.hiss(o, 'bandpass', rnd(900, 1400), 1900, 2, 0.16, 0.5, i * 0.33, 0.05); }
   twang(v, p) { const o = this.out(v * 0.8, p, 0.1); for (const [f, g] of [[196, 0.8], [394, 0.4], [590, 0.2]]) this.tone(o, 'triangle', f * 1.12, f, 0.32, g); this.hiss(o, 'highpass', 2600, 4200, 0.8, 0.05, 0.5); }
   /** 0 the lever and the first roar, 1 one turn of the wheel (`b` is how fast, 0 once it runs), 2 the whistle. */
+  /** A dry wheel going round three times, and then a channel's worth of water on its way. */
+  sluice(v, p) { const o = this.out(v * 0.8, p, 0.3); for (let i = 0; i < 3; i++) { const t = i * 0.42; this.tone(o, 'triangle', rnd(620, 700), rnd(880, 960), 0.26, 0.13, t, 0.05); this.tone(o, 'sine', 96, 70, 0.12, 0.5, t + 0.3); } this.hiss(o, 'lowpass', 900, 320, 0.6, 2.8, 0.55, 0.7, 0.8); this.hiss(o, 'bandpass', 420, 1300, 1.2, 1.9, 0.22, 1.1, 0.5); }
+
   engine(v, p, a, b) {
     if (a === 1) { const o = this.out(v * 0.6, p, 0.2), k = 1 + b * 0.4; this.tone(o, 'sine', 92 * k, 44, 0.16, 1); this.hiss(o, 'bandpass', 620 * k, 260, 1, 0.2, 0.55, 0.03, 0.02); this.hiss(o, 'highpass', 2800, 1900, 0.7, 0.12, 0.2, 0.3, 0.03); return; }
     const o = this.out(Math.max(v, 0.16), p, 0.5);

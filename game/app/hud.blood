@@ -508,6 +508,17 @@ priv fn App.hud(mut a: App) {
         let q = a.sim.world.engines[a.sim.focus_i]
         let (x, y, _w) = a.place(q.x, a.sim.world.y(q.x, q.z) + 2.3, q.z - 1.4)
         a.offer(x, sim.maxf(y - 20.0, a.ui.t + 60.0), "Start the engine (very loud)")
+    } else if a.sim.focus == .Sluice {
+        let q = sim.WHEELS[a.sim.focus_i]
+        let (x, y, _w) = a.place(q.0, a.sim.world.y(q.0, q.1) + 1.9, q.1)
+        a.offer(x, sim.maxf(y - 24.0, a.ui.t + 40.0), "Turn the ${if a.sim.focus_i == 0 { "red" } else { "blue" }} wheel (loud)")
+    } else if a.sim.focus == .OldMap {
+        let (x, y, _w) = a.place(sim.OLD_MAP.0, a.sim.world.y(sim.OLD_MAP.0, sim.OLD_MAP.1) + 1.2, sim.OLD_MAP.1)
+        a.offer(x, sim.maxf(y - 24.0, a.ui.t + 40.0), "Take the old map")
+    } else if a.sim.focus == .Dig {
+        let q = sim.heap(a.sim.focus_i)
+        let (x, y, _w) = a.place(q.x, a.sim.world.y(q.x, q.z) + 1.0, q.z)
+        a.offer(x, y - 22.0, "Dig here")
     } else if a.sim.focus == .Hide && a.sim.focus_i < a.sim.world.hides.len() {
         let q = a.sim.world.hides[a.sim.focus_i]
         let (x, y, _w) = a.place(q.x, a.sim.world.y(q.x, q.z) + 1.9, q.z)
