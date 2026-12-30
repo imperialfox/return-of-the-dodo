@@ -226,7 +226,6 @@ priv fn Sim.way_round(s: Sim, i: u64, d: f32) -> f32 {
 /// Behind others, and with the dodo in plain reach: do not queue, spill round them. False when it should simply go on.
 pub fn Sim.spill_round(mut s: Sim, i: u64, speed: f32, dt: f32) -> bool {
     if s.horde.len() == 0 { return false }
-    if s.crowd > 1 && s.me.vx * s.me.vx + s.me.vz * s.me.vz > 6.0 && (s.me.x - s.mobs[i].x) * s.me.vx + (s.me.z - s.mobs[i].z) * s.me.vz > 0.0 { return false }
     let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
     let fit = d > SIDE_NEAR && d < SIDE_FAR && s.mobs[i].path.len() == 0 && !heavy(s.mobs[i].kind) && !s.is_down(i)
     let had = s.mobs[i].crushed().round_by()
@@ -270,12 +269,10 @@ pub fn Sim.elbow(mut s: Sim, dt: f32) {
             let dx = s.mobs[k].x - s.mobs[i].x
             let dz = s.mobs[k].z - s.mobs[i].z
             if dx.abs() >= 2.2 || dz.abs() >= 2.2 || s.mobs[k].mood == .Dead { continue }
-            let tight = s.crowd > 0
-            let room = if tight { 0.22f32 } else { ROOM }
-            let need = if tight { maxf((wide + bulk(s.mobs[k].kind)) * 0.96, 0.72) } else { maxf((wide + bulk(s.mobs[k].kind)) * 1.2, 0.95) }
+            let need = maxf((wide + bulk(s.mobs[k].kind)) * 1.2, 0.95)
             let d = (dx * dx + dz * dz).sqrt()
-            if d >= need + room { continue }
-            let near = minf((need + room - d) / room, 1.0)
+            if d >= need + ROOM { continue }
+            let near = minf((need + ROOM - d) / ROOM, 1.0)
             let give = s.gives(i, k)
             let push = near * near * 0.34
             load[i] += push * give * 2.0
@@ -288,7 +285,7 @@ pub fn Sim.elbow(mut s: Sim, dt: f32) {
             if s.queues(k, i, 0.0 - dx, 0.0 - dz, d) { s.mobs[k].speed = mix(s.mobs[k].speed, maxf(s.mobs[i].speed, 0.5), ease(9.0, dt)) }
             // Two on the very same spot part along a line of their own.
             let a = i.to_f32() * 2.4
-            let gap = if d < need { (need - d) * (if tight { 0.45 } else { 1.0 }) } else { near * near * EASE_OFF * dt }
+            let gap = if d < need { need - d } else { near * near * EASE_OFF * dt }
             let px = (if d < 0.001 { a.sin() } else { dx / d }) * gap
             let pz = (if d < 0.001 { a.cos() } else { dz / d }) * gap
             // Two on foot who meet head on squeeze past, each to the same hand.

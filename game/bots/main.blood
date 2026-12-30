@@ -10,57 +10,12 @@ priv const TOO_LONG: u64 = 60 * 1500
 
 priv fn say(text: str) needs { std.sys.Stdio } fails { std.sys.IoError } { std.sys.Stdio.write_out("${text}\n")? }
 
-/// Floor, yard, shed, boiling house and back.
-priv const ROUND_ALL: [sim.P2; 13] = [sim.P2 { x: -16.5, z: 10.0 }, sim.P2 { x: -16.5, z: 19.0 }, sim.P2 { x: -20.0, z: 30.0 }, sim.P2 { x: -14.0, z: 36.0 }, sim.P2 { x: -5.0, z: 33.0 }, sim.P2 { x: 0.0, z: 29.5 }, sim.P2 { x: 5.0, z: 25.0 }, sim.P2 { x: 14.0, z: 25.0 }, sim.P2 { x: 23.0, z: 23.0 }, sim.P2 { x: 22.0, z: 18.0 }, sim.P2 { x: 15.5, z: 15.0 }, sim.P2 { x: 6.5, z: 11.0 }, sim.P2 { x: -2.0, z: 7.0 }]
-/// Round one row of racks and then the other.
-priv const EIGHT: [sim.P2; 8] = [sim.P2 { x: 5.0, z: 25.0 }, sim.P2 { x: 5.0, z: 18.5 }, sim.P2 { x: 23.2, z: 18.5 }, sim.P2 { x: 23.2, z: 25.0 }, sim.P2 { x: 4.8, z: 25.0 }, sim.P2 { x: 4.8, z: 31.5 }, sim.P2 { x: 23.2, z: 31.5 }, sim.P2 { x: 23.2, z: 25.0 }]
-
-priv fn maxf(a: f32, b: f32) -> f32 { if a > b { a } else { b } }
-
 priv fn r1(v: f32) -> str { let k = (v * 10.0).round() / 10.0; "$k" }
 
 pub fn main() fails { std.sys.IoError, std.Malformed, std.Overflow } {
     provide { std.sys.Host } {
         let a = std.os.args()
         if a.len() == 2 && a[0] == "map" { say(chart(std.num.parse_u64(a[1])?.to_u32()))?; return }
-        if a.len() > 0 && a[0] == "train" {
-            // train HALL RADIUS CORRIDOR N ROUND CROWD SEEDS SECS FILM
-            let v: Vec<u32> = []
-            for i in 1..a.len() { v.push(std.num.parse_u64(a[i])?.to_u32()) }
-            let r = v[1].to_f32() * 0.1
-            let c = v[2].to_f32() * 0.1
-            for seed in 1..=v[6].to_u64() {
-                let hall = v[0] % 10
-                let w = if hall == 1 { sim.mill() } else if hall >= 2 { sim.mill_big() } else { sim.bare(r + c, r + c, maxf(r - c, 0.1), maxf(r - c, 0.1)) }
-                let ring = if hall == 2 { sim.Ring { x: -14.0, z: 29.0, rx: r, rz: r } } else if hall == 3 { sim.Ring { x: 14.0, z: 21.7, rx: 9.6, rz: 3.4 } } else if hall == 1 || hall == 4 { sim.Ring { x: -12.0, z: -3.4, rx: 5.6, rz: 5.6 } } else { sim.Ring { x: 0.0, z: 0.0, rx: r, rz: r } }
-                let way: Vec<sim.P2> = []
-                if hall == 4 { for p in ROUND_ALL { way.push(p) } } else if hall == 5 { for p in EIGHT { way.push(p) } }
-                let q = sim.trial_run(w, ring, way, v[0] / 10 == 1, v[0] / 10 == 2, v[3], v[4], v[5], seed, v[7], v[8] == 1)
-                if v[8] == 1 { let f = q.film; say("$f")?; continue }
-                let (h, b, ah, g, sn, up, l) = (r1(q.hits), r1(q.behind * 100.0), r1(q.ahead), r1(q.gap * 100.0), r1(q.snug * 100.0), r1(q.up), r1(q.laps))
-                say("$h $b $ah $g $sn $up $l")?
-            }
-            return
-        }
-        if a.len() > 0 && a[0] == "night" {
-            // night CROWD PLACE FROM TO
-            let c = std.num.parse_u64(a[1])?.to_u32()
-            let p = std.num.parse_u64(a[2])?
-            for seed in std.num.parse_u64(a[3])?..std.num.parse_u64(a[4])? {
-                let r = if p == 0 { sim.night_bot(seed, 1500, c, false, -12.0, -3.4, 5.6) } else if p == 1 { sim.night_bot(seed, 1500, c, true, -14.0, 29.0, 9.0) } else { sim.night_bot(seed, 1500, c, true, -12.0, -3.4, 5.6) }
-                say("$r")?
-            }
-            return
-        }
-        if a.len() > 0 && a[0] == "plan" {
-            for w in [sim.mill(), sim.mill_big()] {
-                for q in w.solids { let (x, z, hx, hz, rr, h) = (q.x, q.z, q.hx, q.hz, q.r, q.h); say("S $x $z $hx $hz $rr $h")? }
-                for q in w.posts { let (x, z) = (q.x, q.z); say("D $x $z")? }
-                for q in w.stations { let (x, z, k) = (q.x, q.z, q.kind); say("T $x $z $k")? }
-                say("END")?
-            }
-            return
-        }
         if a.len() != 6 || a[0] != "play" { say("dodobots play SEED HANDS PLACE TRIPS LEVEL, or map PLACE")?; return }
         let seed = std.num.parse_u64(a[1])?
         let hands = std.num.parse_u64(a[2])? % pilot.HANDS.len()
