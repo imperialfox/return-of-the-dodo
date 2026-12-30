@@ -592,6 +592,19 @@ priv fn App.stars(mut a: App, x: f32, y: f32, wide: f32, size: f32) {
     for k in 0..3u32 { let q = a.ui.time * 5.0 + k.to_f32() * 2.1; a.ui.fill(rect(x + q.sin() * wide - size * 0.5, y + q.cos() * wide * 0.28 - size * 0.5, size, size), GOLD, 1.0, size * 0.5) }
 }
 
+/// How long the health of somebody in a horde is on show after a hit. They stand too close for all of it at once.
+priv const HIT_SHOWS: f32 = 2.5
+
+fn App.shows_health(a: App, i: u64) -> bool { !a.sim.is_horde() || sim.is_boss(a.sim.mobs[i].kind) || i < a.struck.len() && a.struck[i] < HIT_SHOWS }
+
+/// Who has just been hit, once a picture.
+fn App.note_hits(mut a: App, dt: f32) {
+    if !a.sim.is_horde() { a.struck.clear(); return }
+    while a.struck.len() < a.sim.mobs.len() { a.struck.push(9.0) }
+    a.struck.truncate(a.sim.mobs.len())
+    for i in 0..a.struck.len() { a.struck[i] = if a.sim.mobs[i].flash > 0.4 { 0.0 } else { sim.minf(a.struck[i] + dt, 9.0) } }
+}
+
 /// Signs over enemies, noises out of sight, and where hurt came from.
 priv fn App.marks(mut a: App, raid: bool) {
     if !raid { return }
@@ -609,7 +622,7 @@ priv fn App.marks(mut a: App, raid: bool) {
         let (x, y, _d) = a.place(a.sim.mobs[i].x, a.sim.world.y(a.sim.mobs[i].x, a.sim.mobs[i].z) + tall * a.scene.shrunk(a.sim), a.sim.mobs[i].z)
         if sim.is_boss(kind) && !a.testing() && !a.sim.is_horde() && !a.set.met.contains(kind) { a.set.met.push(kind); a.asks |= 2 }
         let full = a.sim.whole(i)
-        if a.sim.mobs[i].hp < full - 0.5 {
+        if a.sim.mobs[i].hp < full - 0.5 && a.shows_health(i) {
             let (bw, bh): (f32, f32) = if sim.is_boss(kind) { (170.0, 11.0) } else { (46.0, 5.0) }
             a.ui.bar(rect(x - bw * 0.5, y + 14.0, bw, bh), a.sim.mobs[i].hp / full, RED, 0.0)
         }

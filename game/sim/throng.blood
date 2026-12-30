@@ -8,9 +8,9 @@ const GIRTH: f32 = 0.34
 /// How much of a walk is left when it leans on somebody, and how fast that somebody gives way, in metres a second.
 const LEAN: f32 = 0.12
 const YIELD: f32 = 0.6
-/// How fast a roll puts people aside, and how much each one it meets takes out of it.
+/// How fast a roll puts people aside, and how much each one it meets takes out of it. They stand close, so a thin row is still several of them.
 const BARGE: f32 = 9.0
-const DRAG: f32 = 0.6
+const DRAG: f32 = 0.4
 
 /// The room somebody takes up: a little less than they look, so that a gap which looks wide enough is.
 fn bulk(kind: u32) -> f32 { breed(kind).r * 0.9 }
@@ -89,13 +89,23 @@ fn Crush.sane(q: Crush) -> bool {
 fn Crush.round_by(q: Crush) -> f32 { if q.veer is .Some(v) { v } else { 0.0 } }
 
 /// How far round itself each one likes to have room, beyond where it touches, and how fast it makes that room when there is none left.
-priv const ROOM: f32 = 0.45
+priv const ROOM: f32 = 0.22
 priv const EASE_OFF: f32 = 0.9
+/// How close two of them get, middle to middle, and the least for the small ones. Any closer and a crowd is one lump, nobody in it can be told from the next.
+priv const SNUG: f32 = 0.96
+priv const SNUG_LEAST: f32 = 0.72
+/// How much of an overlap is put right in one tick. Less than all of it, so that those behind can press in for a moment.
+priv const GRUDGING: f32 = 0.6
+/// How fast the dodo must be running for those after it to fall in behind, squared.
+priv const RUNNING: f32 = 6.0
 /// The spring that brings somebody back into shape: how stiff, and how soon it comes to rest.
 priv const STIFF: f32 = 210.0
 priv const DAMP: f32 = 14.0
 /// How much quicker they go on their way out of a press.
 priv const RUSH: f32 = 0.35
+
+/// How far apart these two stand when they are packed.
+priv fn abreast(a: u32, b: u32) -> f32 { maxf((bulk(a) + bulk(b)) * SNUG, SNUG_LEAST) }
 
 /// What this one's hurry comes to: more than 1 just after it has got free of a press.
 pub fn Mob.rush(m: Mob) -> f32 { (1.0 + RUSH * m.crushed().spill) * (if m.hurried() { HURRY } else { 1.0 }) }
@@ -171,7 +181,7 @@ pub fn Sim.pass_on(mut s: Sim, i: u64, dx: f32, dz: f32, far: f32) {
                 let (x, z) = (s.mobs[k].x - s.mobs[a].x, s.mobs[k].z - s.mobs[a].z)
                 if x.abs() > 2.6 || z.abs() > 2.6 || !s.solid(k) || is_target(s.mobs[k].post) || met.contains(k) { continue }
                 let d = (x * x + z * z).sqrt()
-                if d < 0.05 || d > maxf((bulk(s.mobs[a].kind) + bulk(s.mobs[k].kind)) * 1.2, 0.95) + PRESSED || (x * ax + z * az) / d < 0.55 || !s.world.sees(s.mobs[a].x, s.mobs[a].z, s.mobs[k].x, s.mobs[k].z) { continue }
+                if d < 0.05 || d > abreast(s.mobs[a].kind, s.mobs[k].kind) + PRESSED || (x * ax + z * az) / d < 0.55 || !s.world.sees(s.mobs[a].x, s.mobs[a].z, s.mobs[k].x, s.mobs[k].z) { continue }
                 let on = give * minf(weight(s.mobs[a].kind) / weight(s.mobs[k].kind), 1.0)
                 if on < 0.03 { continue }
                 // Half the way it came, half the way they stand.
@@ -190,6 +200,19 @@ pub fn Sim.pass_on(mut s: Sim, i: u64, dx: f32, dz: f32, far: f32) {
         if next.len() == 0 { return }
         row = move next
     }
+}
+
+// ── whose turn it is ────────────────────────────────────────────────────────────────────────────
+
+/// How many temps at most have an arm up against one dodo. Packed this close there would otherwise be no counting them.
+priv const ARMS: u32 = 3
+
+/// Is there room for one more arm? Only the mill has such a crowd, and those hitting the engine are not in anybody's way.
+pub fn Sim.elbow_room(s: Sim) -> bool {
+    if s.horde.len() == 0 { return true }
+    let up: u32 = 0
+    for i in 0..s.mobs.len() { if s.mobs[i].mood == .Windup && s.mobs[i].kind == TEMP && !s.wrecks(i) && dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z) < 3.0 { up += 1 } }
+    up < ARMS
 }
 
 // ── round the sides ─────────────────────────────────────────────────────────────────────────────
@@ -227,7 +250,9 @@ priv fn Sim.way_round(s: Sim, i: u64, d: f32) -> f32 {
 pub fn Sim.spill_round(mut s: Sim, i: u64, speed: f32, dt: f32) -> bool {
     if s.horde.len() == 0 { return false }
     let d = dist(s.mobs[i].x, s.mobs[i].z, s.me.x, s.me.z)
-    let fit = d > SIDE_NEAR && d < SIDE_FAR && s.mobs[i].path.len() == 0 && !heavy(s.mobs[i].kind) && !s.is_down(i)
+    // Behind a dodo that runs they stay behind, all in one trail. Those ahead of it still close in from the sides.
+    let trails = s.me.vx * s.me.vx + s.me.vz * s.me.vz > RUNNING && (s.me.x - s.mobs[i].x) * s.me.vx + (s.me.z - s.mobs[i].z) * s.me.vz > 0.0
+    let fit = !trails && d > SIDE_NEAR && d < SIDE_FAR && s.mobs[i].path.len() == 0 && !heavy(s.mobs[i].kind) && !s.is_down(i)
     let had = s.mobs[i].crushed().round_by()
     let veer = had
     if !fit { veer = 0.0 } else if (s.ticks + i) % 12 == 0 {
@@ -262,14 +287,13 @@ pub fn Sim.elbow(mut s: Sim, dt: f32) {
     let line = Vec.filled<f32>(s.mobs.len(), 0.0)
     for i in 0..s.mobs.len() {
         if s.mobs[i].mood == .Dead { continue }
-        let wide = bulk(s.mobs[i].kind)
         if s.is_down(i) { continue }
         for k in i + 1..s.mobs.len() {
             if s.is_down(k) { continue }
             let dx = s.mobs[k].x - s.mobs[i].x
             let dz = s.mobs[k].z - s.mobs[i].z
             if dx.abs() >= 2.2 || dz.abs() >= 2.2 || s.mobs[k].mood == .Dead { continue }
-            let need = maxf((wide + bulk(s.mobs[k].kind)) * 1.2, 0.95)
+            let need = abreast(s.mobs[i].kind, s.mobs[k].kind)
             let d = (dx * dx + dz * dz).sqrt()
             if d >= need + ROOM { continue }
             let near = minf((need + ROOM - d) / ROOM, 1.0)
@@ -285,7 +309,7 @@ pub fn Sim.elbow(mut s: Sim, dt: f32) {
             if s.queues(k, i, 0.0 - dx, 0.0 - dz, d) { s.mobs[k].speed = mix(s.mobs[k].speed, maxf(s.mobs[i].speed, 0.5), ease(9.0, dt)) }
             // Two on the very same spot part along a line of their own.
             let a = i.to_f32() * 2.4
-            let gap = if d < need { need - d } else { near * near * EASE_OFF * dt }
+            let gap = if d < need { (need - d) * GRUDGING } else { near * near * EASE_OFF * dt }
             let px = (if d < 0.001 { a.sin() } else { dx / d }) * gap
             let pz = (if d < 0.001 { a.cos() } else { dz / d }) * gap
             // Two on foot who meet head on squeeze past, each to the same hand.

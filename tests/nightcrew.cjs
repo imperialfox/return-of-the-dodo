@@ -41,17 +41,16 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  nightc
   check(await says(one, 'SHIFT 1') && await says(two, 'SHIFT 1'), 'the shift is announced to both');
   await pass(60 * 6); await one.shot(`${out}/nightcrew_mill.jpg`); a = await read(one); check(a.mobs > 0, 'and the staff come', a.mobs);
   // One stands still, goes down, is not helped and is out until the shift is over. The other runs in circles.
-  let sat = false, turn = 0, held = [], was = null, bump = -1; const over = async () => (await Promise.all(both.map(read))).every((r) => r.screen === S.Over);
-  const KEYS = [['d'], ['d', 's'], ['s'], ['s', 'a'], ['a'], ['a', 'w'], ['w'], ['w', 'd']], [ex, ey] = await two.way(1, 0), lean = Math.atan2(ey, ex), start = await read(two);
+  let sat = false, turn = 0, held = []; const over = async () => (await Promise.all(both.map(read))).every((r) => r.screen === S.Over);
+  const KEYS = [['d'], ['d', 's'], ['s'], ['s', 'a'], ['a'], ['a', 'w'], ['w'], ['w', 'd']], [ex, ey] = await two.way(1, 0), lean = Math.atan2(ey, ex);
   await two.page.keyboard.down('Shift');
   for (; turn < 320 && !sat; turn++) {
-    // The way that keeps the nearest of the staff furthest off, near where the night began, and not into the wall it has just met.
-    const m = await two.page.evaluate(() => { const v = dodo.g.floats('probe', 9, 1024), d = v.data, o = []; for (let i = 0; i < d[11]; i++) if (d[14 + i * 6] > 0) o.push([d[12 + i * 6], d[13 + i * 6]]); return { x: d[0], z: d[1], o }; });
-    if (was && Math.hypot(m.x - was.x, m.z - was.z) < 0.25) bump = was.k; else if (turn % 6 === 0) bump = -1;
-    let best = -1e9, k = 0;
-    for (let i = 0; i < 8; i++) { const w = i * Math.PI / 4 - lean, x = m.x + Math.cos(w) * 1.6, z = m.z + Math.sin(w) * 1.6, near = Math.min(6, ...m.o.map(([a, b]) => Math.hypot(a - x, b - z))), v = near - 0.25 * Math.hypot(x - start.x, z - start.z) - (bump >= 0 && Math.min((i - bump + 8) % 8, (bump - i + 8) % 8) < 2 ? 5 : 0); if (v > best) { best = v; k = i; } }
+    // Round and round the crusher, so that they all trail behind: running from the nearest one ends in a corner sooner or later.
+    const m = await read(two);
+    const at = Math.atan2(m.x + 12, m.z + 3.4) + 0.42, go = Math.atan2(-3.4 + Math.cos(at) * 5.6 - m.z, -12 + Math.sin(at) * 5.6 - m.x);
+    const k = ((Math.round((go + lean) * 4 / Math.PI) % 8) + 8) % 8;
     for (const q of held) if (!KEYS[k].includes(q)) await two.page.keyboard.up(q); for (const q of KEYS[k]) if (!held.includes(q)) await two.page.keyboard.down(q); held = KEYS[k];
-    was = { ...m, k }; await pass(12); if (turn % 5 === 0) sat = await says(one, 'Out until the shift is over');
+    await pass(12); if (turn % 5 === 0) sat = await says(one, 'Out until the shift is over');
   }
   for (const q of held) await two.page.keyboard.up(q); await two.page.keyboard.up('Shift'); b = await read(two);
   await pass(30); check(sat && b.phase === 1 && await says(one, 'You are watching Cucullatus'), 'whoever is not helped in time is out for the shift, and watches the other', [sat, turn, b.phase, b.hp]); await one.shot(`${out}/nightcrew_out.jpg`);

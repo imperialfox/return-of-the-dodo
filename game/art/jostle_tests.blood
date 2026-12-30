@@ -86,3 +86,21 @@ test "squeezed hard, one of them comes out at the top now and then, and lands" {
     }
     assert high > 0.7 && flat > 0.2 && !both
 }
+
+test "packed in and on the move it works its shoulders through, and walks straight with room round it" {
+    for (k, speed, works) in [(0.9f32, 2.5f32, true), (0.0f32, 2.5f32, false), (0.9f32, 0.0f32, false)] {
+        let (s, c) = row([(2.0, 0.0)])
+        let q = s.mobs[0].crushed()
+        q.k = k
+        s.mobs[0].crush = .Some(q)
+        s.mobs[0].speed = speed
+        let (left, right): (f32, f32) = (0.0, 0.0)
+        for _i in 0..180u32 { s.mobs[0].walked += speed * DT; let j = look(mut c, s, 0); left = sim.minf(left, j.turn); right = sim.maxf(right, j.turn) }
+        assert (left < -0.3 && right > 0.3) == works
+        if !works { assert left > -0.05 && right < 0.05 }
+        // An arm coming up is seen plainly.
+        s.mobs[0].mood = .Windup
+        let j = look(mut c, s, 0)
+        assert j.turn == 0.0 && j.nod == 0.0
+    }
+}
