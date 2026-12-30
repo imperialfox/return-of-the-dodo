@@ -1,6 +1,6 @@
 // The Wrecked Ship, by real browser events: earned, chosen at the hatch, walked, drawn on the map, saved, and left by the raft.
 // node tests/reef.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
+const { open, hands, words, line } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
 const MAPS = 16, LOCKED = 3845, SHIP = 422, REEF = 5, HATCH = [-0.6, 3.4];
 let bad = 0;
@@ -26,7 +26,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   // Earned, not given.
   await change(home, (o) => { o.pro.proofs = 0; o.pro.place = 0; }); await hatch();
   check(await has(LOCKED) && !await has(SHIP), 'the ship stands under a padlock at first');
-  await h.hit(LOCKED); check(/only chart of the reef/.test(await text()) && await chart() === 0, 'and says who has the chart', await text()); await shot('locked');
+  await h.hit(LOCKED); check(line('place.earn-reef').test(await text()) && await chart() === 0, 'and says who has the chart', await text()); await shot('locked');
   await change(home, (o) => { o.pro.proofs = 2 ** MAPS; o.pro.place = 0; }); await hatch();
   check(!await has(LOCKED) && await has(SHIP), 'with the Cartographer gone it is a place like the others');
   await h.hit(SHIP); check(await chart() === REEF, 'and can be chosen', await chart()); await shot('hatch');

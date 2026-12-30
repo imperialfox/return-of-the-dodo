@@ -51,6 +51,20 @@ exports.fake = (mode) => {
 };
 
 
+/** What a line of game/words/lines.txt looks like on the glass, by its name ("piano.stuck", or "note.kitchen.d5" for one of several): whatever stands in its gaps, and however it is broken into rows.
+    Suites look words up by name, so that changing them breaks nothing. Several names: any of them. A group with nothing but muted lines is found nowhere. */
+exports.line = (...names) => {
+  const text = require('fs').readFileSync(`${__dirname}/../game/words/lines.txt`, 'utf8').split('\n'), all = [];
+  for (const name of names) {
+    const [who, when, code] = name.split('.'), at = text.indexOf(`[${who}.${when}]`); if (at < 0) throw new Error(`no [${who}.${when}] in game/words/lines.txt`);
+    for (let i = at + 1; i < text.length && text[i].trim(); i++) { const m = /^([a-z][2-9])(?: \(([^)]*)\))?: (.*)$/.exec(text[i]); if (m && (code ? m[1] === code : !/\boff\b/.test(m[2] || ''))) all.push(m[3]); }
+  }
+  return new RegExp(all.map((s) => s.split(/\{\w+\}/).map((q) => q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace(/ /g, '[ |]+')).join('.*?')).join('|') || '(?!)');
+};
+
+/** Whether some text has a word in it, or a line as `line` describes it. */
+exports.has = (text, what) => typeof what === 'string' ? text.includes(what) : what.test(text);
+
 /** The words on the glass, read back from the letters drawn last: [{ s, x, y, ink }], y at the foot of the line, ink as 'rrggbb'. */
 exports.words = (page) => page.evaluate(() => {
   const g = dodo.g, T = g.buf('font', 1, Float32Array).view, k = g.floats('ui', 6, 65536), d = k.data, n = Math.min(k.n, d.length), G = 224, key = (u, v) => `${Math.round(u * 4096)},${Math.round(v * 4096)}`;

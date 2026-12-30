@@ -66,13 +66,13 @@ pub fn Sim.marks_door(s: Sim, key: u32, i: u64) -> bool {
 pub fn Sim.unlock(mut s: Sim, i: u64) {
     let d = s.world.doors[i]
     if !s.has_key(i) {
-        s.say(if d.key == 0 { "No keyhole. Whatever lifts it runs on steam." } else { "Locked. It wants the ${s.defs[d.key.to_u64()].name}." })
+        s.say(if d.key == 0 { words.DOOR_STEAM } else { words.DOOR_LOCKED(s.defs[d.key.to_u64()].name) })
         s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
         return
     }
     if bag_take(mut s.pro.pack, d.key, 1) == 0 { let _ = bag_take(mut s.pro.gizzard, d.key, 1) }
     s.open_door(i)
-    s.say("The lock turns, and keeps the key.")
+    s.say(words.DOOR_OPENS)
     s.prove(P_DOOR)
     s.emit(.Open, d.x, d.z, 1.0, 0.0)
     s.noise(d.x, d.z, 9.0, true)

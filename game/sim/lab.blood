@@ -34,7 +34,7 @@ pub fn Sim.conjure(mut s: Sim, id: u32) -> bool {
     if !s.god || id == 0 || id >= ITEM_COUNT { return false }
     let it = s.fresh(id)
     let rest = bag_add(s.defs, mut s.pro.pack, it)
-    if rest.n == it.n && rest.id != 0 { s.say("Your pockets are full."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if rest.n == it.n && rest.id != 0 { s.say(words.POCKETS_FULL); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     s.emit(.Take, s.me.x, s.me.z, id.to_f32(), 0.0)
     true
 }
@@ -60,7 +60,7 @@ pub fn Sim.use_now(mut s: Sim, id: u32) -> bool {
             let k = hand
             if !is_gun(s.pro.worn[k].id) || gun_of(s.pro.worn[k].id).cal != s.defs[id.to_u64()].a { k = 1 - k }
             if !is_gun(s.pro.worn[k].id) || gun_of(s.pro.worn[k].id).cal != s.defs[id.to_u64()].a {
-                s.say("Neither gun takes those.")
+                s.say(words.ROUNDS_NEITHER)
                 s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
                 return false
             }
@@ -74,7 +74,7 @@ pub fn Sim.use_now(mut s: Sim, id: u32) -> bool {
         .Vest => { s.pro.worn[2] = s.fresh(id) }
         .Helm => { s.pro.worn[3] = s.fresh(id) }
         .Pack => {
-            if !s.refit((POCKETS + s.defs[id.to_u64()].a).to_u64()) { s.say("Empty some pockets first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+            if !s.refit((POCKETS + s.defs[id.to_u64()].a).to_u64()) { s.say(words.POCKETS_EMPTY_FIRST); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
             s.pro.worn[4] = s.fresh(id)
         }
         .Med | .Food => {
@@ -119,7 +119,7 @@ pub fn Sim.summon(mut s: Sim, kind: u32) -> bool {
     if !s.god || kind >= BREEDS.len().to_u32() { return false }
     // Bodies stay to be searched, so they count towards what the room will hold too.
     let out = s.world.outdoors()
-    if !out && s.living() >= CROWD || s.mobs.len() >= 160 { s.say("The room is full. Clear it first."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if !out && s.living() >= CROWD || s.mobs.len() >= 160 { s.say(words.TEST_ROOM_FULL); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     for _try in 0..200u64 {
         // Out of doors, near enough to be met.
         let x = s.rng.range(-13.0, 13.0) + (if out { s.me.x } else { 0.0 })

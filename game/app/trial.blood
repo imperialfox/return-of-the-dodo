@@ -31,7 +31,7 @@ pub fn App.try_out(mut a: App, name: str) -> bool {
     let seed = a.next_seed ^ (a.ticks * 7919 + 77)
     if !a.try_from(name, seed) { return false }
     a.tries = Tries { seed, n: 1, seen: -1.0, fell: false }
-    a.toasts.push(Toast { text: "Only a try. Your own dodo is not in this.", t: 0.0 })
+    a.toasts.push(Toast { text: words.TRY_ONLY, t: 0.0 })
     true
 }
 
@@ -58,13 +58,14 @@ priv fn App.try_from(mut a: App, name: str, seed: u64) -> bool {
 pub fn App.try_again(mut a: App) {
     if !a.trying() { return }
     let was = a.tries
-    let how = if !sim.is_sneaky(a.trial) { "" } else if was.seen >= 0.0 { " Last time you were seen after ${was.seen.to_u32()} s." } else { " Nobody saw you last time." }
+    let how = if !sim.is_sneaky(a.trial) { "" } else if was.seen >= 0.0 { words.TRY_SEEN("${was.seen.to_u32()}") } else { words.TRY_UNSEEN }
     let name = a.trial.clone()
     // There the question is what changes, so it does.
     if !a.try_from(name, if name == "new-island" { was.seed + was.n.to_u64() } else { was.seed }) { return }
     a.tries = Tries { seed: was.seed, n: was.n + 1, seen: -1.0, fell: false }
     a.pad.spend()
-    a.toasts.push(Toast { text: "${if was.fell { "Down. " } else { "" }}Try ${was.n + 1}.$how", t: 0.0 })
+    let now = if was.fell { words.TRY_AGAIN_DOWN("${was.n + 1}") } else { words.TRY_AGAIN("${was.n + 1}") }
+    a.toasts.push(Toast { text: if how.len() > 0 { "$now $how" } else { now }, t: 0.0 })
 }
 
 /// Read off this tick's events: whoever only gets up again where they fell would be left in the middle of it.

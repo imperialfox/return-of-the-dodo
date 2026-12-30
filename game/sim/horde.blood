@@ -194,7 +194,7 @@ fn Sim.clock_on(mut s: Sim) {
     s.stock(G_PISTOL)
     let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, 2))
     let _ = bag_add(s.defs, mut s.pro.pack, item(M_BAND, 1))
-    s.say("The night shift comes up through the drains.")
+    s.say(words.HORDE_BEGINS)
 }
 
 pub fn Sim.is_horde(s: Sim) -> bool { s.horde.len() > 0 }
@@ -514,7 +514,7 @@ fn Sim.shift_over(mut s: Sim) {
         let room = 3 - minof(bag_count(s.pro.pack, B_POWDER), 3)
         if room > 0 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, minof(room, 2))) }
     }
-    s.say_all(if long { "Shift $r is over. The Company is legally required to take a longer break." } else if r == 1 { "That was the easy lot. Spend something." } else { "Shift $r is over." })
+    s.say_all(if long { words.HORDE_LONG("$r") } else if r == 1 { words.HORDE_FIRST } else { words.HORDE_OVER("$r") })
     s.bring_back()
 }
 
@@ -706,7 +706,7 @@ priv fn Sim.parts_tick(mut s: Sim) {
         b.got |= 1u32 << k
         s.horde[0].boiler = .Some(b)
         let n = s.parts_left()
-        s.say_all(if n > 0 { "The ${PARTS[k.to_u64()]} for the syrup boiler. ${n} more to find." } else { "The ${PARTS[k.to_u64()]}. That is all of it: build the syrup boiler." })
+        s.say_all(if n > 0 { words.BOILER_PART(PARTS[k.to_u64()], "${n}") } else { words.BOILER_LAST_PART(PARTS[k.to_u64()]) })
         s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
     }
 }
@@ -718,7 +718,7 @@ priv fn Sim.leave_lint(mut s: Sim) {
     for i in 0..DRESSINGS.len() { let (room, x, z) = DRESSINGS[i]; if s.mill_open(room) && dist(x, z, s.me.x, s.me.z) > LINT_FAR && !s.friend_near(x, z, LINT_FAR) { fit.push(i.to_u32()) } }
     if fit.len() == 0 { return }
     s.horde[0].lint = .Some(fit[s.rng.pick(fit.len())])
-    s.say_all("Somebody has left a bandage lying about.")
+    s.say_all(words.HORDE_BANDAGE_LIES)
 }
 
 /// Where a bandage lies, if one does.
@@ -735,7 +735,7 @@ priv fn Sim.lint_tick(mut s: Sim) {
     let .Some(q) = s.lint_at() else { return }
     if dist(q.x, q.z, s.me.x, s.me.z) > PART_REACH || bag_add(s.defs, mut s.pro.pack, item(M_BAND, 1)).n > 0 { return }
     s.horde[0].lint = .None
-    s.say("A bandage. Nearly clean.")
+    s.say(words.HORDE_BANDAGE)
     s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
 }
 
@@ -756,7 +756,7 @@ pub fn Sim.second_cup(mut s: Sim) -> bool {
         s.mobs[i].burst = 0
         s.mobs[i].aim = 0.0
     }
-    s.say("Second cup. You are up again.")
+    s.say(words.HORDE_SECOND_CUP)
     s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
     true
 }
@@ -817,7 +817,7 @@ pub fn Sim.station_ask(s: Sim, i: u64) -> Ask {
 /// Take the money, if there is enough of it.
 priv fn Sim.pays(mut s: Sim, a: Ask) -> bool {
     if !a.can { s.say("${a.say}."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
-    if s.pro.cash < a.price { s.say("That is ${a.price} rupees. You have ${s.pro.cash}."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if s.pro.cash < a.price { s.say(words.HORDE_PRICE("${a.price}", "${s.pro.cash}")); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     s.pro.cash -= a.price
     if a.price > 0 { s.emit(.Coin, s.me.x, s.me.z, a.price.to_f32(), 0.0) }
     true
@@ -840,7 +840,7 @@ pub fn Sim.buy_here(mut s: Sim, i: u64) {
         s.horde[0].teas |= 1u32 << DIPPED
         let room = 3 - minof(bag_count(s.pro.pack, B_POWDER), 3)
         if room > 0 { let _ = bag_add(s.defs, mut s.pro.pack, item(B_POWDER, room)) }
-        s.say("Molasses. Every tin you throw tonight will stick.")
+        s.say(words.HORDE_STICKY)
         s.emit(.Smash, s.world.stations[i].x, s.world.stations[i].z - 0.8, 0.0, 0.0)
     } else if k == S_ENGINE {
         s.work_motor()
@@ -849,7 +849,7 @@ pub fn Sim.buy_here(mut s: Sim, i: u64) {
         if t == TEA_HEALTH && !s.boils() {
             if s.drill(S_TEA) is .Some(_) { s.restart(S_TEA); return }
             s.begin_drill(S_TEA)
-            s.say_all("The fire is lit, and they have heard it. Keep them off the boiler until it boils.")
+            s.say_all(words.BOILER_LIT)
             s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
             return
         }

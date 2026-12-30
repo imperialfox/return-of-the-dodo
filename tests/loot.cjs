@@ -1,6 +1,6 @@
 // Prices and marks on the squares, sorting two ways, and holding on to take a crate or only its valuables, on every device.
 // node tests/loot.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands, words } = require('./driver.cjs');
+const { open, hands, words, line } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
 const PACK = 1000, CACHE = 1800, ALL = 40, PRIZES = 3998, TIDY = 3996, DROP = 32, KEEP = 3370;
 const CLOTH = 23, BRASS = 25, VANILLA = 30, DUCAT = 31, FIGURE = 32, SPOON = 29, COCO = 50, CASH = 28, BAND = 11;
@@ -45,7 +45,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  loot $
   check(await count(DUCAT) === 1, 'holding on takes it all', await pack());
 
   // The third with no room left.
-  await crate(2); await search(); await step(130); await shot('full'); await hold(ALL, 60); check(/pockets are full/.test(await text()), 'with no room it says so', await text()); await shut();
+  await crate(2); await search(); await step(130); await shot('full'); await hold(ALL, 60); check(line('pockets.full', 'pockets.full-swap').test(await text()), 'with no room it says so', await text()); await shut();
 
   // Sorting, with one kind kept where it is.
   const bag = async () => { if (touch) await h.hit(2128); else if (pad) await h.press(8); else await g.key('Tab'); await step(8); };

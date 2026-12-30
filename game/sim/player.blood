@@ -344,12 +344,12 @@ pub fn Sim.start_reload(mut s: Sim, i: u64) {
     let it = s.pro.worn[i]
     let cal = fitted(it).cal
     if s.best_round(cal, it.round) == 0 {
-        s.say("No rounds that fit.")
+        s.say(words.ROUNDS_NONE)
         s.emit(.Dry, s.me.x, s.me.z, 0.0, 0.0)
         return
     }
     if !s.worth_loading(it) {
-        s.say("Too few of the other rounds to change over.")
+        s.say(words.ROUNDS_FEW)
         s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
         return
     }
@@ -399,7 +399,7 @@ pub fn Sim.finish_reload(mut s: Sim, i: u64) {
         let took = bag_take(mut s.pro.pack, r, g.mag)
         if !bag_fits(s.defs, s.pro.pack, old) {
             let _ = bag_add(s.defs, mut s.pro.pack, item(r, took))
-            s.say("No room to unload.")
+            s.say(words.ROUNDS_NO_UNLOAD)
             return
         }
         let _ = bag_add(s.defs, mut s.pro.pack, old)
@@ -423,17 +423,17 @@ pub fn Sim.swap_round(mut s: Sim, i: u64) {
                 // Nothing to unload: the gun is simply full of the other kind.
                 it.round = q.id
                 s.pro.worn[i] = it
-                s.say("Loading ${s.defs[q.id.to_u64()].name}")
+                s.say(words.ROUNDS_LOADING(s.defs[q.id.to_u64()].name))
                 s.emit(.Loaded, s.me.x, s.me.z, it.id.to_f32(), 0.0)
                 return
             }
             let old = if it.load > 0 { item(it.round, it.load) } else { EMPTY }
-            if !bag_fits(s.defs, s.pro.pack, old) { s.say("No room to unload."); return }
+            if !bag_fits(s.defs, s.pro.pack, old) { s.say(words.ROUNDS_NO_UNLOAD); return }
             let _ = bag_add(s.defs, mut s.pro.pack, old)
             it.load = 0
             it.round = q.id
             s.pro.worn[i] = it
-            s.say("Loading ${s.defs[q.id.to_u64()].name}")
+            s.say(words.ROUNDS_LOADING(s.defs[q.id.to_u64()].name))
             s.start_reload(i)
             return
         }
@@ -503,9 +503,9 @@ pub fn Sim.use_med(mut s: Sim, id: u32) {
     let fine = gap < 1.0 && s.me.bleed <= 0.0
     let bite = if id == 0 && (fine || !have_b && !have_p) { s.snack(fine) } else { 0u32 }
     let pick = if id != 0 { id } else if bite != 0 { bite } else if s.me.bleed > 0.0 && have_b && gap < 45.0 { M_BAND } else if gap > 34.0 && have_p { M_POULT } else if have_b { M_BAND } else if have_p { M_POULT } else { 0u32 }
-    if pick == 0 { s.say("Nothing left to mend with."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
-    if !s.god && (s.is_food(pick) || is_tonic(pick) || pick == H_COCO) && s.full_up(pick) { s.say("You have not finished the last one."); return }
-    if !s.god && pick != M_RUM && !s.is_food(pick) && !is_tonic(pick) && pick != H_COCO && fine { s.say("You are fine. Mostly."); return }
+    if pick == 0 { s.say(words.MEND_NONE); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return }
+    if !s.god && (s.is_food(pick) || is_tonic(pick) || pick == H_COCO) && s.full_up(pick) { s.say(words.MEND_NOT_YET); return }
+    if !s.god && pick != M_RUM && !s.is_food(pick) && !is_tonic(pick) && pick != H_COCO && fine { s.say(words.MEND_FINE); return }
     if s.me.dodge > 0.0 || s.me.heal > 0.0 { return }
     s.me.heal_id = pick
     s.me.heal = mend_time(pick)

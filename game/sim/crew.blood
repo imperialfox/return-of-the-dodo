@@ -156,6 +156,7 @@ pub fn Sim.nearest(mut s: Sim, x: f32, z: f32) {
 
 /// Tell everybody, not only whoever is sitting.
 pub fn Sim.say_all(mut s: Sim, text: str) {
+    if text.len() == 0 { return }
     s.say(text)
     for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push(text.clone()) } }
 }
@@ -403,7 +404,7 @@ pub fn Sim.go_down(mut s: Sim, cause: str) {
     s.focus = .None
     s.tally.cause = cause.clone()
     s.spill_syrup()
-    for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push("A friend is down. Help them up.") } }
+    for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push(words.FRIENDS_DOWN.clone()) } }
 }
 
 /// All a dodo can do from the ground: look about and shuffle.
@@ -439,7 +440,7 @@ pub fn Sim.lift_tick(mut s: Sim, dt: f32) {
     s.lift = 0.0
     s.seats[i].down = 0.0
     s.seats[i].me.hp = 35.0
-    s.seats[i].notes.push("Back on your feet. Say thank you.")
+    s.seats[i].notes.push(words.FRIENDS_UP.clone())
     s.emit(.Healed, p.x, p.z, 0.0, 0.0)
 }
 

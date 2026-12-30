@@ -154,7 +154,7 @@ fn Sim.spill_syrup(mut s: Sim) {
     s.horde[0].calm = 0.0
     if !s.tea(TEA_HEALTH) { return }
     s.horde[0].teas &= ~(1u32 << TEA_HEALTH)
-    s.say("There goes your syrup. The boiler has more.")
+    s.say(words.HORDE_SYRUP_GONE)
 }
 
 /// Nobody came in time.
@@ -168,8 +168,8 @@ fn Sim.sit_out(mut s: Sim) {
     s.horde[0].teas &= 1u32 << DIPPED
     s.horde[0].run = .None
     s.emit(.Death, s.me.x, s.me.z, 0.0, 0.0)
-    s.say("Your guns and rupees are safe.")
-    for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push("A friend is out for this shift. See it through and they are back.") } }
+    s.say(words.HORDE_SAFE)
+    for i in 0..s.seats.len() { if i != s.at { s.seats[i].notes.push(words.HORDE_FRIEND_OUT.clone()) } }
 }
 
 /// Those who are out come back when it is quiet, and go home when nobody is left to end the shift for them.
@@ -194,7 +194,7 @@ fn Sim.bring_back(mut s: Sim) {
         s.me.yaw = PI
         s.me.hp = s.max_hp()
         s.horde[0].calm = 0.0
-        s.say("Back on the shift. The tea is cold, the rest is yours.")
+        s.say(words.HORDE_BACK)
         s.emit(.Healed, s.me.x, s.me.z, 0.0, 0.0)
     }
     s.horde[0].out = .None

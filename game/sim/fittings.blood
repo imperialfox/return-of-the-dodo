@@ -75,7 +75,7 @@ pub fn Sim.flick(mut s: Sim) -> bool {
     let i = s.me.slot.to_u64()
     s.pro.worn[i].fit ^= UNLIT
     s.emit(.Equip, s.me.x, s.me.z, 0.0, 0.0)
-    s.say(if s.lime_off() { "Green line off." } else { "Green line on." })
+    s.say(if s.lime_off() { words.LIMELIGHT_OFF } else { words.LIMELIGHT_ON })
     s.dirty = true
     true
 }
@@ -143,7 +143,7 @@ priv fn Sim.trim(mut s: Sim, mut now: Item) -> bool {
     let cap = fitted(now).mag
     if now.load <= cap { return true }
     let over = item(now.round, now.load - cap)
-    if !bag_fits(s.defs, s.pro.pack, over) { s.say("No room to unload."); return false }
+    if !bag_fits(s.defs, s.pro.pack, over) { s.say(words.ROUNDS_NO_UNLOAD); return false }
     let _ = bag_add(s.defs, mut s.pro.pack, over)
     now.load = cap
     true
@@ -157,7 +157,7 @@ pub fn Sim.mount(mut s: Sim, ga: Area, gi: u64, pa: Area, pi: u64) -> bool {
     if !is_gun(g.id) || !is_fit(p.id) { return false }
     let k = fit_place(p.id)
     let old = g.part(k)
-    if old == p.id { s.say("It already has one of those."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if old == p.id { s.say(words.PARTS_SAME); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     let now = g.with_part(k, p.id)
     // The part leaves first: its pocket may be the only room for loose rounds, but never when the old part wants it.
     s.set(pa, pi, if old == 0 { EMPTY } else { item(old, 1) })
@@ -184,7 +184,7 @@ pub fn Sim.unmount(mut s: Sim, ga: Area, gi: u64, place: u32) -> bool {
     if pocket { let _ = bag_add(s.defs, mut trial, part) }
     let over = if now.load > cap { item(now.round, now.load - cap) } else { EMPTY }
     if !pocket && !(s.phase == .Base && bag_fits(s.defs, s.pro.stash, part)) || !bag_fits(s.defs, trial, over) {
-        s.say("Your pockets are full.")
+        s.say(words.POCKETS_FULL)
         s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
         return false
     }
@@ -211,12 +211,12 @@ pub fn Sim.fit_on(mut s: Sim, pa: Area, pi: u64) -> bool {
     if is_gun(one.id) && one.part(k) == 0 { return s.mount(.Worn, a, pa, pi) }
     if is_gun(two.id) && two.part(k) == 0 {
         if !s.mount(.Worn, b, pa, pi) { return false }
-        if is_gun(one.id) { s.say("Fitted to ${s.defs[two.id.to_u64()].name}, which had room.") }
+        if is_gun(one.id) { s.say(words.PARTS_OTHER_GUN(s.defs[two.id.to_u64()].name)) }
         return true
     }
     if is_gun(one.id) { return s.mount(.Worn, a, pa, pi) }
     if is_gun(two.id) { return s.mount(.Worn, b, pa, pi) }
-    s.say("Put a gun in your belt first.")
+    s.say(words.PARTS_NO_GUN)
     s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
     false
 }
@@ -225,7 +225,7 @@ pub fn Sim.fit_on(mut s: Sim, pa: Area, pi: u64) -> bool {
 pub fn Sim.fit_from_bag(mut s: Sim, ga: Area, gi: u64, place: u32) -> bool {
     for i in 0..s.pro.pack.len() { let id = s.pro.pack[i].id; if is_fit(id) && fit_place(id) == place { return s.mount(ga, gi, .Pack, i) } }
     if s.phase == .Base { for i in 0..s.pro.stash.len() { let id = s.pro.stash[i].id; if is_fit(id) && fit_place(id) == place { return s.mount(ga, gi, .Stash, i) } } }
-    s.say(if place == FIT_MUZZLE { "Nothing in your pockets for the muzzle." } else if place == FIT_SIGHT { "Nothing in your pockets for the sights." } else { "Nothing in your pockets for the magazine." })
+    s.say(if place == FIT_MUZZLE { words.PARTS_NO_MUZZLE } else if place == FIT_SIGHT { words.PARTS_NO_SIGHT } else { words.PARTS_NO_MAGAZINE })
     s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
     false
 }

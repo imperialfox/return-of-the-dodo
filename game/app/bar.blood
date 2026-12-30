@@ -78,7 +78,7 @@ priv fn App.remark(mut a: App, s: str) { a.toasts.push(Toast { text: s.clone(), 
 priv fn App.use_slot(mut a: App, k: u64) -> bool {
     let id = a.set.bar[k]
     if id == 0 || !a.on_bar(k + GUNS) { return false }
-    if a.stock_of(id) == 0 { a.remark("${a.sim.defs[id.to_u64()].name}: none left."); return false }
+    if a.stock_of(id) == 0 { a.remark(words.HOTBAR_NONE_LEFT(a.sim.defs[id.to_u64()].name)); return false }
     let pot = sim.is_pot(id)
     a.tell(sim.Order { deed: if pot { .Ready } else { .Mend }, a: .Pack, i: 0, b: .Pack, j: id.to_u64() })
     pot
@@ -120,7 +120,7 @@ pub fn App.bar_keys(mut a: App, dt: f32) {
 priv fn App.step_bar(mut a: App) {
     let now = a.chosen()
     let extra = !a.sim.is_horde()
-    if now < 0 && !extra { a.remark("Nothing in the hotbar to use."); return }
+    if now < 0 && !extra { a.remark(words.HOTBAR_EMPTY); return }
     a.bar.said = 1.6
     a.ui.clicks.push(1)
     // Past the last place come the things that need none: a pebble, then a coconut for bait.
@@ -323,11 +323,11 @@ priv fn App.set_slot(mut a: App, from: Pick, k: u64) {
     if it.id == 0 { return }
     let kind = a.sim.defs[it.id.to_u64()].kind
     if k < GUNS {
-        if sim.worn_slot(kind) == 0 { a.tell(sim.Order { deed: .Shift, a: from.area, i: from.i, b: .Worn, j: k }) } else { a.remark("Slots 1 and 2 are only for guns.") }
+        if sim.worn_slot(kind) == 0 { a.tell(sim.Order { deed: .Shift, a: from.area, i: from.i, b: .Worn, j: k }) } else { a.remark(words.HOTBAR_GUNS_ONLY) }
         return
     }
-    if sim.worn_slot(kind) == 0 { a.remark("Guns go in slots 1 and 2."); return }
-    if !barable(kind) { a.remark("Slots 3 to 9 hold things to use or throw."); return }
+    if sim.worn_slot(kind) == 0 { a.remark(words.HOTBAR_GUNS_THERE); return }
+    if !barable(kind) { a.remark(words.HOTBAR_NOT_THAT); return }
     put_on_bar(mut a.set.bar, k - GUNS, it.id)
     a.asks |= 2
     a.ui.clicks.push(2)

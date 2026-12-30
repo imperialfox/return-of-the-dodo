@@ -38,7 +38,7 @@ pub fn App.needs(mut a: App, dt: f32) {
     // A part found once in many trips, so old hands are told as well. Not before the first steps, which show what is in the hand: keys, a controller or a thumb.
     if !a.advice.lime && a.screen == .Play && a.sim.phase == .Raid && !a.watching() && !a.sim.is_horde() && a.sim.lime_lit() && a.sim.me.walked > 1.0 {
         a.advice.lime = true
-        a.toasts.push(Toast { text: if a.ui.dev == .Touch { "The green dot switches the line off" } else if a.ui.dev == .Pad { "Hold ${a.button_for(6)} and press D-pad left to switch the green line off" } else { "${a.key_for(K_LIMELIGHT)} switches the green line off" }, t: 0.0 })
+        a.toasts.push(Toast { text: if a.ui.dev == .Touch { words.LIMELIGHT_SWITCH_TOUCH } else if a.ui.dev == .Pad { words.LIMELIGHT_SWITCH_PAD(a.button_for(6)) } else { words.LIMELIGHT_SWITCH_KEY(a.key_for(K_LIMELIGHT)) }, t: 0.0 })
     }
     if a.sim.phase != .Raid || a.sim.is_horde() || a.watching() || a.testing() || a.gaming() || a.sim.pro.raids > OLD_HAND { return }
     // Whoever has used a thing does not need to hear of it.

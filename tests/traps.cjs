@@ -1,7 +1,7 @@
 // Powder barrels, boobytraps and engines, by real browser events: a barrel shot, a rope laid from the hand and from the pockets, taken up,
 // saved and walked into, the strongroom on the coast and the flume in the highlands.
 // node tests/traps.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands, words } = require('./driver.cjs');
+const { open, hands, words, line, has } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad', W = touch ? 874 : 1280, H = touch ? 402 : 720;
 const ROPE = 27, POWDER = 36, CHILLI = 37;
 let bad = 0;
@@ -15,7 +15,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   const rig = async () => (await trip()).rig;
   const held = async (id) => (await save()).o.pro.pack.filter((q) => q.id === id).reduce((a, q) => a + q.n, 0);
   const state = () => page.evaluate(() => ({ screen: dodo.state[0], phase: dodo.state[6], chart: (dodo.state[9] & 15) }));
-  const says = async (s) => (await words(page)).some((w) => w.s.includes(s));
+  const says = async (s) => (await words(page)).some((w) => has(w.s, s));
   const warp = async (x, z, n = 10) => { await page.evaluate(([x, z]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, 30), [x, z]); await step(n); };
   const act = async () => { if (pad) await press(0, 3); else if (touch) await hit(2064); else await g.key('f', 3); };
   const con = async (b, a = [0, 0, 0, 0], n = 3) => { await page.evaluate(([b, a]) => { navigator.getGamepads = () => [{ connected: true, axes: a, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: b.includes(i) ? 1 : 0 })) }]; }, [b, a]); await step(n); };
@@ -75,7 +75,7 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await load((o) => { const q = Array.isArray(o.raid) ? o.raid[0] : o.raid; q.rig.traps[0].owner = -1; }); check((await rig()).traps.length === 1, 'a rope outlives a reload');
 
   // The mill's engine.
-  await warp(47.4, -43.4, 20); check(await says('Start the engine'), 'the engine offers itself'); await shot('engine'); await act(); await step(30); check(await says('engine wakes up'), 'and wakes everyone'); await shot('running');
+  await warp(47.4, -43.4, 20); check(await says('Start the engine'), 'the engine offers itself'); await shot('engine'); await act(); await step(30); check(await says(line('works.mill')), 'and wakes everyone'); await shot('running');
   await warp(50.5, -28.2, 30); check(await says('strongroom') || await says('engine'), 'the strongroom says what it wants', (await words(page)).map((w) => w.s)); await shot('shut');
   await step(60 * 15); check((((await trip()).doors >> 3) & 1) === 1, 'its door opens by itself', (await trip()).doors); await shot('open');
 

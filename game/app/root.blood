@@ -196,13 +196,13 @@ pub fn dodo_read(h: u64, what: u32, data: [u8]) -> u32 {
 @export("dodo_say")
 pub fn dodo_say(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    let lines: [str; 15] = ["The save was damaged beyond reading. A new dodo it is.", "The last save was damaged. The one before it is fine.", "Copy loaded.", "That file is not a dodo, or not a whole one.", "This browser will not let the game save. Keep a copy from the Nest.", "In Safari, use Share, then Add to Home Screen, to play full screen.", "Report kept. Carry on.", "That report could not be kept.", "The game stopped last time. What led up to it has been kept.", "Kept.", "Back you go. Where you were just now has been kept too.", "That could not be done.", "That is not a recording this copy of the game can show.", "Recorded in another version of the game, so it may wander. It is put right once a minute.", "Eight is all there is room for. Throw one away first."]
+    let lines: [str; 15] = [words.SAVES_LOST, words.SAVES_OLDER, words.SAVES_LOADED, words.SAVES_NOT_ONE, words.SAVES_BLOCKED, words.SAVES_HOME_SCREEN, words.REPORT_KEPT, words.REPORT_LOST, words.REPORT_CRASH, words.SAVES_KEPT, words.SAVES_BACK, words.SAVES_NO, words.REPLAY_NO, words.REPLAY_WANDER, words.SAVES_FULL]
     // Somebody followed an invitation. Answers 0 if they are busy.
     let ok: u32 = 1
     if what == 15 { let back = a.screen; a.find_crew(back); if a.screen != .Crew { ok = 0 } }
     if what < 15 { let text: str = lines[what.to_u64()].clone(); a.toasts.push(Toast { text: move text, t: 0.0 }) }
-    if what == 16 { a.toasts.push(Toast { text: "Here it is. What was here before is under Trips and saves.", t: 0.0 }) }
-    if what == 17 || what == 18 { a.toasts.push(Toast { text: if what == 17 { "Copied, in words." } else { "This browser will not let the game copy." }, t: 0.0 }) }
+    if what == 16 { a.toasts.push(Toast { text: words.SAVES_ARRIVED, t: 0.0 }) }
+    if what == 17 || what == 18 { a.toasts.push(Toast { text: if what == 17 { words.COPY_DONE } else { words.COPY_NO }, t: 0.0 }) }
     std.hot.box_put<App>(h, move a)
     ok
 }

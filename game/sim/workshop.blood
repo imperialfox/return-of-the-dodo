@@ -86,7 +86,7 @@ fn Sim.use_shop(mut s: Sim, kind: u32) {
         s.keep_craft(kind, .None)
         s.to_hand(to)
         s.stock(q.gun.id)
-        s.say(if kind == S_STILL { "${s.called(q.gun)}. It smells of trouble." } else { "Your ${s.called(q.gun)} is back." })
+        s.say(if kind == S_STILL { words.STILL_BACK(s.called(q.gun)) } else { words.BENCH_BACK(s.called(q.gun)) })
         s.emit(.Equip, s.me.x, s.me.z, q.gun.id.to_f32(), 0.0)
         return
     }
@@ -98,7 +98,7 @@ fn Sim.use_shop(mut s: Sim, kind: u32) {
     s.pro.worn[h.to_u64()] = EMPTY
     s.keep_craft(kind, .Some(Craft { kind, gun: better, hand: h, t: craft_time(kind, s.lit()) }))
     s.to_hand(if is_gun(s.pro.worn[(1 - h).to_u64()].id) { 1 - h } else { h })
-    s.say(if kind == S_STILL { "In it goes. Come back for it." } else if s.lit() { "In the vice. Come back for it." } else { "In the vice, by hand. Come back for it in ${BY_HAND.to_u32()} seconds." })
+    s.say(if kind == S_STILL { words.STILL_IN } else if s.lit() { words.BENCH_IN } else { words.BENCH_IN_SLOW("${BY_HAND.to_u32()}") })
     s.emit(.Build, s.me.x, s.me.z, 0.0, 0.0)
 }
 
@@ -122,7 +122,7 @@ fn Sim.shops_tick(mut s: Sim, dt: f32) {
         let at = s.stall(q.kind)
         if (was.t / 0.5).floor() != (q.t / 0.5).floor() { s.emit(.Engine, at.x, at.z, 1.0, 0.7) }
         if q.t <= 0.0 {
-            s.say("Your ${s.called(q.gun)} is ready at the ${shop_name(q.kind)}.")
+            s.say(words.BENCH_READY(s.called(q.gun), shop_name(q.kind)))
             s.emit(.Loaded, at.x, at.z, 0.0, 0.0)
         }
     }

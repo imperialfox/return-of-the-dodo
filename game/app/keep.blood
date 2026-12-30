@@ -31,7 +31,7 @@ pub fn App.dear(a: App, it: sim.Item, selling: bool) -> bool {
     a.keeps(it.id) || it.fit != 0 || a.sim.defs[d].rarity >= 2 || sim.sale_value(a.sim.defs, it) >= DEAR || a.wanted(it.id).len() > 0
 }
 
-pub const KEPT_SAYS: str = "You are keeping that. Stop keeping it first."
+pub const KEPT_SAYS: str = words.KEEPING_KEPT
 
 /// Send a thing across. What is kept is not left behind in a crate by a stray click.
 pub fn App.send(mut a: App, area: sim.Area, i: u64) {
@@ -50,7 +50,7 @@ priv fn App.held_for(mut a: App, id: u32, b: Box, began: bool, down: bool, what:
     if a.grip.id != id { return false }
     if !down {
         a.grip.id = 0
-        a.no("Hold it down to $what. That one is worth something.")
+        a.no(words.KEEPING_HOLD(what))
         return false
     }
     a.grip.t += a.ui.dt
@@ -78,7 +78,7 @@ pub fn App.sell_from(mut a: App, area: sim.Area, i: u64, id: u32, b: Box, click:
     if it.id == 0 { return }
     if a.keeps(it.id) { if click { a.sel = Pick { on: true, area, i }; a.no(KEPT_SAYS) }; return }
     if !a.dear(it, true) { if click { let _ = a.sim.sell(area, i) }; return }
-    if a.ui.dev != .Pad { if click { a.sel = Pick { on: true, area, i }; a.no("That one is worth something. Hold the button below to sell it.") }; return }
+    if a.ui.dev != .Pad { if click { a.sel = Pick { on: true, area, i }; a.no(words.KEEPING_HOLD_SELL) }; return }
     if a.held_for(id, b, click, a.ui.firm && a.ui.focus == id, "sell it") { let _ = a.sim.sell(area, i) }
 }
 

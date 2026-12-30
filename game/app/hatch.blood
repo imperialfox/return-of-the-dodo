@@ -86,9 +86,9 @@ priv fn App.stock_up(mut a: App, ids: [u32], n: u32) {
     if left < n { return }
     for id in ids {
         let w = a.sim.on_sale(id)
-        if w >= 0 { if a.sim.buy(w.to_u64()) { if a.sim.bring(id, n) == 0 && sim.bag_count(a.sim.pro.pack, id) == 0 { a.no("Your pockets are full.") } }; return }
+        if w >= 0 { if a.sim.buy(w.to_u64()) { if a.sim.bring(id, n) == 0 && sim.bag_count(a.sim.pro.pack, id) == 0 { a.no(words.POCKETS_FULL) } }; return }
     }
-    a.no("Your pockets are full.")
+    a.no(words.POCKETS_FULL)
 }
 
 priv fn App.cure(mut a: App, what: u32) {
@@ -208,7 +208,7 @@ priv fn App.insurance(mut a: App, r: Box) {
     a.ui.clicks.push(2)
     a.sim.pro.insured = if on { sim.UNINSURED } else { sim.WANTED }
     a.sim.dirty = true
-    a.no(if on { "No insurance. What you wear is yours to lose." } else if cost > a.sim.pro.cash { "That is more than you have. You would go without." } else { "If you go extinct, what you wear comes back by post, the worse for it. Your pockets do not." })
+    a.no(if on { words.INSURANCE_OFF } else if cost > a.sim.pro.cash { words.INSURANCE_DEAR } else { words.INSURANCE_ON })
 }
 
 /// A button in a row of them, whose room for a thumb must not reach into the next row.
@@ -243,8 +243,8 @@ pub fn App.kit_row(mut a: App, b: Box) {
             a.set.kits[i] = a.sim.kit_now()
             a.asks |= 2
             a.confirm = 0
-            a.no("Kit ${i + 1} is what you have on you now.")
-        } else if kit.len() == 0 { a.no("Nothing set aside there yet. Pack for a trip, then press Set aside.") } else {
+            a.no(words.KIT_KEPT("${i + 1}"))
+        } else if kit.len() == 0 { a.no(words.KIT_NONE) } else {
             let got = a.sim.wear_kit(kit, a.set.keep.clone())
             if got is .Some(short) { a.no(a.lacking(i, short)) }
         }

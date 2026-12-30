@@ -1,6 +1,6 @@
 // Up the hatch: kits, one-press cures for what is forgotten, the small map and the errands, on every device.
 // node tests/hatch.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
+const { open, hands, words, line } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
 const PISTOL = 1, CARB = 4, LIGHT = 6, HEAVY = 9, BAND = 11, CANE = 14, TIN = 22, ARM = 3380, FEED = 3381, DRESS = 3382, UNPACK = 3383, SET = 3374, KIT = 3371, MAP = 3390;
 let bad = 0;
@@ -38,7 +38,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
 
   // Kits.
   await h.hit(SET); await h.hit(KIT + 1); p = await pro(); let kit = (await settings()).kits[1]; check(kit[1] === PISTOL && kit.includes(LIGHT) && kit.includes(BAND), 'what the dodo has on is set aside', kit); await shot('kits');
-  await h.hit(KIT); check(/Nothing set aside/.test(await text()), 'an empty kit says so', await text());
+  await h.hit(KIT); check(line('kit.none').test(await text()), 'an empty kit says so', await text());
   await at([[CARB, 1, 1]], [[HEAVY, 30], [TIN, 5]], [[PISTOL, 1, 0.5], [PISTOL, 1, 0.9], [LIGHT, 60], [BAND, 1], [TIN, 3]]);
   await h.hit(KIT + 1); p = await pro();
   check(p.worn[0].id === PISTOL && p.worn[0].cond > 0.8 && count(p.pack, LIGHT) === 40 && count(p.stash, CARB) === 1 && count(p.stash, HEAVY) === 30, 'a kit is put on and the rest put away', [p.worn[0], count(p.pack, LIGHT)]);
@@ -63,7 +63,7 @@ const thing = ([id, n = 1, cond = 1] = [0, 0]) => ({ id, n, cond, load: 0, round
   await h.hit(420); await h.hit(401); p = await pro(); check(p.place === 0 && p.level === 1, 'place and roughness are still chosen', [p.place, p.level]);
   // The ship has to be earned: a press says so, and the trip stays where it was.
   check(/Wrecked Ship/.test(await text()) && /Mangrove Swamp/.test(await text()) && /Earn it/.test(await text()), 'every place is named', await text());
-  await h.hit(3845); p = await pro(); check(/only chart of the reef/.test(await text()) && p.place === 0 && await state() === 6, 'one that has to be earned says so and is not chosen', [await text(), p.place]); await step(15); await shot('locked');
+  await h.hit(3845); p = await pro(); check(line('place.earn-reef').test(await text()) && p.place === 0 && await state() === 6, 'one that has to be earned says so and is not chosen', [await text(), p.place]); await step(15); await shot('locked');
   // Tweaks, on top of the level. The last check of all controls is made with their cards open.
   const TWEAK = 3800, OPEN = 3806; await h.hit(OPEN); check(await has(TWEAK) && await has(TWEAK + 3) && !await has(MAP) && !await has(TWEAK + 4), 'the tweaks stand where the map was, all as usual', Object.keys((await h.controls()).c));
   await h.hit(TWEAK); for (let i = 0; i < 4; i++) await h.hit(TWEAK + 1); p = await pro(); check(p.tweaks === (1 | 4 << 3) && p.level === 1, 'each is changed by itself and kept', [p.tweaks, p.level]);

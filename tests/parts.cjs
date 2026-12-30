@@ -1,6 +1,6 @@
 // Gun parts by real browser events, and saves from before guns had them.
 // node tests/parts.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
+const { open, words, line } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3] || '/tmp', touch = how === 'touch', pad = how === 'pad';
 const COB = 39, HORN = 40, GLASS = 41, BOX = 43, PACK = 1000, WORN = 1200, FIT = 34, PLACE = 35;
 let bad = 0;
@@ -87,7 +87,7 @@ const part = (it, k) => (it.fit >> (8 * k)) & 255;
   const flick = async () => { if (touch) await g.tap(874 - 292, 402 - 102); else if (pad) { await hold([6]); await step(3); await hold([6, 14]); await step(3); await hold([]); await step(3); } else await g.key('h'); };
   if (pad) { await hold([]); await step(2); }
   check(await lit(), 'the green line is there to begin with'); await g.shot(`${out}/parts_${how}_line_on.jpg`);
-  await flick(); check(!await lit() && (await read()).includes('Green line off'), 'the switch puts the green line out', await read()); await g.shot(`${out}/parts_${how}_line_off.jpg`);
+  await flick(); check(!await lit() && (await read()).search(line('limelight.off')) >= 0, 'the switch puts the green line out', await read()); await g.shot(`${out}/parts_${how}_line_off.jpg`);
   await flick(); check(await lit(), 'and lights it again');
   check(g.errors.length === 0, 'no page errors', g.errors);
   await g.browser.close(); console.log(bad ? `parts ${how}: ${bad} FAILED` : `parts ${how}: all passed`); process.exit(bad ? 1 : 0);

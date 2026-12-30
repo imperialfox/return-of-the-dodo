@@ -1,6 +1,6 @@
 // Moving a save to another device: the codes, what is shown first, what is kept, and what goes wrong.
 // node tests/ferry.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { open, fake, hands, words } = require('./driver.cjs');
+const { chromium } = require('playwright'), fs = require('fs'), path = require('path'), { open, fake, hands, words, line } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
 const W = touch ? 874 : 1280, H = touch ? 402 : 720, S = { Play: 0, Title: 1, Nest: 7, Pause: 9, Ferry: 31 }, LINK = 'https://claude.ai/artifact/AbCdEfGhJkLmNpQrStUvWx#no_universal_links';
 let bad = 0;
@@ -67,7 +67,7 @@ const data = (n) => fs.readFileSync(path.join(__dirname, 'data', n), 'utf8').tri
 
   // The way back.
   await c.hit(610); await c.step(3); await c.hit(1601); await c.step(1); await c.hit(1620); await c.hit(1651); check(await until(c, () => dodo.state[6] === 0) && has(await text(c), 'cash') === has(mine, 'cash'), 'going back brings the old game back');
-  check(/Back you go/.test(await says(c)), 'and says so', await says(c));
+  check(line('saves.back').test(await says(c)), 'and says so', await says(c));
 
   // The Nest leads there as well.
   if ((await state(c))[0] === S.Pause) await c.hit(600); await c.page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, -5, 1.4, 0, 0)); await c.step(20);

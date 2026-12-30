@@ -26,12 +26,12 @@ const TWANG_FUSE: f32 = 0.3
 
 /// Can whoever is sitting lay this pot now? Answers what is wrong, or nothing.
 pub fn Sim.lay_snag(s: Sim, id: u32) -> str {
-    if !is_pot(id) || bag_count(s.pro.pack, id) == 0 { return "Nothing to put on the end of it." }
-    if !is_snag(id) { return "It would stick to the rope." }
-    if bag_count(s.pro.pack, X_ROPE) == 0 { return "A boobytrap wants a rope." }
-    if s.traps_of(s.mark()) >= TRAPS { return "That is as many traps as one dodo can remember." }
+    if !is_pot(id) || bag_count(s.pro.pack, id) == 0 { return words.TRAP_NO_TIN }
+    if !is_snag(id) { return words.TRAP_STICKY }
+    if bag_count(s.pro.pack, X_ROPE) == 0 { return words.TRAP_NO_ROPE }
+    if s.traps_of(s.mark()) >= TRAPS { return words.TRAP_MANY }
     let (a, b) = s.rope_line()
-    if dist(a.x, a.z, b.x, b.z) < ROPE_LEAST { return "No room to stretch a rope here." }
+    if dist(a.x, a.z, b.x, b.z) < ROPE_LEAST { return words.TRAP_NO_SPACE }
     ""
 }
 
@@ -118,7 +118,7 @@ pub fn Sim.lift_trap(mut s: Sim, i: u64) {
     let more = bag_add(s.defs, mut s.pro.pack, item(B_POWDER + q.what, 1))
     if rest.id != 0 && rest.n > 0 || more.id != 0 && more.n > 0 {
         s.pro.pack = kept
-        s.say("Your pockets are full.")
+        s.say(words.POCKETS_FULL)
         s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0)
         return
     }

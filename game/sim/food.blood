@@ -74,7 +74,7 @@ pub fn Sim.swallowed(mut s: Sim, id: u32) {
     let d = s.defs[id.to_u64()]
     s.me.fed = maxf(s.me.fed, FED)
     s.me.meal = maxf(s.me.meal, if id == H_COCO { COCO_MEAL } else { d.a.to_f32() })
-    if id == F_COCO && bag_add(s.defs, mut s.pro.pack, item(H_COCO, 1)).id == 0 { s.say("Half a coconut left. It would do as a hat, or as lunch.") }
+    if id == F_COCO && bag_add(s.defs, mut s.pro.pack, item(H_COCO, 1)).id == 0 { s.say(words.FOOD_COCONUT) }
     if d.b > 0 {
         s.me.brisk = maxf(s.me.brisk, d.b.to_f32())
         s.me.wind = minf(s.me.wind + 40.0, 100.0)
@@ -92,7 +92,7 @@ pub fn Sim.food_tick(mut s: Sim, dt: f32) {
     }
     if s.me.fed > 0.0 {
         s.me.fed = maxf(s.me.fed - dt, 0.0)
-        if s.me.fed <= 0.0 && !s.god { s.say("You could do with a bite to eat.") }
+        if s.me.fed <= 0.0 && !s.god { s.say(words.FOOD_HUNGRY) }
     }
 }
 

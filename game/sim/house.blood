@@ -382,7 +382,7 @@ priv fn Sim.hand_over(mut s: Sim, to: u64, slot: u64, n: u32) -> bool {
     let kept = if rest.id == 0 { 0 } else { rest.n }
     if kept < many { s.emit(.Take, s.me.x, s.me.z, it.id.to_f32(), 0.0) }
     s.sit(me)
-    if kept >= many { s.say("Their pockets are full."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if kept >= many { s.say(words.TRADE_FULL); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     if it.n <= many - kept { s.pro.pack[slot] = EMPTY } else { s.pro.pack[slot].n = it.n - (many - kept) }
     s.announce(CALL_GIFT, to, it.id.to_u64() | (many - kept).to_u64() << 16)
     true
@@ -392,13 +392,13 @@ priv fn Sim.hand_over(mut s: Sim, to: u64, slot: u64, n: u32) -> bool {
 priv fn Sim.swap_with(mut s: Sim, to: u64) -> bool {
     let me = s.at
     let (mine, theirs) = (s.house.deals[me], s.house.deals[to])
-    if !s.within_reach(to) { s.house.deals[me].ok = false; s.say("Stand closer together for that."); return false }
+    if !s.within_reach(to) { s.house.deals[me].ok = false; s.say(words.TRADE_CLOSER); return false }
     s.house.deals[me] = NO_DEAL
     s.house.deals[to] = NO_DEAL
     let here = mine.slot < s.pro.pack.len() && s.pro.pack[mine.slot] == mine.it
     s.sit(to)
     let there = theirs.slot < s.pro.pack.len() && s.pro.pack[theirs.slot] == theirs.it
-    if !here || !there { s.sit(me); s.say_all("The trade is off. One of the things has moved."); return false }
+    if !here || !there { s.sit(me); s.say_all(words.TRADE_OFF); return false }
     s.pro.pack[theirs.slot] = mine.it
     s.emit(.Take, s.me.x, s.me.z, mine.it.id.to_f32(), 0.0)
     s.sit(me)

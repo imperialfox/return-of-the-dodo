@@ -636,7 +636,8 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     for i in 0..a.marks.len() { a.marks[i].t += dt }
     for i in 0..a.hurts.len() { a.hurts[i].t += dt }
     a.hurts.retain({ q => q.t < (if q.luck { 1.2 } else { 0.75 }) })
-    a.toasts.retain({ t => t.t < 5.0 })
+    // A muted line is no message.
+    a.toasts.retain({ t => t.t < 5.0 && t.text.len() > 0 })
     a.pings.retain({ p => p.t < 1.3 })
     for i in 0..a.heard.len() { a.heard[i].t += dt }
     a.heard.retain({ q => q.t < FADES })
@@ -715,7 +716,7 @@ priv fn App.acted(mut a: App) {
     if a.sim.focus == .None && a.screen == .Play && a.take_up() { return }
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
-    if k >= sim.THEIRS { a.toasts.push(Toast { text: "That stash is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }
+    if k >= sim.THEIRS { a.toasts.push(Toast { text: words.FRIENDS_STASH(a.name_of((k - sim.THEIRS).to_u64())), t: 0.0 }); return }
     if k == sim.S_TUNE || k == sim.S_LOW { a.key_down(k == sim.S_LOW); return }
     if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); if a.learning() && a.ropes.step == ROPE_HATCH { a.depart() } else { a.open(.Hatch) } } else if k == 6 { a.open(.Ship) } else if k == 7 { a.open(.Glass); a.line = a.sim.pro.dressed().to_u64() } else { a.open(.Nest) }
 }

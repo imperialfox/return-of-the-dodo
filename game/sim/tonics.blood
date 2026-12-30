@@ -42,7 +42,7 @@ pub fn Sim.tonic_tick(mut s: Sim, dt: f32) {
     let .Some(t) = s.me.tonic else { return }
     if t.left > dt { s.me.tonic = .Some(Tonic { id: t.id, left: t.left - dt }); return }
     s.me.tonic = .None
-    s.say(if t.id == M_PORTER { "The tonic wears off. Your pockets remember what they weigh." } else if t.id == M_GUNNER { "The tonic wears off. Your gun has opinions again." } else { "The tonic wears off. The ground slows down." })
+    s.say(if t.id == M_PORTER { words.TONIC_PORTER_ENDS } else if t.id == M_GUNNER { words.TONIC_GUNNER_ENDS } else { words.TONIC_RUNNER_ENDS })
 }
 
 /// Is there one to use? A hat that can be eaten counts on the head too.
@@ -74,11 +74,11 @@ pub fn Sim.knows(s: Sim, out: u32) -> bool { let p = page_for(s.defs, out); p ==
 
 /// Learnt for good, whatever becomes of the dodo afterwards.
 pub fn Sim.learn(mut s: Sim, page: u32) -> bool {
-    if s.has_read(page) { s.say("You know that one by heart. Somebody might still buy it."); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
+    if s.has_read(page) { s.say(words.RECIPE_KNOWN); s.emit(.Deny, s.me.x, s.me.z, 0.0, 0.0); return false }
     let was = if s.pro.known is .Some(k) { k } else { 0 }
     s.pro.known = .Some(was | 1u32 << (page - R_PORTER))
     let what = s.defs[s.defs[page.to_u64()].a.to_u64()].name
-    s.say("The workbench can now make this: $what.")
+    s.say(words.RECIPE_LEARNED(what))
     s.emit(.Quest, s.me.x, s.me.z, 0.0, 0.0)
     s.dirty = true
     true

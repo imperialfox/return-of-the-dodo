@@ -13,20 +13,11 @@ priv fn before(i: u64) -> App {
     move a
 }
 
-test "every line is short, plain and different, and never shouts" {
-    let all: Vec<str> = []
-    for i in 0..WRITTEN.len() { for q in WRITTEN[i] { all.push(q.clone()) } }
-    for q in IDLE_CLERK { all.push(q.clone()) }
-    for q in IDLE_APE { all.push(q.clone()) }
-    for q in IDLE_HOG { all.push(q.clone()) }
-    for q in SEEKING { all.push(q.clone()) }
-    for i in 0..all.len() {
-        assert all[i].len() > 3 && all[i].len() <= 104 && !all[i].contains("!")
-        // The letters the game's own faces have.
-        for k in 0..all[i].len() { assert all[i].byte(k) >= 32 && all[i].byte(k) < 127 }
-        for j in 0..i { assert all[i] != all[j] }
-    }
-    assert WRITTEN.len() == art.SCRAPS.len()
+test "every place has writing of its own" {
+    // What the lines themselves may be is checked by scripts/words.mjs.
+    let used: Vec<u64> = []
+    for q in art.SCRAPS { for u in used { assert u != q.says }; assert q.says < words.NOTES_AT.len(); used.push(q.says) }
+    assert used.len() == words.NOTES_AT.len()
 }
 
 test "a note is read from in front of it, and says something else on the next trip" {
@@ -36,7 +27,11 @@ test "a note is read from in front of it, and says something else on the next tr
     assert a.reading() == -1
     a.sim.me.z += 6.0
     assert a.reading() == -1
-    for i in 0..WRITTEN.len() { assert written(i, 4) != written(i, 5) && written(i, 4) == written(i, 6) }
+    for i in 0..art.SCRAPS.len() {
+        let (_from, many) = words.NOTES_AT[art.SCRAPS[i].says]
+        assert many < 2 || written(i, 4) != written(i, 5)
+        assert written(i, 4) == written(i, 4 + many.to_u32())
+    }
 }
 
 test "the card comes up, goes when the dodo walks on, and stays away in a fight" {
