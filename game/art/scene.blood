@@ -607,6 +607,8 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     c.frame[102] = sim.maxf(c.frame[102], deep * c.open * CANE_EDGE)
     c.frame[103] = (sim.smooth(0.0, 1.0, c.ebb.0) * 1000.0).floor() + sim.smooth(0.0, 1.0, c.ebb.1) * 0.99
     c.frame[100] = c.rim * (if c.calm { 0.7 } else { 0.8 + 0.2 * (c.time * 2.0).sin() })
+    // They are what the dodo feels. A camera that has left it, in photo mode or flying about, shows the place as it is.
+    if c.studio.on || c.adrift { for i in 100..103u64 { c.frame[i] = 0.0 } }
 }
 
 /// How much larger than usual the openings are: they keep to the size of a dodo as it grows and shrinks on the screen.

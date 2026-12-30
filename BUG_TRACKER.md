@@ -11,6 +11,7 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| In photo mode, dev mode and with the loose camera, the edges of the picture stayed dark while the dodo stood in tall cane or aimed, and red while it bled | The edges go by the dodo, wherever the camera is. A camera that has left it now has none; they are back as they were with the dodo's own view |
 | An enemy (or a robot player) that ended up in certain nooks, such as beside the Signal Station, behind the goat track or in the Treasure Hold, found no way out of it | Routes are found over squares of a metre. In a tight spot one square can be open with all its sides shut, though a body fits through at a slant. A search that ends within eight squares now goes on, up to three times, from the squares near by that can be walked to in a straight line. Every other route stays as it was |
 | A body with nothing left on it, lying in front of a chest, was offered again instead of the chest | Whichever is nearest was offered, empty or not. What has been searched to the last and is empty now comes after any other container in reach, and can still be opened when it is alone |
 | Dev mode over the command line, and then the slash: shutting either only ever opened the other | Each remembers what it was opened over, and the two could remember each other. Asked for a second time, the one that is already underneath now comes back instead |
