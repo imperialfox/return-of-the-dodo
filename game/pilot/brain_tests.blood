@@ -1,0 +1,59 @@
+/// What the robot dodo may know, and what it makes of getting stuck.
+namespace pilot
+
+test "a robot does not act on an animal it cannot see" {
+    let s = sim.Sim.new(1)
+    s.deploy(7)
+    s.mobs.clear()
+    s.me.x = -10.0
+    s.me.z = 34.0
+    // The other side of a hut wall, as in the rules' own test.
+    s.add_mob(sim.CLERK, -10.0, 29.0, -10.0, 29.0, 0.1, 0)
+    let b = Brain.new(1, HANDS[2], 0.5, false, s)
+    for _i in 0..60u64 { b.notice(s); s.tick(sim.idle_intent()) }
+    assert b.foe(s) == -1
+}
+
+test "a robot that walks out and back again has not been stuck" {
+    let s = sim.Sim.new(1)
+    s.deploy(7)
+    let b = Brain.new(1, HANDS[2], 0.5, false, s)
+    let w = sim.idle_intent()
+    let (x, z) = (s.me.x, s.me.z)
+    // A second out and a second back, for ten seconds, and never still.
+    for i in 0..600u64 {
+        let k = i % 100
+        s.me.x = x + (if k < 50 { k.to_f32() } else { (100 - k).to_f32() }) * 0.05
+        s.me.z = z
+        w.mx = if k < 50 { 1.0 } else { -1.0 }
+        w.mz = 0.0
+        b.unstick(s, mut w)
+        assert b.loose == 0 && b.snags.len() == 0
+    }
+    // Pushing at a wall is.
+    s.me.x = x
+    for _i in 0..150u64 { w.mx = 1.0; b.unstick(s, mut w) }
+    assert b.snags.len() == 1
+}
+
+test "a robot that walks on to the next place forgets the numbers of the last one" {
+    let s = sim.Sim.new(1)
+    // The first trip has no paths out of it.
+    s.pro.escapes = 5
+    s.pro.raids = 5
+    s.deploy(7)
+    assert s.world.map == 0
+    let b = Brain.new(1, HANDS[2], 1.0, true, s)
+    for _i in 0..600u64 { if s.phase == .Raid { let w = b.play(mut s); s.tick(w) } }
+    assert s.phase == .Raid
+    b.goal = .Some(Goal { what: .Cache, i: s.caches.len() - 1, x: 0.0, z: 0.0 })
+    let notes = b.held.len()
+    s.cross(0)
+    assert s.world.map == sim.HIGH
+    let _w = b.play(mut s)
+    assert b.moved_on && b.place == sim.HIGH && b.prize == -1
+    assert b.goal is .None || b.done.len() == s.caches.len()
+    let n: u64 = 0
+    while s.phase == .Raid && n < 60 * 1500 { let w = b.play(mut s); s.tick(w); n += 1 }
+    assert s.phase != .Raid && b.held.len() == notes
+}

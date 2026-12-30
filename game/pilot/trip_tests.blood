@@ -1,0 +1,35 @@
+/// Robots sent through a draft: they always come to an end, do the same twice, and notice what a draft puts in their way.
+namespace pilot
+
+priv fn whole(map: u32, list: [sim.Change], seed: u64, call: Option<sim.P2>, step: u64) -> Tale {
+    let t = Trip.new(map, list, seed, call)
+    while !t.over { let _ = t.go(step) }
+    t.tale()
+}
+priv fn new_thing(sort: u32, kind: u32, x: f32, z: f32) -> sim.Change { sim.Change { sort, kind, x, z, yaw: 0.0, s: 1.0, tier: 1, v: -1.0, gone: false, was: .None, beat: [] } }
+
+test "a trip ends, and goes the same way however it is cut up" {
+    for map in sim.REGIONS {
+        let a = whole(map, [], 3, .None, 1000000)
+        let b = whole(map, [], 3, .None, 337)
+        assert a.time > 5.0 && a.home == b.home && a.x == b.x && a.z == b.z && a.time == b.time && a.found == b.found
+        assert a.home || a.cause.len() > 0
+    }
+}
+
+test "a robot goes to look at what it was sent for" {
+    let n: u64 = 0
+    for seed in 1..9u64 { if whole(0, [], seed, .Some(sim.p2(-8.0, 30.0)), 5000).came { n += 1 } }
+    assert n >= 5
+}
+
+test "a dozen auditors on the doorstep are felt" {
+    let list: Vec<sim.Change> = []
+    for k in 0..6u64 { let c = new_thing(sim.S_FOE, sim.MIX_ONE + sim.AUDITOR, -30.0 + 12.0 * k.to_f32(), 24.0); c.tier = 4; list.push(c) }
+    let (plain, mine): (u64, u64) = (0, 0)
+    for seed in 1..13u64 {
+        if whole(0, [], seed, .Some(sim.p2(0.0, 24.0)), 100000).home { plain += 1 }
+        if whole(0, list, seed, .Some(sim.p2(0.0, 24.0)), 100000).home { mine += 1 }
+    }
+    assert plain > mine
+}

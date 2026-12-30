@@ -1,7 +1,7 @@
 /// A robot dodo in a raid. It turns what a person could see and hear into an `Intent`, and nothing else:
 /// no looking through walls, a delay before it reacts, and an unsteady wing.
 /// It does know the map, as somebody who has been before would.
-namespace bots
+namespace pilot
 
 /// How good a player is.
 @derive(Copy)
@@ -38,7 +38,7 @@ pub struct Memo {
 }
 
 @derive(Copy, Eq)
-pub enum Aim { Cache, Door, Exit }
+pub enum Aim { Cache, Door, Exit, Call }
 
 /// Somewhere to go, and which one it is.
 @derive(Copy)
@@ -53,6 +53,8 @@ pub struct Brain {
     pub greed: f32
     /// The good container this one came for, passing by anything that is not on the way; or -1 to take what is nearest.
     pub prize: i64
+    /// Somewhere it was asked to go and look before anything else.
+    pub call: Option<sim.P2>
     pub rng: sim.Rng
     pub memos: Vec<Memo>
     /// Containers dealt with, by number.
@@ -108,7 +110,7 @@ pub fn Brain.new(seed: u64, hands: Hands, greed: f32, deep: bool, s: sim.Sim) ->
     for i in 0..s.world.spots.len() { if s.world.spots[i].tier >= 2 { good.push(i) } }
     let prize: i64 = if deep && good.len() > 0 { good[rng.pick(good.len())].to_i64() } else { -1 }
     Brain {
-        hands, greed, prize, rng, memos: [], done: Vec.filled<bool>(s.caches.len(), false), goal: .None,
+        hands, greed, prize, call: .None, rng, memos: [], done: Vec.filled<bool>(s.caches.len(), false), goal: .None,
         leaving: false, why: "", snags: [], place: s.world.map, moved_on: false, found: 0, opened: 0, bare: 0, hurt: 0, held: [], shut: Vec.filled<bool>(8, false),
         nav: sim.Nav.new(), path: [], step: 0, replan: 0, wait: 0, ox: s.me.x, oz: s.me.z, push: 0, loose: 0, lx: 0.0, lz: 0.0,
         wobble: 0.0, want_wobble: 0.0, strafe: 1.0, turn_in: 40, hide: .None, hide_for: 0, toss: 0, tx: 0.0, tz: 0.0, next_toss: 0.0,
@@ -120,6 +122,7 @@ pub fn Brain.new(seed: u64, hands: Hands, greed: f32, deep: bool, s: sim.Sim) ->
 priv fn Brain.arrive(mut b: Brain, s: sim.Sim) {
     b.place = s.world.map
     b.moved_on = true
+    b.call = .None
     b.prize = -1
     b.memos.clear()
     b.done = Vec.filled<bool>(s.caches.len(), false)
@@ -260,6 +263,7 @@ priv fn Brain.choose(mut b: Brain, s: sim.Sim) {
         b.goal = pick
         return
     }
+    if b.call is .Some(p) { b.goal = .Some(Goal { what: .Call, i: 0, x: p.x, z: p.z }); return }
     if b.prize >= 0 && b.done[b.prize.to_u64()] { b.prize = -1 }
     if b.prize >= 0 {
         let c = s.caches[b.prize.to_u64()]
@@ -299,6 +303,7 @@ priv fn Brain.drop_goal(mut b: Brain) {
             .Cache => { b.done[g.i] = true }
             .Door => { b.shut[4 + g.i] = true }
             .Exit => { b.shut[g.i] = true }
+            .Call => { b.call = .None }
         }
     }
     b.goal = .None
@@ -738,6 +743,7 @@ priv fn Brain.face_worry(mut b: Brain, s: sim.Sim, mut w: sim.Intent) {
 
 priv fn Brain.pursue(mut b: Brain, mut s: sim.Sim, mut w: sim.Intent, go: Goal, danger: bool) {
     let d = sim.dist(go.x, go.z, s.me.x, s.me.z)
+    if go.what == .Call && d < 2.0 { b.drop_goal(); return }
     if go.what == .Exit {
         let e = s.world.exits[go.i]
         if d > e.r * 0.6 {

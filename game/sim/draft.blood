@@ -234,6 +234,33 @@ pub fn Sim.draft(map: u32, list: [Change], seed: u64, hour: u32, play: Option<P2
     move s
 }
 
+/// A real trip into a place with these changes: the dodo can fall, and the ways out work. For the robots that try a draft out, so it is nobody's game:
+/// a dodo with a few trips behind it, in the clothes and with the guns most have by then.
+pub fn Sim.draft_trip(map: u32, list: [Change], seed: u64) -> Sim {
+    let s = Sim.new(seed)
+    s.pro.place = map
+    s.pro.raids = 6
+    s.pro.escapes = 4
+    s.pro.worn[0] = loaded(G_CARB, 0.9)
+    s.pro.worn[1] = loaded(G_SHOT, 0.9)
+    s.pro.worn[2] = item(V_TIN, 1)
+    s.pro.worn[3] = item(H_POT, 1)
+    s.pro.worn[4] = item(P_SATCH, 1)
+    s.pro.pack = bag(pack_slots(s.defs, s.pro.worn))
+    for it in [item(A_HEAVY, 60), item(A_SHELL, 24), item(M_BAND, 4), item(M_POULT, 1), item(B_POWDER, 2)] { let _ = bag_add(s.defs, mut s.pro.pack, it) }
+    let w = world_of(map)
+    let _ = w.redo(list)
+    s.set_out_in(move w, seed, s.pro.raids + 1)
+    s.ease_in()
+    s.shut_nearest()
+    s.notes.clear()
+    s.events.clear()
+    move s
+}
+
+/// The nearest place to stand to here.
+pub fn Sim.standing_near(s: Sim, x: f32, z: f32) -> P2 { if s.world.walkable(x, z) && !s.world.blocked(x, z, 0.45) { p2(x, z) } else { s.clear_spot(x, z) } }
+
 priv fn Sim.man_posts(mut s: Sim, all: bool) {
     for i in 0..s.world.posts.len() {
         let p = s.world.posts[i]
