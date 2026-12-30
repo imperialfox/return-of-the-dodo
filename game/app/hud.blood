@@ -127,11 +127,25 @@ priv fn App.toast_box(mut a: App, s: str, y: f32, mid: f32, edge: f32) -> Box {
     let pinned = a.ask_box()
     let past = pinned.x + pinned.w + 10.0
     let cx = sim.minf(mid, edge - w * 0.5)
+    if a.screen == .Map {
+        // Beside an open map there is less room: not over the edge of the picture, nor on the health in its corner.
+        let least = a.ui.l + (if a.ui.small || a.ui.dev == .Touch { 8.0 } else { 310.0 })
+        if cx - w * 0.5 >= least { return rect(cx - w * 0.5, y, w, size + 14.0) }
+        let half = sim.minf((w - 34.0) * 0.56 + size + 34.0, edge - least)
+        return rect(edge - half, y, half, a.ui.para_tall(BODY, size, half - 32.0, s) + 14.0)
+    }
     if a.screen != .Play || pinned.w <= 0.0 || y + size + 14.0 <= pinned.y || y >= pinned.y + pinned.h || cx - w * 0.5 >= past { return rect(cx - w * 0.5, y, w, size + 14.0) }
     let room = edge - (if a.ui.dev == .Touch { 126.0 } else { 6.0 }) - past
     if w <= room { return rect(past, y, w, size + 14.0) }
     let half = sim.minf((w - 34.0) * 0.56 + size + 34.0, room)
     rect(sim.maxf(mid - half * 0.5, past), y, half, a.ui.para_tall(BODY, size, half - 32.0, s) + 14.0)
+}
+
+/// How tall the newest `most` messages are together, ending left of `edge`.
+pub fn App.toasts_tall(mut a: App, most: u64, edge: f32) -> f32 {
+    let tall: f32 = 0.0
+    for i in (if a.toasts.len() > most { a.toasts.len() - most } else { 0u64 })..a.toasts.len() { tall += a.toast_box(a.toasts[i].text.clone(), 0.0, a.ui.w * 0.5, edge).h + 6.0 }
+    tall
 }
 
 /// Where the newest messages lie while the dodo is up and about.
