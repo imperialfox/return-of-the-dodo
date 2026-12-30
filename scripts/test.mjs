@@ -27,7 +27,7 @@ const RULES = [
   [/^game\/sim\/(nightcrew(_tests)?|horde|throng)\.blood$|^game\/app\/horde\.blood$/, 'rule', 'nightcrew horde'],
   [/^game\/(sim|app|art)\/(cartographer|chief|factor|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|reef|swamp|ship|tracker|weather|about|again|bar|compare|hatch|keep|loot|lab|line|marks|shelf|ferry|sight|tape|wiki|fidget|over|hurdles|wear|graphics|log|photo|walls|footing|effort|colour|tune|trial|emotes|drag|dev|markup)(_tests)?\.blood$/, 'own'],
   [/^game\/(sim|app)\/paths\.blood$/, 'screen', 'paths'], [/^game\/sim\/paths\.blood$/, 'rule', 'together saves shelf'],
-  [/^game\/words\//, 'rule', 'scraps trial raid'], [/^scripts\/words(-rules)?\.mjs$/, 'rule', 'scraps'],
+  [/^game\/words\//, 'rule', 'scraps trial raid'], [/^scripts\/words(-rules|-menus)?\.mjs$/, 'rule', 'scraps'],
   [/^game\/app\/asks\.blood$/, 'screen', 'trial'], [/^game\/sim\/aim(_tests)?\.blood$/, 'rule', 'tune shots raid'],
   [/^game\/(app|art)\/scraps(_tests)?\.blood$/, 'screen', 'scraps'],
   [/^game\/((sim|app)\/heavy(_tests)?|art\/piano)\.blood$/, 'screen', 'piano encore'], [/^game\/app\/encore(_tests)?\.blood$/, 'screen', 'encore nest'],
