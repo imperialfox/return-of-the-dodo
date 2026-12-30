@@ -1,5 +1,6 @@
 // Every sound is synthesised here from short recipes, except gunfire and music where the build has recordings of them (music is in tunes.js). Blood decides what is heard, how loud, and from which side.
 import { Tunes } from './tunes.js';
+const CROWD = 12; // steps of the staff heard in a quarter of a second, see `lostInCrowd`
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
@@ -327,8 +328,18 @@ export class Sound {
     for (const [k, q] of [[1.9, 5], [3.4, 7]]) { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(a * k, t); f.frequency.exponentialRampToValueAtTime(b * k, t + len); o.connect(f); f.connect(g); }
     g.connect(out); o.start(t); w.start(t); o.stop(t + len); w.stop(t + len);
   }
+  /**
+   * A hundred of the staff take some 300 steps a second, and each step is made of about twenty parts: making them all stopped the game for a moment.
+   * An ear picks out only the loudest, so a step goes unheard when `CROWD` louder ones fell in the last quarter of a second.
+   */
+  lostInCrowd(v) {
+    const now = this.c.currentTime, r = this.trod = (this.trod || []).filter((q) => now - q[0] < 0.25);
+    if (r.length >= CROWD && r.filter((q) => q[1] >= v).length >= CROWD) return true;
+    r.push([now, v]); return false;
+  }
   /** `a` is the ground, plus 10 for the staff and 10 more for each kind after the first: the ground says where, and the tread says who. */
   step(v, p, a, b) {
+    if (a >= 10 && this.lostInCrowd(v)) return;
     const foe = a >= 10, s = Math.round(a) % 10, who = foe ? Math.floor(a / 10) - 1 : -1, o = this.out(v * (foe ? 0.135 + b * 0.459 : 0.196 + b * 0.476), p), j = rnd(0.88, 1.14);
     if (s === 0) this.hiss(o, 'bandpass', 1500 * j, 900, 0.8, 0.07, 0.6, 0, 0.012);
     else if (s === 1) { this.hiss(o, 'lowpass', 1000 * j, 300, 0.8, 0.08, 1.7, 0, 0.004); this.tone(o, 'sine', 150 * j, 80, 0.05, 0.3); }
