@@ -195,3 +195,12 @@ test "low health lasts while it is being tried" {
     for _i in 0..600u32 { s.tick(idle_intent()) }
     assert s.me.hp > 0.0 && s.me.hp < s.max_hp() * 0.15
 }
+
+test "whoever tries a boss has rounds enough to beat him, with a good many to miss with" {
+    for (name, kind) in [("factor", FACTOR), ("cartographer", CARTOGRAPHER)] {
+        let .Some(s) = Sim.trial(name, 7, 1) else { assert false; return }
+        let gun = gun_of(G_CARB)
+        let have = bag_count(s.pro.pack, plain_round(gun.cal)).to_f32() * gun.dmg * soak(breed(kind).armour, 0)
+        assert have > breed(kind).hp * 1.3
+    }
+}

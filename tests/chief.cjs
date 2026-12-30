@@ -30,12 +30,12 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
   const him = async () => (await save()).raid[0].mobs[0];
   const until = async (f, n = 90) => { for (let i = 0; i < n; i++) { await step(3); if (f(await him())) return true; } return false; };
 
-  await begin(380, 2.3);
+  await begin(760, 2.3);
   check(await until((m) => m.mood === 'Windup' && m.aim > 0), 'close by he rears up to stamp');
   await step(24); await g.shot(`${out}/chief_${how}_stamp.jpg`);
   const before = (await save()).raid[0].me.hp; await until((m) => m.mood !== 'Windup'); await g.shot(`${out}/chief_${how}_down.jpg`);
   check((await save()).raid[0].me.hp < before - 5, 'and it hurts to stay');
-  await begin(380, 7.5);
+  await begin(760, 7.5);
   check(await until((m) => m.mood === 'Windup' && m.aim === 0), 'further off he winds up to run'); await g.shot(`${out}/chief_${how}_wind.jpg`);
   check(await until((m) => m.mood === 'Charge'), 'and runs'); await step(12); await g.shot(`${out}/chief_${how}_charge.jpg`);
   // Aims at him and shoots, a round at a time, until `f` is so.
@@ -56,7 +56,7 @@ const fingers = async (page) => { const c = await page.context().newCDPSession(p
   };
   const hold = (axes, b) => page.evaluate(([axes, b]) => { navigator.getGamepads = () => [{ connected: true, axes, buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: b.includes(i) ? 1 : 0 })) }]; }, [axes, b]);
 
-  await begin(191, 5, { mood: 'Dazed' });
+  await begin(381, 5, { mood: 'Dazed' });
   check(await shoot((r) => r.mobs.length === 3), 'shot to half his health he whistles for two bailiffs'); await g.shot(`${out}/chief_${how}_whistle.jpg`);
   check((await save()).raid[0].mobs.slice(1).every((m) => m.kind === 3), 'and both are bailiffs');
   await begin(3, 5, { mood: 'Dazed' });

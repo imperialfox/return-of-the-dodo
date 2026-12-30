@@ -67,14 +67,16 @@ test "he whistles once, and pays his debts" {
     s.deploy(3)
     s.mobs.clear()
     s.add_mob(CHIEF, CHIEF_AT.x, CHIEF_AT.z, CHIEF_AT.x, CHIEF_AT.z, 5.0, 0)
-    s.hit_mob(0, 120.0, 9, false, 0.0, 1.0)
+    // A third of his health, more than half of it, and a little more.
+    let full = s.whole(0)
+    s.hit_mob(0, full * 0.32, 9, false, 0.0, 1.0)
     assert s.mobs.len() == 1
-    s.hit_mob(0, 160.0, 9, false, 0.0, 1.0)
+    s.hit_mob(0, full * 0.42, 9, false, 0.0, 1.0)
     assert s.mobs.len() == 3 && s.mobs[1].kind == BOAR && s.mobs[2].kind == BOAR
-    s.hit_mob(0, 40.0, 9, false, 0.0, 1.0)
+    s.hit_mob(0, full * 0.1, 9, false, 0.0, 1.0)
     assert s.mobs.len() == 3 && s.mobs[0].mood != .Flee
     let n = s.caches.len()
-    s.hit_mob(0, 900.0, 9, false, 0.0, 1.0)
+    s.hit_mob(0, full * 3.0, 9, false, 0.0, 1.0)
     assert s.mobs[0].mood == .Dead && s.caches.len() == n + 1
     let key = false
     for it in s.caches[n].items { if it.id == D_PAY { key = true } }

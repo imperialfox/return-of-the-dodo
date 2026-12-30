@@ -881,6 +881,12 @@ pub fn Sim.stock(mut s: Sim, id: u32) {
     if have < want { let _ = bag_add(s.defs, mut s.pro.pack, item(round, want - have)) }
 }
 
+/// Rounds enough for a boss on the island, who takes a good many more than anybody in the mill: three times the usual, as far as the pockets go.
+pub fn Sim.stock_for_boss(mut s: Sim, id: u32) {
+    s.stock(id)
+    for _k in 0..2u32 { let _ = bag_add(s.defs, mut s.pro.pack, item(plain_round(gun_of(id).cal), larder(id))) }
+}
+
 /// Could a recording hold these numbers?
 pub fn Horde.sound(h: Horde) -> bool {
     if h.round > 100000 || h.goal > 100000 || h.left > 1000 || h.teas > 31 || h.cups > CUPS || h.eggs.len() > 12 { return false }

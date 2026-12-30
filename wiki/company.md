@@ -15,10 +15,10 @@ These are the numbers on Fair. Gentle and Harsh change them; see [Settings and s
 | Auditor | 54 | none | Long Sunday | 24 m | 2.9 m a second | 1.15 s | 34 |
 | Macaque | 48 | none | Triplicate | 15 m | 5 m a second | 0.38 s | 6.5 |
 | Bailiff | 165 | 2 | none | 10 m | 3.6 m a second | 0.8 s | 34 |
-| The Factor | 1290 | 2 | The Dissent | 17 m | 2.4 m a second | 0.9 s | 11 each, 8 at once |
-| The Chief Bailiff | 380 | 2 | none | 14 m | 3.5 m a second | 0.95 s | 32 |
+| The Factor | 2580 | 2 | The Dissent | 17 m | 2.4 m a second | 0.9 s | 11 each, 8 at once |
+| The Chief Bailiff | 760 | 2 | none | 14 m | 3.5 m a second | 0.95 s | 32 |
 | Tracker | 44 | none | none | 11 m | 5.3 m a second | 0.5 s | 15 |
-| The Cartographer | 1020 | 2 | Ti-Kreol | 22 m | 3 m a second | 0.95 s | 14 |
+| The Cartographer | 2040 | 2 | Ti-Kreol | 22 m | 3 m a second | 0.95 s | 14 |
 | Temp | 34 | none | none | 13 m | 3 m a second | 0.4 s | 21 |
 <!-- end -->
 
@@ -70,7 +70,7 @@ Bosses have a bigger health bar than anybody else. With a controller you feel a 
 ## The Factor
 <!-- also: factor boss chief big rat final hard shotgun red wedge cone purse wages overtime coin drawer tins smoke it out chases me when i hide in a room -->
 
-Runs the island from the office at [Belle Misère Mill](places.md), always with two clerks. He has 1290 health and armour, and he is slow. It is a long fight: bring a second gun and more rounds than you think, because a pistol alone may run dry. How the fight goes:
+Runs the island from the office at [Belle Misère Mill](places.md), always with two clerks. He has 2580 health and armour, and he is slow. It is a long fight: bring a second gun and more rounds than you think, because a pistol alone may run dry. How the fight goes:
 
 - **Both barrels.** His shot covers a wide wedge, drawn in red on the ground while he aims. When it turns bold he has made up his mind and no longer follows you, so step or roll out of it. Something solid stops it, and so does low cover if you are right behind it.
 - **Loading.** He has two rounds. Then he opens the gun where he stands, for a little over two seconds, and his armour does not count. A gold sign above him shows when. That is the time to shoot.
@@ -86,7 +86,7 @@ The Factor drops your extinction certificate, two ducats, a morion and an improv
 ## The Chief Bailiff
 <!-- also: chief bailiff boss boar pig stamp charge whistle top hat second boss -->
 
-A very large boar in a top hat, who walks the yard outside the pay office on about two trips in three. He has 380 health and three tricks:
+A very large boar in a top hat, who walks the yard outside the pay office on about two trips in three. He has 760 health and three tricks:
 
 - **Charge.** From a distance he charges up to three times running, the second and third with less warning. Stand in front of something solid and step aside: running into it leaves him dazed for 2.6 seconds with no armour. That is the time to shoot. If he hits you, it can stun you as a bailiff's charge does.
 - **Stamp.** Stay close and he rears up for about a second. The red ring shows how far it reaches. A dodge or a few steps back avoids all of it.
@@ -97,7 +97,7 @@ He leaves the paymaster's key, 180 rupees or more, two ducats, a Company plate a
 ## The Cartographer
 <!-- also: boss cartographer general flags rockets rocket shells shelling bombs falling from the sky semaphore signal highlands third map maker ring follow follows following creeps after me -->
 
-A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 1020 health and real armour, and small wounds do not spoil his aim. As soon as he sees you he raises two flags, waves for a second, and the station sends four rockets. Below half health it sends three at a time, but hardly pauses between them. When a third of his health is gone, and again at two thirds, he calls for more without waving, so watch the ground. The red rings show where they come down. The first lands where you were heading, just under two seconds after his flags come down. About one ring in three creeps after you, slower than you can creep yourself, and settles half a second before the end. A rocket on top of you takes half your health.
+A tall rat in a cocked hat, in front of the Signal Station in the [Ebony Highlands](highlands.md) on about two trips in three. He has 2040 health and real armour, and small wounds do not spoil his aim. As soon as he sees you he raises two flags, waves for a second, and the station sends four rockets. Below half health it sends three at a time, but hardly pauses between them. When a third of his health is gone, and again at two thirds, he calls for more without waving, so watch the ground. The red rings show where they come down. The first lands where you were heading, just under two seconds after his flags come down. About one ring in three creeps after you, slower than you can creep yourself, and settles half a second before the end. A rocket on top of you takes half your health.
 
 - **Turn round.** The first rocket is meant for where you were going.
 - **Get under a roof.** He never calls for rockets on anyone indoors.
