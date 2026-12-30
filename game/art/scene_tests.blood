@@ -199,3 +199,15 @@ test "the edges close in while the dodo keeps aiming, and not for a moment's aim
     for _i in 0..40u32 { c.build(mut s, 1.0, 0.05, 0.0, 0.0) }
     assert c.frame[102] == 0.0
 }
+
+test "whatever stands level with the camera still has a place on the screen that is a number" {
+    let c = Scene.new()
+    for i in 0..16 { c.frame[i] = 0.0 }
+    c.frame[0] = 1.0
+    c.frame[5] = 1.0
+    c.frame[11] = 1.0
+    let (x, y, _w) = c.project(3.0, -2.0, 0.0)
+    assert x - x == 0.0 && y - y == 0.0
+    let (u, _v, w) = c.project(3.0, -2.0, 6.0)
+    assert u == 0.5 && w == 6.0
+}

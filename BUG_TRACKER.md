@@ -11,6 +11,8 @@
 ## Fixed
 | What | Cause |
 |---|---|
+| Dev mode over the command line, and then the slash: shutting either only ever opened the other | Each remembers what it was opened over, and the two could remember each other. Asked for a second time, the one that is already underneath now comes back instead |
+| Anybody who stood exactly level with the camera, far behind the dodo, had a place on the screen that was not a number | Finding that place divides by the depth, which is nothing there. A depth of next to nothing now counts as a hair in front. Found by random play on a controller at 120 pictures a second (seed 10813, `SEED=239`) |
 | A bandage chosen from the pockets or the hotbar could be put on with both wings under the piano | Whatever needs a wing drops the piano, but only the buttons were looked at, and a choice from the pockets comes another way. Mending itself now drops it, and nobody takes hold while mending |
 | Horde mode with friends: a dodo that was out until the end of the shift could still use its bandages, drop things, tie a boobytrap and hand things to friends | What is asked for from the pockets was refused only to a dodo on the ground, and one that is out counts as neither down nor on its feet. Both are now asked about in one place, `Sim.idles`. Counting it as down was ruled out: then friends would be offered to help it up |
 | Horde mode with friends: leaving the mill, or being sent home, while out of a shift went on showing the others instead of the last page | The camera follows a friend while a dodo is out, and was given back only if the dodo was still in the night. Now it always is, and the last page offers to watch the others |

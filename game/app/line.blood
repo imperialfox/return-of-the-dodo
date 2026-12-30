@@ -56,6 +56,8 @@ pub fn Cli.first_of(c: Cli, map: u32) -> u64 { let n: u64 = 0; for p in c.places
 
 pub fn App.open_line(mut a: App) {
     if a.watching() || a.screen == .Line { return }
+    // Dev mode over the command line goes back to it. Opened a second time, each would lead only to the other.
+    if a.screen == .Dev && a.dev.from == .Line { a.shut_dev(); return }
     a.cli.from = a.screen
     a.cli.group = 0
     a.open(.Line)
