@@ -1,5 +1,5 @@
-/// How the old mill lights up when the lever is thrown: the engine room first, where the dodo stands, then the boiling house,
-/// then the crushing floor. Every lamp catches, fails, and catches again before it holds.
+/// How the old mill lights up when the lever is thrown: the engine room first, where the dodo stands, and the packing hall, whose doors
+/// it opens, then the boiling house and the Store, then all the rest. Every lamp catches, fails, and catches again before it holds.
 namespace art
 
 /// Seconds after the lever before each room begins, in the order they light up, and how long a lamp takes to settle.
@@ -10,7 +10,10 @@ pub const CATCHES: f32 = 1.1
 pub const ALL_LIT: f32 = 8.0
 
 /// Which room comes on when, 0 to 2, for a spot in the mill.
-pub fn turn_of(x: f32, z: f32) -> u32 { if x < -2.0 { 2 } else if z >= 0.0 { 1 } else { 0 } }
+pub fn turn_of(x: f32, z: f32) -> u32 {
+    let r = sim.maxf(sim.mill_room(x, z).to_f32(), 0.0).to_u32()
+    if r == sim.ENGINE_ROOM || r == sim.HALL { 0 } else if r == sim.BOILING || r == sim.STORE { 1 } else { 2 }
+}
 
 /// How brightly a lamp burns this long after it was given power. Two short tries and then for good. `calm` is for whoever
 /// has the flashes turned down: it only rises.

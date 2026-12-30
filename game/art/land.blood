@@ -10,7 +10,7 @@ priv fn rim(i: u64, n: u64, v: f32) -> f32 { if i == 0 { v - 90.0 } else if i ==
 
 /// Heightfield mesh, 1 m grid, reaching past the playable edge so the camera never sees its end.
 pub fn ground(w: sim.World) -> Mesh {
-    let half: f32 = if !w.outdoors() { 26.0 } else { SPAN }
+    let half: f32 = if w.map == sim.MILL { 44.0 } else if !w.outdoors() { 26.0 } else { SPAN }
     let n = (half * 2.0).to_u64()
     let row = n + 1
     // From the cliffs of the highlands you look down over the valley, a long way out, and zoomed far out the corners of the coast see past the grid too.
@@ -19,8 +19,8 @@ pub fn ground(w: sim.World) -> Mesh {
     for j in 0..row { for i in 0..row {
         let x = i.to_f32() - half
         let z = j.to_f32() - half
-        // Under planks it stays well below them, or the two fight over every pixel.
-        hs.push(if w.on_jetty(x, z) { sim.minf(w.earth(x, z), 0.24) } else { w.y(x, z) })
+        // Under planks and the floors of the mill it stays well below them, or the two fight over every pixel.
+        hs.push(if w.on_jetty(x, z) { sim.minf(w.earth(x, z), 0.24) } else if w.map == sim.MILL { -0.12 } else { w.y(x, z) })
     } }
     let p = pen()
     p.grain = 0.0
@@ -293,9 +293,10 @@ priv fn trim_of(style: u32) -> u32 { if style == 0 { 0xe9dcc0 } else if style ==
 /// One span, clipped to `lo..hi` in height.
 fn Pen.span(mut p: Pen, b: sim.Building, s: sim.Span, y: f32, lo: f32, hi: f32, seed: i32) {
     let keep = p.m
-    let along = s.x1 != s.x0
-    let len = if along { s.x1 - s.x0 } else { s.z1 - s.z0 }
-    p.m = if along { keep.go(s.x0, y, s.z0) } else { keep.go(s.x0, y, s.z0).yaw(-1.5707964) }
+    // Along x, along z, or in the old mill at a slant.
+    let len = sim.dist(s.x0, s.z0, s.x1, s.z1)
+    p.m = keep.go(s.x0, y, s.z0)
+    if s.z1 != s.z0 { p.m = p.m.yaw(0.0 - (s.z1 - s.z0).atan2(s.x1 - s.x0)) }
     let trim = trim_of(b.style)
     if s.kind == 0 {
         p.masonry(b.style, 0.0, len, lo, hi, seed)
@@ -334,6 +335,7 @@ pub fn building(w: sim.World, i: u64, part: u32) -> Mesh {
     let y = w.y((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5)
     let wx = b.x1 - b.x0
     let wz = b.z1 - b.z0
+    if w.map == sim.MILL { return mill_house(w, i, part) }
     if b.style == 5 { p.broken_hull(w, i, part); return move p.mesh }
     let trim = trim_of(b.style)
     if part < 2 {

@@ -399,11 +399,11 @@ pub fn Pen.overrun(mut p: Pen, id: u32) {
         p.go(k, 0.28, 0.90, 0.006)
         p.rake(0.0, 0.0, 0.46, -0.10, 72)
     } else if id == O_PLANKS {
-        // What is left of a barricade, on both sides of a gate two metres wide.
+        // What is left of a barricade, on both sides of a gate three metres wide.
         for q in [(0.34f32, 0.05f32, 1.04f32), (0.78, -0.09, 1.10), (1.14, 0.07, 0.99)] {
             for s in [-1.0f32, 1.0] {
                 let m = k.go(0.0, q.0 + s * 0.03, 0.02)
-                p.m = if s > 0.0 { m.go(1.72, 0.0, 0.0).roll(sim.PI + q.1) } else { m.go(-1.72, 0.0, 0.0).roll(q.1) }
+                p.m = if s > 0.0 { m.go(2.22, 0.0, 0.0).roll(sim.PI + q.1) } else { m.go(-2.22, 0.0, 0.0).roll(q.1) }
                 // Turned half round, its thickness is still on the room's side.
                 p.snapped(0.0, q.2 - 0.52, if s > 0.0 { OAK } else { PALE_OAK }, r.range(0.85, 1.15))
             }
@@ -650,26 +650,25 @@ priv const FACE: f32 = 0.192
 priv const EAST: f32 = 1.5707964
 
 /// What, where, and which way it faces. On a wall that is the wall's middle line; the face is reckoned by `strewn`.
-/// Kept clear on purpose: the corner round (-0.6, 1.2), the bench at (-1.2, 12), and everywhere something can be found or bought.
-pub const ON_WALLS: [(u32, f32, f32, f32); 33] = [
-    (O_BOARD, -17.9, -15.0, 0.0), (O_TALLY, -16.25, -15.0, 0.0), (O_SACKS, -11.1, -15.0, 0.0),
-    (O_SCRAWL, -22.0, -10.6, EAST), (O_PEGS, -22.0, -2.4, EAST), (O_BENCH, -22.0, 5.4, EAST), (O_CLAWS, -22.0, 8.2, EAST), (O_SACKS, -22.0, 11.7, EAST),
-    (O_CLAWS, -7.0, -10.0, 0.0), (O_PLANKS, -2.0, 7.0, EAST), (O_PLANKS, -2.0, -8.0, EAST),
-    (O_SACKS, 8.7, 0.0, 0.0), (O_PLANKS, 12.0, 0.0, 0.0), (O_SCRAWL + 1, 14.9, 0.0, 0.0), (O_CLAWS, 20.6, 0.0, 0.0),
-    (O_SCRAWL + 2, -2.0, -3.4, EAST), (O_PEGS, 14.8, -15.0, 0.0), (O_CLAWS, 14.0, -9.0, 0.0), (O_SACKS, 21.1, -9.0, 0.0),
-    (O_SHELF, -22.0, -8.6, EAST), (O_CASK, -22.0, -4.4, EAST), (O_STOOLS, -22.0, 3.6, EAST), (O_PAWS, -22.0, 9.9, EAST), (O_PAWS, -19.6, -15.0, 0.0),
-    (O_PAWS, -2.0, 9.6, EAST), (O_SHELF, 10.0, 0.0, 0.0), (O_PAWS, 19.0, 0.0, 0.0), (O_CASK, 20.3, 0.0, 0.0),
-    (O_CASK, -2.0, -5.6, EAST), (O_PAWS, -2.0, -2.0, EAST), (O_PAWS, 3.2, -15.0, 0.0), (O_SHELF, 18.9, -9.0, 0.0), (O_STOOLS, 12.0, -15.0, 0.0),
+/// Kept clear on purpose: every gate and drain, and everywhere something can be found or bought.
+pub const ON_WALLS: [(u32, f32, f32, f32); 48] = [
+    (O_PEGS, -19.23, -10.0, 0.0), (O_SCRAWL, -29.5, -4.0, 0.0), (O_TALLY, -28.0, 3.43, EAST), (O_CLAWS, -14.8, -6.0, 0.0), (O_CASK, -14.85, -23.0, 0.0), (O_SCRAWL, -26.0, -13.25, EAST),
+    (O_SACKS, -26.3, -26.0, 0.0), (O_SACKS, -26.0, -18.8, EAST), (O_SHELF, -21.3, -26.0, 0.0), (O_PAWS, -18.55, -23.0, 0.0), (O_CLAWS, -29.0, -22.55, EAST), (O_PEGS, 2.0199999999999996, -27.0, 0.0),
+    (O_SHELF, -8.0, -24.3, EAST), (O_STOOLS, -2.8, -27.0, 0.0), (O_PAWS, -5.8, -27.0, 0.0), (O_SACKS, 4.0, -28.8, EAST), (O_SCRAWL + 1, 8.8, -30.0, 0.0), (O_CLAWS, 10.95, -27.0, 0.0),
+    (O_CASK, 8.0, -11.1, EAST), (O_SACKS, 29.7, -2.0, 0.0), (O_SHELF, 14.0, 1.7000000000000002, EAST), (O_PAWS, 20.0, -15.55, EAST), (O_STOOLS, 14.45, -14.0, 0.0), (O_CLAWS, 18.0, 7.2, EAST),
+    (O_BENCH, 18.0, 11.530000000000001, EAST), (O_PEGS, 26.52, 8.0, 0.0), (O_SACKS, 14.0, 26.7, EAST), (O_PAWS, 10.0, 15.7, EAST), (O_STOOLS, 14.2, 14.0, 0.0), (O_CLAWS, 14.0, 22.7, EAST),
+    (O_CASK, -11.1, 12.0, 0.0), (O_SCRAWL + 2, -18.0, 30.35, EAST), (O_PAWS, 4.7, 12.0, 0.0), (O_SACKS, -18.0, 20.2, EAST), (O_CLAWS, -9.0, 32.7, EAST), (O_PAWS, -28.8, 12.0, 0.0),
+    (O_CLAWS, -19.8, 22.0, 0.0), (O_CLAWS, -31.0, 23.7, EAST), (O_CLAWS, -25.3, 22.0, 0.0), (O_CASK, -4.0, 3.9, EAST), (O_BOARD, -2.0, -13.52, EAST), (O_PAWS, -9.3, -5.0, 0.0),
+    (O_SACKS, -4.0, 7.7, EAST), (O_CLAWS, -8.0, -0.30000000000000004, EAST), (O_PLANKS, -24.5, -10.0, 0.0), (O_PLANKS, -8.0, -21.5, EAST), (O_PLANKS, 11.5, -14.0, 0.0), (O_PLANKS, -25.5, 6.0, 0.0),
 ]
-pub const ON_FLOORS: [(u32, f32, f32, f32); 32] = [
-    (O_SUGAR, -7.3, 5.1, 0.1), (O_SUGAR, 4.6, -5.3, -0.2),
-    (O_LITTER, -3.4, 6.4, 0.6), (O_LITTER, -0.4, 7.3, 1.9), (O_LITTER, -3.5, -8.6, 2.4), (O_LITTER, 12.4, 1.4, 0.2), (O_LITTER, 12.0, -1.5, 1.2), (O_LITTER, -0.3, -7.6, 1.4),
-    (O_DROPPED, -19.6, 4.6, 0.3), (O_DROPPED, -10.9, 6.6, 1.9), (O_DROPPED, 8.0, 3.6, 0.9), (O_DROPPED, 8.0, -8.6, 2.6),
-    (O_CANE, -12.0, -3.4, 0.0), (O_LEDGER, -10.45, -2.65, 0.15),
-    (O_PAPERS, -14.6, -10.6, 0.3), (O_PAPERS, -9.4, 4.0, 1.2), (O_PAPERS, 14.9, 3.6, 0.2), (O_PAPERS, 9.0, -6.6, 0.7),
-    (O_SMASHED, -15.8, 3.6, 0.4), (O_SMASHED, -10.4, 11.0, 1.7), (O_SMASHED, 18.0, 9.0, 0.9), (O_SMASHED, 15.0, -7.2, 2.2), (O_SMASHED, 1.6, -6.4, 0.1),
-    (O_SHARDS, -19.3, 5.6, 0.5), (O_SHARDS, -9.6, -7.2, 1.0), (O_SHARDS, 6.6, 5.6, 0.0), (O_SHARDS, 12.0, 10.6, 2.0), (O_SHARDS, 10.8, -3.0, 0.4),
-    (O_SUGAR, -13.6, 0.6, 0.9), (O_SUGAR, 12.2, 5.4, 0.5), (O_SUGAR, 16.6, -11.6, -0.6), (O_LITTER, -14.2, -13.0, 0.8),
+pub const ON_FLOORS: [(u32, f32, f32, f32); 42] = [
+    (O_SUGAR, -18.9, 1.8, 5.0), (O_DROPPED, -22.1, -4.2, 0.9), (O_PAPERS, -26.2, -0.7, 5.3), (O_SMASHED, -24.9, -9.2, 4.0), (O_SHARDS, -12.2, -2.6, 0.3), (O_SMASHED, -8.1, -21.9, 1.7),
+    (O_SUGAR, -23.1, -22.1, 2.3), (O_DROPPED, -24.3, -10.8, 3.9), (O_PAPERS, 10.8, -15.7, 3.8), (O_SMASHED, -0.4, -16.3, 5.2), (O_DROPPED, 5.2, -20.7, 4.6), (O_SHARDS, -5.3, -18.9, 3.2),
+    (O_SUGAR, 21.1, -4.9, 3.2), (O_SHARDS, 24.7, 3.7, 2.2), (O_DROPPED, 27.1, -10.7, 3.7), (O_SMASHED, 13.6, -5.1, 2.3), (O_PAPERS, 19.4, 1.0, 1.7), (O_DROPPED, 29.1, 23.6, 1.4),
+    (O_SMASHED, 22.0, 19.4, 6.0), (O_PAPERS, 28.3, 15.7, 0.9), (O_SUGAR, 22.3, 26.5, 5.4), (O_DROPPED, 8.2, 31.5, 0.9), (O_SMASHED, -0.8, 23.0, 5.1), (O_LITTER, 8.4, 21.8, 0.3),
+    (O_SMASHED, -9.9, 24.6, 1.1), (O_DROPPED, -25.4, 6.0, 0.2), (O_LITTER, -29.8, 18.3, 1.9), (O_PAPERS, 4.1, -0.9, 1.2), (O_SHARDS, 2.7, -8.2, 1.8), (O_SUGAR, -3.8, -7.4, 3.2),
+    (O_DROPPED, 2.1, 6.7, 1.0), (O_LITTER, -24.0, -11.5, 1.7), (O_LITTER, -24.0, -8.5, 1.5), (O_LITTER, -9.5, -21.1, 2.6), (O_LITTER, 12.0, -15.5, 2.4), (O_LITTER, 12.0, -12.5, 2.4),
+    (O_LITTER, -25.0, 4.5, 1.9), (O_LITTER, -25.0, 7.5, 2.8), (O_LITTER, 24.0, 6.5, 1.5), (O_LITTER, 11.5, 18.9, 0.5), (O_CANE, -20.5, -2.0, 0.0), (O_LEDGER, -18.95, -1.25, 0.15),
 ]
 
 /// Everything the day shift left, for the mill as the rules have built it.
@@ -679,23 +678,39 @@ pub fn strewn(w: sim.World) -> Vec<Still> {
     // The ledger lies on the crusher's footing.
     for q in ON_FLOORS { out.push(Still { mesh: q.0, x: q.1, z: q.2, reach: 3.0, m: M.at(q.1, if q.0 == O_LEDGER { 0.55 } else { 0.0 }, q.2).yaw(q.3), look: PLAIN }) }
     for q in w.posts { out.push(Still { mesh: O_SCRAPES, x: q.x, z: q.z, reach: 1.5, m: M.at(q.x, 0.0, q.z).yaw(q.x * 1.7 + q.z), look: PLAIN }) }
-    // From each drain towards the middle of its own room, which is where they were wanted.
+    // From each drain the way that is open longest, which is where they went.
     for q in w.posts {
-        let (tx, tz): (f32, f32) = if q.x < -2.0 { (-12.0, 1.0) } else if q.z > 0.0 { (10.0, 5.0) } else { (10.0, -6.5) }
-        let to = (tx - q.x).atan2(tz - q.z)
+        let to: f32 = 0.0
+        let far: f32 = 0.0
+        for i in 0..16u32 {
+            let a = i.to_f32() * sim.TAU / 16.0
+            let clear = w.ray(q.x, q.z, a.sin(), a.cos(), 9.0, sim.LOW, 0.0)
+            if clear > far + 0.1 { far = clear; to = a }
+        }
         out.push(Still { mesh: O_STAMPEDE, x: q.x + to.sin() * 2.0, z: q.z + to.cos() * 2.0, reach: 2.5, m: M.at(q.x, 0.0, q.z).yaw(to), look: PLAIN })
     }
     for q in w.props { if q.kind == .Vat { out.push(Still { mesh: O_SYRUP, x: q.x, z: q.z, reach: 2.5, m: M.at(q.x, 0.0, q.z).yaw(q.yaw * 0.4 + 0.25), look: PLAIN }) } }
-    // Cane right up to the walls outside, on the two sides the camera looks towards.
+    // Cane right up to the walls outside, on the two sides the camera looks towards, wherever there is no other room behind it.
     let r = sim.Rng.new(7402)
-    for i in 0..50u32 {
-        let north = i < 31
-        let along = (if north { i } else { i - 31 }).to_f32() * 1.5
-        let (x, z) = if north { (-23.2 + along, -16.5 + r.range(-0.5, 0.35)) } else { (-23.6 + r.range(-0.5, 0.35), -15.2 + along * 1.05) }
-        let k = PLAIN
-        k.seed = r.f()
-        k.r = 0.9
-        out.push(Still { mesh: prop_id(.Cane), x, z, reach: 2.5, m: M.at(x, 0.0, z).yaw(r.range(0.0, 6.0)).size(r.range(0.85, 1.15)), look: k })
+    for (_room, x0, z0, x1, z1, _kind) in sim.MILL_WALLS {
+        if x0 != x1 && z0 != z1 { continue }
+        let north = z0 == z1
+        let long = sim.maxf(x1 - x0, z1 - z0)
+        let at: f32 = 0.75
+        while at < long {
+            let (x, z) = if north { (x0 + at + r.range(-0.3, 0.3), z0 - 1.4 + r.range(-0.4, 0.3)) } else { (x0 - 1.4 + r.range(-0.4, 0.3), z0 + at + r.range(-0.3, 0.3)) }
+            at += 1.5
+            let k = PLAIN
+            k.seed = r.f()
+            k.r = 0.9
+            let m = M.at(x, 0.0, z).yaw(r.range(0.0, 6.0)).size(r.range(0.85, 1.15))
+            let clear = true
+            for step in 0..5u32 {
+                let q = step.to_f32() * 1.2
+                for side in [-1.3f32, 0.0, 1.3] { if sim.mill_room(if north { x + side } else { x - q }, if north { z - q } else { z + side }) >= 0 { clear = false } }
+            }
+            if clear { out.push(Still { mesh: prop_id(.Cane), x, z, reach: 2.5, m, look: k }) }
+        }
     }
     move out
 }

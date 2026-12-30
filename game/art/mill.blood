@@ -260,22 +260,19 @@ pub fn Pen.goo(mut p: Pen) {
 pub const TEA_INK: [u32; 4] = [0xc8702a, 0x5fa54a, 0x4a9ec8, 0xe0a83a]
 pub const EGG_INK: [u32; 3] = [0xff5a40, 0x58c8f0, 0xffc23a]
 
-/// Which way something against a wall faces: into the room.
-priv fn facing(x: f32, z: f32) -> f32 { if x < -20.0 || x > -2.0 && x < 0.0 { sim.PI * 0.5 } else { 0.0 } }
-
 /// Everything in the mill that is not furniture.
 pub fn Scene.works(mut c: Scene, s: sim.Sim) {
     let t = c.time
     for i in 0..s.world.stations.len() {
         let q = s.world.stations[i]
         let k = PLAIN
-        let face = facing(q.x, q.z)
+        let face: f32 = if sim.faces_east(q.kind) { sim.PI * 0.5 } else { 0.0 }
         // Stations are where the dodo stands; the thing itself is a step nearer the wall.
         let at = M.at(q.x, 0.0, q.z).yaw(face)
         if q.kind == sim.S_ENGINE {
             c.turned = c.turned + (if s.lit() { c.pace } else if s.firing() { if s.drilling(sim.S_ENGINE) || s.steam_share() >= 1.0 { c.pace * (0.1 + 0.3 * s.steam_share()) } else { 0.0 } } else { 0.0 })
             let shake = if s.lit() { (t * 23.0).sin() * 0.006 } else { 0.0 }
-            let e = at.go(0.0, shake, -1.5)
+            let e = M.at(sim.ENGINE_AT.x, shake, sim.ENGINE_AT.z).size(sim.ENGINE_BIG)
             c.draw(M_ENGINE, e, k, true)
             // Built up piece by piece, like the boiler.
             for n in 0..2u32 { if s.has_gear(n) { c.draw(M_GEAR + n, e, k, true) } }

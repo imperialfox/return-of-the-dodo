@@ -80,6 +80,12 @@ priv fn floor_at(w: sim.World, x: f32, z: f32, want: f32) -> (f32, f32, f32, f32
 /// So is a locked door: once it is open, whatever was on it would hang in the air.
 priv fn wall_way(w: sim.World, x: f32, z: f32, dx: f32, dz: f32) -> (f32, f32) {
     for d in w.doors { if sim.dist(d.x, d.z, x, z) < 1.25 { return (0.0, 0.0) } }
+    if w.map == sim.MILL {
+        // Its rooms are no squares, and some of its walls slant.
+        for d in w.doors { if sim.dist(d.x, d.z, x, z) < 1.8 { return (0.0, 0.0) } }
+        let f = w.face(x, z, dx, dz)
+        return if f.keeps && f.h > 2.5 { (f.nx, f.nz) } else { (0.0, 0.0) }
+    }
     for b in w.buildings {
         let across = x > b.x0 && x < b.x1
         let along = z > b.z0 && z < b.z1

@@ -360,10 +360,10 @@ pub fn Scene.dress(mut c: Scene, w: sim.World) {
     }
     if w.map == sim.MILL {
         // What the engine lights. Until it runs there are only the oil lamps; see `shine`.
-        for q in [sim.p2(-12.0, -9.0), sim.p2(-18.0, 1.5), sim.p2(-6.0, 2.0), sim.p2(-12.0, 9.5), sim.p2(3.0, 3.0), sim.p2(16.5, 3.2), sim.p2(2.0, 11.5), sim.p2(17.0, 11.5), sim.p2(4.0, -11.0), sim.p2(11.0, -10.0), sim.p2(18.0, -10.0), sim.p2(2.5, -4.0), sim.p2(13.0, -3.5)] { c.lamps.push(Lamp { x: q.x, y: 2.9, z: q.z, r: 1.0, g: 0.84, b: 0.58, reach: 9.5, life: 1.0 }) }
+        for q in HANGING { c.lamps.push(Lamp { x: q.0, y: 2.9, z: q.1, r: 1.0, g: 0.84, b: 0.58, reach: 9.5, life: 1.0 }) }
     }
     if w.map == sim.MILL { c.lamps.push(Lamp { x: BULB.0 + 0.5, y: BULB.1, z: BULB.2, r: 1.0, g: 0.70, b: 0.34, reach: 7.0, life: 1.0 }) }
-    if w.map == sim.MILL { for q in strewn(w) { bins[q.mesh.to_u64()].push(q) } }
+    if w.map == sim.MILL { for q in fitted() { bins[q.mesh.to_u64()].push(q) }; for q in strewn(w) { bins[q.mesh.to_u64()].push(q) } }
     if w.outdoors() { c.meadow(w, mut bins) }
     c.plant(bins)
 }
@@ -531,8 +531,8 @@ pub fn Scene.lens(mut c: Scene, s: sim.Sim, px: f32, py: f32, pz: f32) {
     lx /= ll
     ly /= ll
     lz /= ll
-    let (sr, sg, sb): (f32, f32, f32) = if nest { (0.50, 0.36, 0.23) } else if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.55, 2.90 + late * 0.15, 2.00 + late * 0.35) } else if s.hour == 1 { (3.95, 2.70 - late * 0.15, 1.45 - late * 0.20) } else { (3.1, 1.45 - late * 0.12, 0.74) }
-    let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = (1.0 + c.bright * mill_lit(c.woke) * 0.75) * (1.0 - c.dead * 0.6); (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.19, 0.29) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.44, 0.62, 0.90) } else if s.hour == 1 { (0.44, 0.53, 0.84) } else { (0.31, 0.37, 0.72) }
+    let (sr, sg, sb): (f32, f32, f32) = if nest { (0.50, 0.36, 0.23) } else if s.world.map == sim.MILL { (0.42, 0.52, 0.78) } else if home { (0.10, 0.09, 0.08) } else if s.hour == 0 { (3.55, 2.90 + late * 0.15, 2.00 + late * 0.35) } else if s.hour == 1 { (3.95, 2.70 - late * 0.15, 1.45 - late * 0.20) } else { (3.1, 1.45 - late * 0.12, 0.74) }
+    let (ar, ag, ab): (f32, f32, f32) = if s.world.map == sim.MILL { let k = (1.0 + c.bright * mill_lit(c.woke) * 0.75) * (1.0 - c.dead * 0.6) * (1.0 - 0.4 * unlit_way(px, pz)); (0.20 * k, 0.21 * k, 0.28 * k) } else if nest { (0.17, 0.19, 0.29) } else if home { (0.19, 0.19, 0.24) } else if s.hour == 0 { (0.44, 0.62, 0.90) } else if s.hour == 1 { (0.44, 0.53, 0.84) } else { (0.31, 0.37, 0.72) }
     if c.unlit && s.god && !s.world.outdoors() { ar *= 0.4; ag *= 0.4; ab *= 0.5 }
     let club: f32 = if c.antics.disco && s.god { 0.34 } else { 1.0 }
     ar *= club; ag *= club; ab *= club
@@ -701,7 +701,7 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
     let base: u32 = M_WORLD + s.world.map * 50
     for i in 0..s.world.buildings.len() {
         let b = s.world.buildings[i]
-        let goal: f32 = if here == i.to_i32() { 0.0 } else { 1.0 }
+        let goal: f32 = if here == i.to_i32() || s.world.map == sim.MILL { 0.0 } else { 1.0 }
         c.roofs[i] = if (c.roofs[i] - goal).abs() < 0.02 { goal } else { sim.mix(c.roofs[i], goal, sim.ease(9.0, dt)) }
         if !c.visible((b.x0 + b.x1) * 0.5, (b.z0 + b.z1) * 0.5, sim.maxf(b.x1 - b.x0, b.z1 - b.z0) * 0.5 + 5.0) { continue }
         let k = PLAIN
@@ -723,13 +723,16 @@ pub fn Scene.build(mut c: Scene, mut s: sim.Sim, alpha: f32, dt: f32, lx: f32, l
         let a = c.doors[i] * 1.5
         let k = PLAIN
         k.cut = 1.0
+        // Two leaves fill a doorway between them, and the mill's are wide.
+        let q = s.world.solids[d.solid]
+        let half = sim.maxf(q.hx, q.hz)
         if !d.along_x {
-            c.draw(M_DOOR, M.at(d.x, y, d.z - 1.0).yaw(a - 1.5707964), k, true)
-            c.draw(M_DOOR, M.at(d.x, y, d.z + 1.0).yaw(1.5707964 - a), k, true)
+            c.draw(M_DOOR, M.at(d.x, y, d.z - half).yaw(a - 1.5707964).grow(half, 1.0, 1.0), k, true)
+            c.draw(M_DOOR, M.at(d.x, y, d.z + half).yaw(1.5707964 - a).grow(half, 1.0, 1.0), k, true)
             continue
         }
-        c.draw(M_DOOR, M.at(d.x - 1.0, y, d.z).yaw(a), k, true)
-        c.draw(M_DOOR, M.at(d.x + 1.0, y, d.z).yaw(sim.PI - a), k, true)
+        c.draw(M_DOOR, M.at(d.x - half, y, d.z).yaw(a).grow(half, 1.0, 1.0), k, true)
+        c.draw(M_DOOR, M.at(d.x + half, y, d.z).yaw(sim.PI - a).grow(half, 1.0, 1.0), k, true)
     }
     c.waders(mut s, alpha, px, pz)
     c.standing(dt)
