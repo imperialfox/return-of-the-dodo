@@ -148,3 +148,50 @@ test "a change in words says what, from where and to where" {
     c.gone = true
     assert change_words(c).starts_with("Take away ")
 }
+
+test "all that the map holds can be changed and is still there in the next visit" {
+    let a = builder()
+    let bad = ""
+    for map in sim.REGIONS {
+        a.make.shed.drafts[a.make.at].map = map
+        a.again()
+        for c in a.pieces_near(0.0, 0.0, 99.0) { let q = a.piece_of(c).c.clone(); q.gone = true; if !q.sound() { bad = "$bad ${piece_name(q)} on $map at ${q.x} ${q.z} s ${q.s} n ${q.tier};" } }
+    }
+    std.test.assert_eq("lost by the next visit", bad, "")
+}
+
+test "what is carried or laid by the edge of the map is still there in the next visit" {
+    let a = builder()
+    // A path across the map, and somebody's round, carried further than there is map.
+    let way = blank_change(sim.S_PATH, 0)
+    way.x = 0.0
+    way.beat = [20.0, 5.0, 50.0, 5.0]
+    let round = sim.Change { x: 30.0, z: 0.0, ..blank_change(sim.S_FOE, sim.MIX_ONE) }
+    round.beat = [45.0, 0.0, 45.0, 10.0]
+    for c in [way, round] {
+        a.alter(Piece { c: c.clone(), at: -1 }, c)
+        a.make.hold = true
+        a.make.ox = 200.0
+        a.set_there()
+    }
+    // And a stamp at the very edge: what falls off the map is not laid.
+    let (r, s) = (blank_change(sim.S_PROP, sim.kind_no(.Rock)), blank_change(sim.S_PROP, sim.kind_no(.Rock)))
+    r.x = 0.0 - 12.0
+    s.x = 12.0
+    let had = a.make.shed.drafts[a.make.at].changes.len()
+    a.take_up_brush([r, s])
+    a.put_down(sim.p2(61.0, 0.0))
+    assert a.make.shed.drafts[a.make.at].changes.len() == had + 1
+    let n = a.make.shed.drafts[a.make.at].changes.len()
+    let b = App.new(5)
+    assert b.shed_in(std.json.encode(a.shed_out()))
+    assert b.make.shed.drafts[0].changes.len() == n
+}
+
+test "taking something in hand while looking at the map as it was brings the draft back" {
+    let a = builder()
+    a.build_tool(4)
+    assert a.make.plain
+    a.take_kind(blank_change(sim.S_PROP, sim.kind_no(.Rock)))
+    assert !a.make.plain && a.make.brush.len() == 1
+}
