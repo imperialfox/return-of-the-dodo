@@ -6,6 +6,7 @@ The game for friends, with the relay that joins them, at one address on Ivan's o
 - **Why a commit is named:** Cloudflare starts a build after a merge of 20 commits or more whatever its settings say. Then it makes the same version again.
 - **What is left out:** the gun recordings (licensed for playing, not for passing on), so the game makes its own gunfire. Measuring of play needs the private page's database, so nothing is recorded here.
 - **Settings on Cloudflare:** branch `main`, build watch path `site/release.txt`, builds for other branches off. The free plan has 3,000 build minutes a month.
+- **What the build brings itself:** Cloudflare's machine has no clang and no wasm-ld, which Blood needs, so `build.sh` unpacks Ubuntu's own packages in the home folder, each checked by its SHA-256. A machine that has both uses its own.
 - **Trying a change:** `HERE=1 sh site/build.sh`, `npm install` in `relay/`, `node tests/site.cjs`.
 
 ## Music
