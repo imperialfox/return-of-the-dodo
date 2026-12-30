@@ -164,8 +164,18 @@ pub const LONG_EVERY: u32 = 5
 pub const LONG_BREATH: f32 = 30.0
 /// Before this shift the Chief Bailiff comes alone.
 pub const WHISTLE_FROM: u32 = 9
-/// The most staff with guns up at once, not counting a boss.
-const GUNS_UP: u32 = 2
+/// Nobody but a boss brings a gun before this shift. Those who do are slow at first, on their feet and on the trigger,
+/// and are what they are on the island from `GUNS_FULL` on. Crowding is what the mill is about, and a bullet is the one thing nobody can lead round in a circle.
+pub const GUNS_FROM: u32 = 12
+pub const GUNS_FULL: u32 = 22
+/// How much of their own pace and rate of fire they have at first.
+pub const GUNS_SLOW: f32 = 0.5
+pub fn gun_pace(round: u32) -> f32 { mix(GUNS_SLOW, 1.0, sat((round.to_f32() - GUNS_FROM.to_f32()) / (GUNS_FULL - GUNS_FROM).to_f32())) }
+/// The most staff with guns up at once, not counting a boss: one, and two once they are up to speed.
+pub fn guns_up(round: u32) -> u32 { if round < GUNS_FROM { 0 } else if round < GUNS_FULL { 1 } else { 2 } }
+/// The rapid one and the one with the long gun come later still.
+const MACAQUE_FROM: u32 = 16
+const AUDITOR_FROM: u32 = 20
 /// How often a hit is a lucky one, and what it is worth. Pellets and other light rounds are lucky less often, there being more of them.
 const LUCK: f32 = 0.08
 const LUCKY: f32 = 3.0
@@ -269,10 +279,10 @@ fn Sim.who_next(mut s: Sim) -> u32 {
     let armed: u32 = 0
     for m in s.mobs { if m.mood != .Dead && breed(m.kind).gun > 0 { armed += 1 } }
     let k = s.rng.f()
-    if k < 0.07 && armed < GUNS_UP + s.heads() / 2 {
-        if r >= 9 && k < 0.015 { return AUDITOR }
-        if r >= 6 && k < 0.04 { return MACAQUE }
-        if r >= 4 { return CLERK }
+    if r >= GUNS_FROM && k < 0.07 * gun_pace(r) && armed < guns_up(r) + s.heads() / 2 {
+        if r >= AUDITOR_FROM && k < 0.015 { return AUDITOR }
+        if r >= MACAQUE_FROM && k < 0.04 { return MACAQUE }
+        return CLERK
     }
     if r >= 7 && k > 0.92 { return BOAR }
     if r >= 3 && k > 0.76 { return TRACKER }

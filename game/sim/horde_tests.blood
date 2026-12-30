@@ -472,15 +472,37 @@ test "now and then a hit is lucky, in the mill and nowhere else" {
 
 test "few bring guns" {
     let s = night(0)
-    s.horde[0].round = 11
     s.horde[0].left = 1
-    let guns: u32 = 0
-    for _i in 0..2000u32 { let k = s.who_next(); if breed(k).gun > 0 { guns += 1 } }
-    assert guns > 80 && guns < 200
-    // With two of them up already, nobody else brings one.
+    let had: Vec<u32> = []
+    for r in 1..30u32 {
+        s.horde[0].round = r
+        let guns: u32 = 0
+        for _i in 0..2000u32 { let k = s.who_next(); if breed(k).gun > 0 { guns += 1; assert k != MACAQUE || r >= MACAQUE_FROM; assert k != AUDITOR || r >= AUDITOR_FROM } }
+        assert (guns == 0) == (r < GUNS_FROM) && guns < 200
+        had.push(guns)
+    }
+    assert had[11] > 40 && had[11] < had[24]
+    // One at a time to begin with, and two once they are up to speed.
+    s.horde[0].round = GUNS_FULL - 1
     s.add_mob(CLERK, 0.0, 8.0, 0.0, 8.0, 0.0, 0)
+    for _i in 0..500u32 { let k = s.who_next(); assert breed(k).gun == 0 }
+    s.horde[0].round = GUNS_FULL
     s.add_mob(CLERK, 1.0, 8.0, 1.0, 8.0, 0.0, 0)
     for _i in 0..500u32 { let k = s.who_next(); assert breed(k).gun == 0 }
+}
+
+test "those with guns start slow and get up to speed" {
+    let s = night(0)
+    s.add_mob(CLERK, 0.0, 8.0, 0.0, 8.0, 0.0, 0)
+    let b = breed(CLERK)
+    s.horde[0].round = GUNS_FROM
+    let slow = s.trade(0)
+    assert (slow.run - b.run * 0.5).abs() < 0.01 && (slow.pause - b.pause * 2.0).abs() < 0.01 && (slow.raise - b.raise * 2.0).abs() < 0.01
+    s.horde[0].round = GUNS_FULL
+    assert (s.trade(0).run - b.run).abs() < 0.01 && s.gun_ease() == 1.0
+    for r in 1..40u32 { assert gun_pace(r) >= GUNS_SLOW && gun_pace(r) <= gun_pace(r + 1) }
+    // On the island nothing changes.
+    assert Sim.new(3).gun_ease() == 1.0
 }
 
 test "every fifth break in endless is long, and can be cut short" {
@@ -1123,8 +1145,9 @@ test "holding the engine can be done, and is harder late in the night" {
         // One night may be unlucky with its jams, so it is the usual night that has to fit in a minute: 53 and 58 seconds over 32 nights each with the crowd packed close.
         let all: f32 = 0.0
         for k in 1..9u64 { let q = held_for([2u32, 13][j], k); jams[j] += q.1; all += q.0; assert q.0 < 75.0 }
-        // In the mill of eight rooms the engine stands in the open, and it is 53 and 62.
-        assert all / 8.0 < 64.0
+        // In the mill of eight rooms the engine stands in the open, and it was 53 and 63 over 40 nights. With one gun up instead of two there are
+        // more hands for the engine, and it is 53 and 65.
+        assert all / 8.0 < 68.0
     }
     assert jams[0] <= 1 && jams[1] > jams[0]
 }

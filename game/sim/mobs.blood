@@ -488,7 +488,7 @@ pub fn Sim.gunner(mut s: Sim, i: u64, dt: f32) {
         s.mobs[i].load -= 1
         let g = gun_of(s.mobs[i].arms())
         if s.mobs[i].burst > 0 && s.mobs[i].load > 0 {
-            s.mobs[i].cool = if s.issued(i) is .Some(q) { q.gap } else if kind == CLERK { 0.26 } else { g.gap * 1.25 }
+            s.mobs[i].cool = (if s.issued(i) is .Some(q) { q.gap } else if kind == CLERK { 0.26 } else { g.gap * 1.25 }) / s.gun_ease()
         } else {
             s.mobs[i].burst = 0
             s.mobs[i].aim = 0.0

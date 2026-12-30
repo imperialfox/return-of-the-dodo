@@ -36,5 +36,10 @@ pub fn Sim.issued(s: Sim, i: u64) -> Option<Issue> {
 /// Its breed as it is with what it carries: everything about where it stands and how long it waits.
 pub fn Sim.trade(s: Sim, i: u64) -> Breed {
     let b = breed(s.mobs[i].kind)
+    // In the mill whoever has a gun starts out slow: see `gun_pace`.
+    if s.horde.len() > 0 && b.gun > 0 { let k = s.gun_ease(); return Breed { walk: b.walk * k, run: b.run * k, raise: b.raise / k, pause: b.pause / k, ..b } }
     if s.issued(i) is .Some(q) { Breed { near: q.near, far: q.far, pause: q.pause, ..b } } else { b }
 }
+
+/// The share of their pace and rate of fire those with guns have just now: all of it, anywhere but in the first half of a night at the mill.
+pub fn Sim.gun_ease(s: Sim) -> f32 { if s.horde.len() == 0 { 1.0 } else { gun_pace(s.horde[0].round) } }

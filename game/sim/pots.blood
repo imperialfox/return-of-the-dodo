@@ -406,7 +406,7 @@ pub fn Sim.foe_toss(mut s: Sim, i: u64) -> bool {
     // Not through a wall, and not onto a colleague.
     if s.world.ray(x, z, (s.mobs[i].lx - x) / d, (s.mobs[i].lz - z) / d, d, LOW, 0.0) < d - 0.1 { return false }
     for m in s.mobs { if m.mood != .Dead && dist(m.x, m.z, s.mobs[i].lx, s.mobs[i].lz) < 3.4 { return false } }
-    s.foe_pot = if kind == FACTOR { 9.0 } else { 16.0 }
+    s.foe_pot = (if kind == FACTOR { 9.0 } else { 16.0 }) / s.gun_ease()
     s.pots.push(lob(POWDER, p2(x, z), p2(s.mobs[i].lx, s.mobs[i].lz), i.to_i32(), FOE_FUSE))
     s.mobs[i].hop = 1.0
     s.emit(.Toss, x, z, 10.0, 0.0)
