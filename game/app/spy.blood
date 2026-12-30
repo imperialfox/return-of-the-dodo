@@ -259,6 +259,24 @@ priv fn App.solids(mut a: App, cx: f32, cz: f32) {
     }
 }
 
+/// What `cone` shows, with its edge drawn as one line, for whoever looks from high above.
+pub fn App.outlined(mut a: App, i: u64) {
+    let m = a.sim.mobs[i].clone()
+    let (reach, half) = a.sim.outlook(i)
+    let hex = if m.sees { RED } else if m.notice > 0.05 || m.on_edge() { GOLD } else { CREAM }
+    let (fx, fz) = (m.x, m.z)
+    let n: u32 = 18
+    for k in 0..=n {
+        let t = m.yaw + (k.to_f32() / n.to_f32() * 2.0 - 1.0) * half
+        let l = a.sim.world.ray(m.x, m.z, t.sin(), t.cos(), reach, sim.LOW, 0.0)
+        let (x, z) = (m.x + t.sin() * l, m.z + t.cos() * l)
+        a.trace(fx, fz, x, z, 0.07, 0.3, hex, 0.8)
+        fx = x
+        fz = z
+    }
+    a.trace(fx, fz, m.x, m.z, 0.07, 0.3, hex, 0.8)
+}
+
 /// How far one of them would notice a dodo standing as this one stands now, by the same numbers as `Sim.perceive`.
 priv fn App.cone(mut a: App, i: u64, al: f32) {
     let m = a.sim.mobs[i].clone()

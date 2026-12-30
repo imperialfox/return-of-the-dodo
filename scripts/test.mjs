@@ -25,7 +25,7 @@ const SHARED = 'together nightcrew lobby nest smooth duel party friends wire hal
 // Which suites cover which files. The first word of a rule says how: "screen" runs every way of playing, "rule" runs the mouse only.
 const RULES = [
   [/^game\/sim\/(nightcrew(_tests)?|horde|throng)\.blood$|^game\/app\/horde\.blood$/, 'rule', 'nightcrew horde'],
-  [/^game\/(sim|app|art)\/(cartographer|chief|factor|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|reef|swamp|ship|tracker|weather|about|again|bar|compare|hatch|keep|loot|lab|line|marks|shelf|ferry|sight|tape|wiki|fidget|over|wear|graphics|log|photo|walls|footing|effort|colour|tune|trial|emotes|drag|dev)(_tests)?\.blood$/, 'own'],
+  [/^game\/(sim|app|art)\/(cartographer|chief|factor|chores|doors|food|glass|highlands|horde|jobs|loan|melee|proofs|reef|swamp|ship|tracker|weather|about|again|bar|compare|hatch|keep|loot|lab|line|marks|shelf|ferry|sight|tape|wiki|fidget|over|wear|graphics|log|photo|walls|footing|effort|colour|tune|trial|emotes|drag|dev|markup)(_tests)?\.blood$/, 'own'],
   [/^game\/(sim|app)\/paths\.blood$/, 'screen', 'paths'], [/^game\/sim\/paths\.blood$/, 'rule', 'together saves shelf'],
   [/^game\/app\/asks\.blood$/, 'screen', 'trial'], [/^game\/sim\/aim(_tests)?\.blood$/, 'rule', 'tune shots raid'],
   [/^game\/(app|art)\/scraps(_tests)?\.blood$/, 'screen', 'scraps'],
@@ -57,7 +57,7 @@ const RULES = [
   [/^game\/art\/(scene|package)\.blood$|^web\/(gl|shaders|pace)\.js$/, 'rule', 'graphics raid shots weather sight pace edge highlands reef swamp blood speed'],
   [/^game\/app\/dread\.blood$/, 'rule', 'music weather'],
   [/^web\/(audio|tunes)\.js$/, 'rule', 'guns music shots ears'], [/^web\/(store|sw|bridge|crew|main)\.js$|^web\/index\.html$/, 'rule', 'raid saves faults tape pace keys guns find deck'],
-  [/^game\/art\/studio\.blood$/, 'screen', 'photo dev'], [/^game\/app\/things\.blood$|^web\/pins\.js$/, 'screen', 'dev'], [/^game\/art\/tint\.blood$/, 'screen', 'colour'],
+  [/^game\/art\/studio\.blood$/, 'screen', 'photo dev'], [/^game\/app\/things\.blood$|^web\/pins\.js$/, 'screen', 'dev markup'], [/^game\/app\/(dev|heat)(_tests)?\.blood$/, 'screen', 'markup'], [/^game\/art\/tint\.blood$/, 'screen', 'colour'],
   [/^game\/app\/news\.blood$/, 'rule', 'log'],
   [/^game\/app\/deck\.blood$/, 'rule', 'deck graphics'],
   [/^game\/app\/qr\.blood$|^web\/ferry\.js$/, 'screen', 'ferry'], [/^web\/gauge\.js$/, 'rule', 'gauge'], [/^web\/(tape|shelf)\.js$/, 'screen', 'tape shelf'], [/^web\/font\.js$|^web\/fonts\//, 'rule', 'design wiki marks vitals'],
