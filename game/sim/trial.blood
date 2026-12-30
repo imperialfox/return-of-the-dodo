@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will, with its words in `ASKS` (game/app/asks.blood): the page asks by name.
-pub const TRIALS: [str; 42] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "piano", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading", "hurt", "wreck-walk", "writing", "low-health", "crossing", "gun-tuning"]
+pub const TRIALS: [str; 43] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "piano", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading", "hurt", "wreck-walk", "writing", "low-health", "crossing", "gun-tuning", "tall-grass"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -322,7 +322,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.pro.worn[1] = loaded(G_SMG, 1.0)
         for g in [G_SMG, G_SHOT, G_CARB, G_BOLT] { s.stock(g) }
         s.stand([put_of(P_KEG, -1.0, 2.0, false), put_of(P_KEG, -2.2, 1.4, false)])
-        s.say("Turn a slider, then shoot. Nobody shoots back, and a reload shows the ring.")
+        s.say("Turn a slider, then shoot. Aim short with the mouse and the shot comes down too soon.")
         return .Some(move s)
     }
     if name == "close-calls" {
@@ -475,6 +475,23 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.put_at(4.1, -5.2)
         s.me.sneak = true
         s.say("A clerk is round the corner. Throw a pebble onto the road, then creep past behind.")
+        return .Some(move s)
+    }
+    if name == "tall-grass" {
+        // On the open ground north of the big field, with two of them after the dodo already.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.put_at(15.0, -1.0)
+        for x in [9.0f32, 21.0] {
+            s.on_duty(CLERK, x, -7.0, 5.0, 0.0)
+            let i = s.mobs.len() - 1
+            s.mobs[i].lx = 15.0
+            s.mobs[i].lz = -1.0
+            s.mobs[i].notice = 1.0
+            s.turn_mood(i, .Combat)
+            s.mobs[i].cool = 1.5
+        }
+        s.say("They have seen you. Run into the tall cane, turn off to one side, then stop or creep.")
         return .Some(move s)
     }
     .None

@@ -198,16 +198,24 @@ priv const EARSHOT: f32 = 28.0
 /// Is the dodo trying not to be found? It creeps, sits in something or wears a clerk's coat.
 pub fn App.furtive(a: App) -> bool { a.sim.phase == .Raid && !a.sim.is_horde() && !a.watching() && (a.sim.me.sneak || a.sim.me.hid is .Some(_) || a.sim.me.guise is .Some(_)) }
 
-/// For a dodo that is, how far each of those it can see would make it out where it stands now, and which way they look.
+/// Is it in standing cane, where whoever is after it has to come close?
+pub fn App.in_grass(a: App) -> bool { a.sim.phase == .Raid && !a.watching() && a.sim.world.in_cane(a.sim.me.x, a.sim.me.z) }
+
+/// For a dodo that is either, how far each of those it can see would make it out where it stands now, and which way they look.
 pub fn App.watchers(mut a: App) {
     a.spy.dots = 0
-    if !a.furtive() || a.testing() && a.seeing(SEE_SIGHT) { return }
+    let grass = a.in_grass()
+    if !a.furtive() && !grass || a.testing() && a.seeing(SEE_SIGHT) { return }
     for i in 0..a.sim.mobs.len() {
         let m = a.sim.mobs[i]
-        if m.mood == .Dead || m.mood == .Combat || m.mood == .Windup || m.whose() != sim.COMPANY || !a.scene.visible(m.x, m.z, 4.0) { continue }
+        if m.mood == .Dead || (m.mood == .Combat || m.mood == .Windup) && !grass || m.whose() != sim.COMPANY || !a.scene.visible(m.x, m.z, 4.0) { continue }
+        let after = m.mood != .Idle && m.mood != .Flee
         if m.shown >= 0.35 { a.cone(i, 0.85 * m.shown); continue }
+        if !a.furtive() && !after { continue }
         // Out of sight but near enough to hear breathing: where it stands, and which way it is turned.
         if sim.dist(m.x, m.z, a.sim.me.x, a.sim.me.z) > EARSHOT { continue }
+        // Nobody can look every way at once, so in the cane whoever is after the dodo shows how far it sees behind its back as well.
+        if grass && after { a.cone(i, 0.95) }
         a.ring(m.x, m.z, 0.5, 0.3, CREAM, 0.75)
         a.trace(m.x + m.yaw.sin() * 0.6, m.z + m.yaw.cos() * 0.6, m.x + m.yaw.sin() * 1.7, m.z + m.yaw.cos() * 1.7, 0.3, 0.16, CREAM, 0.9)
     }
@@ -283,10 +291,12 @@ priv fn App.cone(mut a: App, i: u64, al: f32) {
     let (reach, half) = a.sim.outlook(i)
     let hex = if m.sees { RED } else if a.sim.taken_in(i) { LEAF } else if m.notice > 0.05 || m.on_edge() { GOLD } else { CREAM }
     let n: u32 = 14
+    // On tall cane the dots need a dark rim, or they are lost among the leaves.
+    let grass = a.in_grass()
     for k in 0..=n {
         let t = m.yaw + (k.to_f32() / n.to_f32() * 2.0 - 1.0) * half
         let l = a.sim.world.ray(m.x, m.z, t.sin(), t.cos(), reach, sim.LOW, 0.0)
-        if k == 0 || k == n { a.trace(m.x, m.z, m.x + t.sin() * l, m.z + t.cos() * l, 0.07, 0.5, hex, 0.8 * al) } else { a.speck(m.x + t.sin() * l, m.z + t.cos() * l, 0.07, hex, al, 2.4) }
+        if k == 0 || k == n { a.trace(m.x, m.z, m.x + t.sin() * l, m.z + t.cos() * l, 0.07, 0.5, hex, 0.8 * al) } else { if grass { a.speck(m.x + t.sin() * l, m.z + t.cos() * l, 0.6, INK, 0.75 * al, 5.0) }; a.speck(m.x + t.sin() * l, m.z + t.cos() * l, if grass { 0.6 } else { 0.07 }, hex, al, if grass { 3.4 } else { 2.4 }) }
     }
 }
 
