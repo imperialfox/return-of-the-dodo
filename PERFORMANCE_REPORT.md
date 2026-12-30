@@ -72,7 +72,7 @@ Settings has a Graphics page with seven levels and Automatic. `LEVELS` in `web/g
 | Pictures a second | 60 at most | free | free | free | free | free |
 | Village at 1920 x 1080, ms in software | 262 | 562 | 1179 | 2009 | 2742 | 4470 |
 
-**Steam Deck** (saved as 7) is Balanced with one dot drawn for each of its screen, 1.1 million at most. The Deck's card does 1.6 trillion sums a second where the M1 Pro does 5.2, so from the Mac's times a picture there should take about 13 ms. That is a guess: nobody has timed one. High would draw 2.3 million dots, and Balanced 1.6.
+**Steam Deck** (saved as 7) is High with one dot drawn for each of its screen, 1.1 million at most. It was Balanced until the first real Deck was timed, on 2026-12-30 (see "On a real Steam Deck"): dot for dot the two cost the same there.
 
 **Pictures a second** (`Settings.cap`) uses the same clock as Saver's 60 (`Host.every`). While it is on, lateness is judged against the limit and by the average wait, because 60 on a screen of 90 comes as one refresh and two by turns. Without that, Saver and a limit of 60 would have looked like a slow card there and lost dots.
 
@@ -206,3 +206,28 @@ Each idea was timed on the M1 Pro before anything was built, on High, full scree
 - **Lighter textures: not done.** With ground textures of 2 by 2 dots the picture was no faster in any of four places.
 - **Reusing objects: not done.** Ten seconds of play left 1.6 MB to clear away, and the game's own memory did not grow in 30 seconds with 60 enemies.
 - **Simpler distant objects: not done.** The camera looks down, so everything is about equally far away. Half the triangles in every model would save about 1.5 ms of 16 in a crowd of 32 and nothing measurable elsewhere, for a second set of models to build and hold. On an iPhone leaving out the models altogether changed nothing. Worth another look if crowds grow well past 40.
+
+## On a real Steam Deck, 2026-12-30
+
+The first speed test on a Deck (Chrome in Desktop Mode, card `vangogh`, build 59f8119), in milliseconds a picture:
+
+| | Village | Cane | Mill | Forest | 32 enemies |
+|---|---|---|---|---|---|
+| Saver | 3.8 | 3.5 | 5.2 | 3.9 | 4.8 |
+| Balanced, 1.9 million dots | 15.2 | 15.7 | 21.2 | 16.2 | 19.9 |
+| High, 3.6 million dots | 24.0 | 24.0 | 32.6 | 27.1 | 30.7 |
+| High, half those dots | 14.7 | 15.0 | 21.3 | 16.0 | 19.6 |
+| High, models in one flat colour | 18.4 | 19.0 | 16.5 | 17.3 | 20.2 |
+| High, no plants | 20.8 | 16.1 | 31.6 | 16.1 | 28.2 |
+
+The first seconds of real play there, at the Deck level in a window of 1198 by 542: a steady 45 a second, which is its limit, and 9.4 ms of card time in a raid out of the 22 there are. No horde minute yet.
+
+**Hidden dots.** Half of the mill's time went on painting models. Counting in the test browser how often each dot of a picture is painted showed why: the mill's floor is boards over a slab, in one model, and the slab came first. An Apple card sorts that out by itself, the Deck's does not. Buildings and plants are now put in order once, while loading, the nearest triangle first (`nearest` in `web/bridge.js`). Times each dot is painted, before and after, the ground included:
+
+| Village | Cane | House | Mill | Garden | Forest | Tea | 32 enemies |
+|---|---|---|---|---|---|---|---|
+| 1.32 to 1.14 | 1.43 to 1.29 | 1.76 to 1.31 | 2.38 to 1.37 | 1.58 to 1.25 | 1.76 to 1.35 | 2.06 to 1.41 | 1.52 to 1.34 |
+
+The picture stays the same: at most 27 dots in a million differ enough to see. The gain in milliseconds has not been timed on a Deck. Corners are shared a little less, so cards that sort by themselves have slightly more corners to work out. Drawing the solid models twice, first for depth alone, would bring the mill to 1.08, but it would double those corners for every card, so it was left out.
+
+**The level.** Balanced and High cost the same there dot for dot, so the Deck level now has High's undergrowth and sunbeams for its 1.1 million dots. If pictures come late it gives up dots, as every chosen level does.

@@ -2,7 +2,7 @@
 // node tests/graphics.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 const { open, hands, words } = require('./driver.cjs');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
-const DOOR = 706, FIRST = 3620, SCENERY = 3628, LIMIT = 3629, BLUR = 3630, NAMES = ['Automatic', 'Saver', 'Low', 'Balanced', 'High', 'Ultra', 'Max', 'Steam Deck'], SAVED = [0, 3, 2, 4, 1, 5, 6, 7], LEVEL = [3, 0, 1, 2, 3, 4, 5, 2];
+const DOOR = 706, FIRST = 3620, SCENERY = 3628, LIMIT = 3629, BLUR = 3630, NAMES = ['Automatic', 'Saver', 'Low', 'Balanced', 'High', 'Ultra', 'Max', 'Steam Deck'], SAVED = [0, 3, 2, 4, 1, 5, 6, 7], LEVEL = [3, 0, 1, 2, 3, 4, 5, 3];
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  graphics ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 400)}`); if (!ok) bad++; };
 
@@ -24,6 +24,15 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  graphi
   await h.hit(601); await step(3); check(await said('Low'), 'Settings says which level is chosen');
   await h.hit(DOOR); await step(3); check(await state() === 30, 'its row leads to the page', await state());
   const { c } = await h.controls(); check([...NAMES.keys()].every((i) => c[FIRST + i]?.[3] >= 38) && c[SCENERY]?.[3] >= 38 && c[BLUR]?.[3] >= 38, 'everything is big enough for a thumb', c);
+
+  // Buildings and plants are kept nearest part first, so that a card need not paint what is hidden. No triangle may be lost on the way.
+  const sorted = await page.evaluate(async () => {
+    const { nearest, make } = await import(new URL('bridge.js', document.baseURI)), g = dodo.g, m = g.mesh(1020), was = m.i.slice(), v = m.v.slice(), way = [0, -1, 0], now = nearest(v, was, way, 0.2), kept = make(g, 1020).idx;
+    const all = (i) => { const o = []; for (let t = 0; t < i.length; t += 3) o.push(`${i[t]} ${i[t + 1]} ${i[t + 2]}`); return o.sort().join(); };
+    const deep = (t) => Math.floor(Math.max(...[0, 1, 2].map((k) => -v[now[t + k] * 14 + 1])) / 0.2); let back = 0; for (let t = 3; t < now.length; t += 3) if (deep(t) < deep(t - 3)) back++;
+    return { same: all(was) === all(now) && all(was) === all(kept), moved: kept.some((x, i) => x !== was[i]), back };
+  });
+  check(sorted.same && sorted.moved && sorted.back <= 2, 'the mill is drawn nearest part first, with nothing lost', sorted);
 
   // What a level draws, as the page would draw it on a large screen.
   const drawn = () => page.evaluate(() => { const d = dodo, r = d.r; d.frame(1 / 60, false); d.frame(1 / 60, false); while (r.gl.getError()); r.quality = d.level(d.state[4])[0]; r.scale = 0.25; const p = d.g.picture(); r.draw(p, 640, 360); return { level: r.quality, tris: r.stats.tris, map: r.shadowSide, error: r.gl.getError() }; });
