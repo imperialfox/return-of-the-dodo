@@ -220,7 +220,7 @@ The first speed test on a Deck (Chrome in Desktop Mode, card `vangogh`, build 59
 | High, models in one flat colour | 18.4 | 19.0 | 16.5 | 17.3 | 20.2 |
 | High, no plants | 20.8 | 16.1 | 31.6 | 16.1 | 28.2 |
 
-The first seconds of real play there, at the Deck level in a window of 1198 by 542: a steady 45 a second, which is its limit, and 9.4 ms of card time in a raid out of the 22 there are. No horde minute yet.
+The first seconds of real play there, at the Deck level in a window of 1198 by 542: a steady 45 a second, which is its limit, and 9.4 ms of card time in a raid out of the 22 there are. Later that day, eight minutes of horde on the full screen (1280 by 800): 45 a second throughout, card time 12 to 13 ms and 15 at the slowest, 10 late pictures. Both were before the two changes below.
 
 **Hidden dots.** Half of the mill's time went on painting models. Counting in the test browser how often each dot of a picture is painted showed why: the mill's floor is boards over a slab, in one model, and the slab came first. An Apple card sorts that out by itself, the Deck's does not. Buildings and plants are now put in order once, while loading, the nearest triangle first (`nearest` in `web/bridge.js`). Times each dot is painted, before and after, the ground included:
 
@@ -231,3 +231,9 @@ The first seconds of real play there, at the Deck level in a window of 1198 by 5
 The picture stays the same: at most 27 dots in a million differ enough to see. The gain in milliseconds has not been timed on a Deck. Corners are shared a little less, so cards that sort by themselves have slightly more corners to work out. Drawing the solid models twice, first for depth alone, would bring the mill to 1.08, but it would double those corners for every card, so it was left out.
 
 **The level.** Balanced and High cost the same there dot for dot, so the Deck level now has High's undergrowth and sunbeams for its 1.1 million dots. If pictures come late it gives up dots, as every chosen level does.
+
+## Crowds, 2026-12-30
+
+A night's test on the M1 Pro Mac, nearly five hours and 150 rounds (build 59f8119, 3.6 million dots): High took the same 9.6 to 16 ms in the last hour as in the first, so heat does not slow it. In flown-through play every place held 60 but the pile of 32 enemies, where 19 of 40 rounds fell below 58 and most of those stayed between 50 and 58. The very last round was slow everywhere, most likely because the Mac was being used again. In real play the Mac's horde minutes have held 59 to 60 since our own tests stopped running beside them.
+
+The enemies themselves are 2.8 ms of the 15.4 there. Each is about 17,500 triangles, drawn once for the eye and once more for its shadow. Shadows are now cast by the simpler models that Saver and Low already had (`shade_model` in `game/art/scene.blood`): 260,000 triangles of enemy shadow instead of 561,000 in that pile, out of 1.9 million in all. Side by side the shadows cannot be told apart. The gain in milliseconds has not been timed.

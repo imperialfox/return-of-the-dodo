@@ -19,3 +19,16 @@ test "a mangrove is drawn as it is, and something plainer casts its shadow" {
     assert c.runs[4] == M_SWAMP_SHADE && c.runs[5] == c.runs[1] && c.runs[6] == 2 && c.runs[7] & 5 == 5
     assert c.runs[8] == M_SWAMP + 1 && c.runs[11] & 5 == 1
 }
+
+test "every enemy has a simpler double to cast its shadow" {
+    let seen: u32 = 0
+    for id in M_FOE..M_FOE + 90 {
+        let other = shade_model(id)
+        let (m, s) = (model(id), model(other))
+        assert other != id && (m.i.len() == 0) == (s.i.len() == 0) && s.i.len() <= m.i.len()
+        if m.i.len() > 0 { seen += 1 }
+    }
+    assert seen > 20
+    for id in M_LOCAL..M_LOCAL + 10 { assert shade_model(id) == id + 10 && model(id + 10).i.len() <= model(id).i.len() }
+    assert shade_model(M_FOE + FOE_PLAIN) == M_FOE + FOE_PLAIN && shade_model(M_LOCAL + 10) == M_LOCAL + 10
+}
