@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass, Line, Graphics, Ferry, Ropes, Log, Photo, Colour }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass, Line, Graphics, Ferry, Ropes, Log, Photo, Colour, Dev }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -198,7 +198,7 @@ pub struct App {
     pub ears: Ears
     /// What is being read or overheard. See scraps.blood.
     pub scraps: Scraps
-    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 131072 keep a picture, 32768 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`), 262144 copy the code of a room, 524288 do what was asked about moving a save (`App.ferry_deed`), 1048576 copy the colour grade in words, 2097152 do what was asked about the party (`Chat.act`).
+    /// Bits: 1 write the save, 2 write settings, 4 export, 8 import, 16 full screen, 32 quality changed, 64 look for other players, 128 set out with them, 256 stop looking, 512 keep a report, 131072 keep a picture, 32768 stay with the others in the Nest, 1024 list what is on the shelf, 2048 do what was asked there (`App.errand`), 262144 copy the code of a room, 524288 do what was asked about moving a save (`App.ferry_deed`), 1048576 copy the colour grade in words, 2097152 do what was asked about the party (`Chat.act`), 4194304 do what dev mode asks (`App.dev_deed`).
     pub asks: u32
     pub buzz: u32
     /// What a controller feels like, see rumble.blood. `buzz` is for a phone.
@@ -299,6 +299,8 @@ pub struct App {
     pub shelf: Shelf
     pub ferry: Ferry
     pub photo: Photo
+    /// Flying about and pinning things, for whoever builds the game. See dev.blood.
+    pub dev: Dev
     pub look: Look
     /// The recording being watched, if there is one.
     pub show: Vec<Show>
@@ -312,7 +314,7 @@ pub fn App.new(seed: u64) -> App {
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], loot: new_loot(), grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, shut: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, near_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), scraps: no_scraps(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
         log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), pal: no_pal(), tug: no_tug(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
-        cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, outing: 0, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), look: new_look(), show: [], chat: new_chat(),
+        cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, outing: 0, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), dev: new_dev(), look: new_look(), show: [], chat: new_chat(),
     }
 }
 
@@ -334,7 +336,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Line || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Ferry || a.screen == .Log || a.screen == .Photo || a.screen == .Colour || a.screen == .Proofs || a.screen == .Sight || a.screen == .Graphics || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Line || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Ferry || a.screen == .Log || a.screen == .Photo || a.screen == .Dev || a.screen == .Colour || a.screen == .Proofs || a.screen == .Sight || a.screen == .Graphics || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -381,6 +383,7 @@ pub fn App.close(mut a: App) {
     if a.screen == .Keys || a.screen == .Sight || a.screen == .Graphics || a.screen == .Colour { a.asks |= 2; a.open(.Settings); return }
     if a.screen == .Wiki { let back = a.wiki.from; a.open(back); return }
     if a.screen == .Photo { a.shut_photo(); return }
+    if a.screen == .Dev { a.shut_dev(); return }
     if a.screen == .Log { let back = a.log_from; a.open(back); return }
     if a.screen == .Line { let back = a.cli.from; a.open(back); return }
     if a.screen == .Credits { a.open(.Help); return }
@@ -559,7 +562,7 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if a.screen == .Bag && a.sim.open >= 0 { a.tab = 9 }
     a.gather(dt)
 
-    let (lx, lz) = if a.watching() { (0.0f32, 0.0f32) } else if play { a.pad.lean(a.ui) } else if a.live() && a.sim.open >= 0 && (a.ui.small || a.ui.dev == .Touch) { (ASIDE, 0.0f32) } else if a.screen == .Title { (-1.15f32, -0.25f32) } else if a.screen == .Glass { (a.glass_lean(), 0.0f32) } else { (0.0f32, 0.0f32) }
+    let (lx, lz) = if a.watching() { (0.0f32, 0.0f32) } else if play { a.pad.lean(a.ui) } else if a.live() && a.sim.open >= 0 && (a.ui.small || a.ui.dev == .Touch) { (ASIDE, 0.0f32) } else if a.staged() == .Title { (-1.15f32, -0.25f32) } else if a.staged() == .Glass { (a.glass_lean(), 0.0f32) } else { (0.0f32, 0.0f32) }
     let was_near = a.scene.zoom
     // The title sits close to the dodo and pulls back as play begins.
     a.scene.zoom = sim.mix(a.scene.zoom, if a.screen == .Title || a.screen == .Story { 0.52 } else if a.screen == .Glass { CLOSE } else if a.ui.small { 0.80 } else { 0.90 }, if a.ticks < 3 { 1.0 } else { sim.ease(3.2, dt) })
@@ -583,18 +586,21 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     a.scene.shade = art.shade_of(a.set.shade)
     a.scene.growth = a.set.scenery
     a.scene.plain_foes = a.scene.detail < 2
-    a.scene.posing = a.screen == .Glass
+    a.scene.posing = a.staged() == .Glass
     for i in 0..sim.CREW { a.scene.hues[i] = a.coat_no(i) }
     a.scene.trying = a.tried()
     a.scene.locked = a.unearned()
     a.scene.bare = a.tab != 0 || !a.mirror.full
     let drawn = if a.together() { a.lean() } else { [] }
     a.aim_photo(dt)
+    a.aim_dev(dt)
+    let shy = a.show_all()
     // A picture may borrow another hour of the day, for as long as it takes to draw it.
     let hour = a.sim.hour
     a.sim.hour = a.photo_hour()
     if !a.elsewhere(dt, lx, lz) { a.scene.build(mut a.sim, a.acc / sim.TICK, if a.paused() { 0.0 } else { dt * a.haste() }, lx, lz) }
     a.sim.hour = hour
+    a.hide_again(shy)
     a.bumped()
     a.squeaked()
     a.alight()
@@ -642,12 +648,14 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     if a.has_save && a.kept.len() == 0 && !back && (a.sim.dirty && a.save_t > 0.5 || a.sim.phase == .Raid && a.save_t > 8.0) { a.asks |= 1 }
     if a.asks & 1 == 1 { a.save_t = 0.0; a.sim.dirty = false }
     a.keep_night(dt, hidden)
+    if hidden { a.dev_rest() }
 }
 
 /// Keys and buttons that open and shut panels.
 priv fn App.keys(mut a: App) {
     if a.watching() { return }
     if a.photo_keys() { return }
+    if a.dev_keys() { return }
     // Every other key may be a letter in its text box.
     if a.screen == .Shelf || a.screen == .Ferry { if a.ui.back || a.pad.tap(9) { a.close() }; return }
     if a.line_keys() { return }

@@ -36,6 +36,7 @@ export class Tape {
       await this.late();
       await this.host.shelf?.open(db).catch((e) => console.warn('shelf', e));
       await this.host.ferry?.open(db).catch((e) => console.warn('ferry', e));
+      await this.host.pins?.open(db).catch((e) => console.warn('pins', e));
     } catch (e) {
       if (['unavailable', 'resource_exhausted'].includes(e?.code) && !this.tries) { this.tries = 1; setTimeout(() => this.settle(), 20000); return; }
       this.on = false; this.drop();

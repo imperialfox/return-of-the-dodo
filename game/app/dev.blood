@@ -1,0 +1,862 @@
+/// Dev mode: everything holds still, the camera flies wherever it likes, and whatever is pointed at can be pinned with a tag and a comment.
+/// Over an open menu the same is done to its buttons, which do nothing meanwhile. The pins are kept on this device by web/pins.js, each with a picture,
+/// until they are sent to be worked on. Nothing in here changes the game, and it is only for the owner of the page: it sees the whole island and everybody on it.
+namespace app
+
+/// What a pin says is the matter with it.
+pub const TAGS: [str; 6] = ["Bug", "Looks wrong", "Move it", "Remove it", "Idea", "Love it"]
+priv const TAG_INKS: [u32; 6] = [RED, GOLD, SKY, 0xc98be0, CREAM, LEAF]
+priv const STATES: [str; 4] = ["Still open", "Sent", "Fixed", "All of them"]
+priv const WHERES: [str; 3] = ["Here", "Everywhere", "In menus"]
+
+/// The closing bracket, a key nothing else uses. It opens dev mode over whatever is on screen, and shuts it.
+pub const K_DEV: u32 = 53
+
+priv const SHUT: u32 = 4100
+priv const LIST: u32 = 4101
+priv const SEND: u32 = 4102
+/// The small button a phone gets in the corner of every menu once dev mode has been used: it has no key to press.
+priv const NUB: u32 = 4103
+priv const PIN_COPY: u32 = 4104
+priv const OVER_MENU: u32 = 4105
+priv const KEEP: u32 = 4106
+priv const BIN: u32 = 4107
+priv const TARGET: u32 = 4108
+/// The bar itself: a tap sends it to the other edge, so that nothing is ever out of reach under it.
+priv const SHIFT_BAR: u32 = 4109
+priv const TAG: u32 = 4110
+priv const OLDER: u32 = 4116
+priv const NEWER: u32 = 4117
+priv const WHERE: u32 = 4118
+priv const STATE: u32 = 4119
+priv const PIN_ROW: u32 = 4120
+
+/// How near the camera comes and how far off it goes, metres. Past this neither the shadows nor the land would reach the corners.
+priv const LOWEST: f32 = 6.0
+priv const HIGHEST: f32 = 42.0
+/// Pins nearer each other than this on the screen share one bubble.
+priv const CROWDED: f32 = 30.0
+/// As many as are kept. Nobody will get there, but a database and a phone have their limits.
+priv const MOST: u64 = 400
+/// Seconds after the last letter before a comment is written down.
+priv const PAUSE: f32 = 0.4
+
+@derive(std.Json)
+pub struct Pin {
+    pub no: u32
+    /// Which of `TAGS`, or 9 for none yet.
+    pub tag: u32
+    pub note: str
+    /// Is it on a menu? Otherwise it is in the world.
+    pub flat: bool
+    pub what: str, pub kind: str, pub place: str
+    pub map: u32, pub x: f32, pub y: f32, pub z: f32
+    /// Where on the screen it was, as shares of it, and the screen: its size in the browser's dots and what it was played with.
+    pub sx: f32, pub sy: f32, pub wide: u32, pub tall: u32, pub hands: str
+    /// The trip it was on, so that the same island can be laid out again.
+    pub seed: str, pub moved: u32, pub today: u32, pub hour: u32
+    /// The version of the game, from the host.
+    pub build: str
+    /// 0 open, 1 sent, 2 fixed; and the round it went with, such as `r3-k2f`.
+    pub state: u32, pub round: str
+}
+
+@derive(std.Json)
+priv struct Book { next: u32, rounds: u32, pins: Vec<Pin> }
+
+/// From the host at the start: what was kept, and which version of the game this is.
+@derive(std.Json)
+priv struct Opened { build: str, book: Option<Book> }
+
+/// From the host later: how sending went, and what has been fixed since, by the number of the pin.
+@derive(std.Json)
+priv struct Told { ok: bool, say: str, line: str, round: str, sent: Vec<u32>, fixed: Vec<u32> }
+
+/// For the host: what to do, which pin to take a picture of, whose pictures to throw away, everything there is to keep, and in words those that are open.
+@derive(std.Json)
+priv struct DevDeed { acts: Vec<str>, shot: u32, dropped: Vec<u32>, book: Book, says: Vec<str> }
+
+pub struct Dev {
+    /// What it was opened over, and how that stood.
+    pub from: Screen
+    tab: u32, row: u32, line: u64, focus: u32, zoom: f32, wide: f32, turn: f32
+    /// Is the menu it was opened over in the picture? Otherwise the camera is out flying.
+    pub flat: bool
+    /// Is the camera the studio's at this moment?
+    up: bool
+    pub x: f32, pub z: f32, round: f32, back: f32, goal: f32
+    /// The pointer: the mouse, the last tap, or the cross a controller steers.
+    cx: f32, cy: f32
+    pub pins: Vec<Pin>
+    next: u32, rounds: u32, build: str
+    /// The pin whose card is open, by its number, or 0.
+    pub card: u32
+    /// What else may have been meant by the newest pin, and which of them is chosen.
+    maybe: Vec<Thing>, chosen: u32
+    /// The pin a picture is about to be taken of.
+    shot: u32
+    pub field: Vec<f32>
+    list: bool, page: u64, near: Vec<u32>, where_: u32, state: u32
+    /// Seconds since something changed that is not written down yet, or below nothing.
+    due: f32
+    acts: Vec<str>, dropped: Vec<u32>
+    said: str, paste: str
+    /// Has the bar been sent to the bottom?
+    low: bool
+    /// Where panels lay in the last picture. The world begins outside them.
+    shade: Vec<Box>
+    /// The controls and the writing of the menu underneath.
+    glass: Vec<(u32, Box)>
+    held: Vec<(i32, f32, f32)>, far: f32
+    /// Has it been used on a phone since the page was opened?
+    pub nub: bool
+}
+
+pub fn new_dev() -> Dev {
+    Dev {
+        from: .Play, tab: 0, row: 0, line: 0, focus: 0, zoom: 1.0, wide: 1.0, turn: art.TURN, flat: false, up: false, x: 0.0, z: 0.0, round: art.TURN, back: 20.0, goal: 20.0, cx: 0.0, cy: 0.0, pins: [], next: 1, rounds: 0, build: "",
+        card: 0, maybe: [], chosen: 0, shot: 0, field: [], list: false, page: 0, near: [], where_: 0, state: 0, due: -1.0, acts: [], dropped: [], said: "", paste: "", low: false, shade: [], glass: [], held: [], far: 0.0, nub: false,
+    }
+}
+
+// ── in and out ───────────────────────────────────────────────────────
+
+/// Is dev mode what is on screen, or the command line opened from it?
+pub fn App.deving(a: App) -> bool { a.screen == .Dev || a.screen == .Line && a.cli.from == .Dev }
+
+/// The screen as the camera and the lights should take it: behind dev mode a menu keeps the picture it had.
+pub fn App.staged(a: App) -> Screen { if a.deving() { a.dev.from } else { a.screen } }
+
+/// Why it cannot be opened, or nothing.
+pub fn App.no_dev(a: App) -> str {
+    if !a.wrong.can && !a.testing() { "Dev mode is only for the owner of this page" } else if a.together() { "Not on a shared trip: nobody would hold still" } else if a.watching() { "Not in a recording" } else { "" }
+}
+
+/// Everything stops. `flat` keeps the menu that is open in the picture, to pin its buttons; without it the camera flies.
+/// Nothing is shut or opened by this, so that a menu is found again exactly as it was.
+pub fn App.open_dev(mut a: App, flat: bool) {
+    if a.screen == .Dev || a.screen == .Photo { return }
+    if a.sim.toss > 0.0 { a.tell(sim.simply(.Lower)) }
+    a.dev.from = a.screen
+    a.dev.tab = a.tab
+    a.dev.row = a.row
+    a.dev.line = a.line
+    a.dev.focus = a.ui.focus
+    a.dev.zoom = a.scene.zoom
+    a.dev.wide = a.scene.wide
+    a.dev.turn = a.scene.turn
+    a.dev.flat = flat
+    a.dev.x = a.sim.me.x
+    a.dev.z = a.sim.me.z
+    a.dev.round = art.TURN
+    a.dev.goal = sim.clampf(a.scene.back(), 14.0, 26.0)
+    a.dev.back = a.scene.back()
+    a.dev.card = 0
+    a.dev.shot = 0
+    a.dev.list = false
+    a.dev.near.clear()
+    a.dev.held.clear()
+    a.dev.shade.clear()
+    a.dev.glass.clear()
+    a.dev.said = ""
+    a.dev.cx = a.ui.w * 0.5
+    a.dev.cy = a.ui.h * 0.5
+    a.screen = .Dev
+    a.dev_fresh()
+    a.ui.clicks.push(3)
+}
+
+/// A new state of things: whatever was being pressed belongs to the one before.
+priv fn App.dev_fresh(mut a: App) {
+    a.wiki.rev += 1
+    a.dev.field.clear()
+    a.pad.rest()
+    a.pad.spend()
+    a.ui.focus = 0
+    a.ui.grab = 0
+    a.ui.press = false
+    a.ui.release = false
+    a.ui.ok = false
+    a.ui.alt = false
+    a.ui.back = false
+}
+
+pub fn App.shut_dev(mut a: App) {
+    a.shut_card()
+    if a.dev.due >= 0.0 { a.dev_write() }
+    a.land()
+    a.dev.nub = a.dev.nub || a.ui.dev == .Touch
+    a.scene.zoom = a.dev.zoom
+    a.scene.wide = a.dev.wide
+    a.screen = a.dev.from
+    a.tab = a.dev.tab
+    a.row = a.dev.row
+    a.line = a.dev.line
+    let focus = a.dev.focus
+    a.dev_fresh()
+    a.ui.focus = focus
+    if a.screen == .Play { a.pad.resume() }
+    a.ui.clicks.push(4)
+}
+
+/// The camera back to the game.
+priv fn App.land(mut a: App) { if a.dev.up { a.scene.leave_studio(); a.scene.adrift = false; a.dev.up = false } }
+
+/// The key that opens it over anything, menus included. A text box has it as a letter, so there `/dev` or a tap has to do.
+pub fn App.dev_keys(mut a: App) -> bool {
+    let asked = (a.pad.raw_hits >> K_DEV) & 1 == 1 && !a.set.keys.contains(K_DEV)
+    if a.screen != .Dev {
+        if !asked || a.screen == .Photo || a.catching != 0 || a.no_dev().len() > 0 { return false }
+        a.open_dev(a.screen != .Play)
+        return true
+    }
+    // The sticks steer, so only the D-pad chooses, and only where there is a page to choose from.
+    if a.dev.card == 0 && !a.dev.list || a.ui.dev == .Pad && a.pad.raw_pad & 0xF000 == 0 || a.ui.dev == .Mouse { a.ui.nav_x = 0; a.ui.nav_y = 0 }
+    // Out flying, the button that pins must not also press whichever of ours is lit.
+    if a.ui.dev == .Pad && a.dev.card == 0 && !a.dev.list { a.ui.ok = false }
+    if a.dev.shot != 0 { return true }
+    if a.dev.card != 0 {
+        if a.ui.back || a.pad.hit(K_ENTER) || a.pad.tap(9) { a.shut_card(); a.dev_fresh() }
+        return true
+    }
+    if a.ui.back || a.pad.tap(9) { if a.dev.list { a.dev.list = false; a.dev_fresh() } else { a.shut_dev() }; return true }
+    if asked { a.shut_dev(); return true }
+    if a.pad.hit(letter('L')) || a.pad.tap(3) { a.dev_list([]) }
+    if a.pad.hit(letter('H')) { a.dev_turn_over() }
+    if a.pad.hit(letter('R')) { a.dev.round = art.TURN }
+    if (a.pad.raw_hits >> 49) & 1 == 1 { a.open_line() }
+    true
+}
+
+/// Between the menu it was opened over and the world behind that.
+priv fn App.dev_turn_over(mut a: App) { a.dev.flat = !a.dev.flat; a.dev.near.clear() }
+
+// ── the camera ───────────────────────────────────────────────────────
+
+/// Put the camera where it is wanted, just before the picture is built.
+pub fn App.aim_dev(mut a: App, dt: f32) {
+    if a.dev.due >= 0.0 { a.dev.due += dt; if a.dev.due > PAUSE { a.dev_write() } }
+    if !a.deving() { a.land(); return }
+    if a.dev.flat {
+        // The menu had this picture behind it.
+        a.land()
+        a.scene.zoom = a.dev.zoom
+        a.scene.wide = a.dev.wide
+        a.scene.turn = a.dev.turn
+        return
+    }
+    if !a.dev.up { a.scene.enter_studio(if a.sim.phase == .Base { a.scene.seat } else { a.sim.home }); a.dev.up = true }
+    let free = a.screen == .Dev && a.dev.card == 0 && a.dev.shot == 0
+    let (right, down, round, zoom): (f32, f32, f32, f32) = (0.0, 0.0, 0.0, 0.0)
+    if free {
+        // The higher it flies the faster it goes, so that the picture passes by at the same pace.
+        let step = a.dev.back * 0.95 * dt * (if a.pad.key(K_SHIFT) || a.pad.btn(10) { 2.4 } else { 1.0 })
+        zoom = if a.dev.list { 0.0 } else { a.pad.zoom_by * 1.4 }
+        if a.ui.dev == .Pad {
+            right = a.pad.lx * step
+            down = a.pad.ly * step
+            round = a.pad.rx * 1.7 * dt
+            zoom += ((if a.pad.btn(4) { 1.0f32 } else { 0.0 }) - (if a.pad.btn(5) { 1.0f32 } else { 0.0 })) * dt * 1.3
+        } else {
+            if a.pad.key(letter('A')) || a.pad.key(K_LEFT) { right -= step }
+            if a.pad.key(letter('D')) || a.pad.key(K_RIGHT) { right += step }
+            if a.pad.key(letter('W')) || a.pad.key(K_UP) { down -= step }
+            if a.pad.key(letter('S')) || a.pad.key(K_DOWN) { down += step }
+            if a.pad.key(letter('Q')) { round -= 1.5 * dt }
+            if a.pad.key(letter('E')) { round += 1.5 * dt }
+            if a.pad.key(54) { zoom += dt }
+            if a.pad.key(55) { zoom -= dt }
+            let (x, y, z) = a.dev_drag()
+            right += x
+            down += y
+            zoom += z
+        }
+    }
+    let out = a.sim.world.outdoors()
+    a.dev.goal = sim.clampf(a.dev.goal * zoom.exp(), LOWEST, if out { HIGHEST } else { 26.0 })
+    a.dev.back = sim.mix(a.dev.back, a.dev.goal, sim.ease(12.0, dt))
+    // In a room the wall behind the camera is only ever built to be looked over.
+    a.dev.round = if out { sim.wrap_pi(a.dev.round + round) } else { art.TURN }
+    let (gx, gz) = art.world_way(a.dev.round, right, down)
+    let edge = if out { sim.HALF } else { 24.0 }
+    a.dev.x = sim.clampf(a.dev.x + gx, 0.0 - edge, edge)
+    a.dev.z = sim.clampf(a.dev.z + gz, 0.0 - edge, edge)
+    a.scene.studio.x = a.dev.x
+    a.scene.studio.y = a.sim.world.y(a.dev.x, a.dev.z)
+    a.scene.studio.z = a.dev.z
+    a.scene.studio.tilt = sim.maxf(art.PITCH, art.lowest(a.dev.back))
+    a.scene.turn = a.dev.round
+    a.scene.stand(a.dev.back)
+    a.scene.scout(a.sim.world, dt)
+}
+
+/// Drag the ground along: a finger, or the right mouse button. Two fingers also pinch. Sideways, near and far, and zoom.
+priv fn App.dev_drag(mut a: App) -> (f32, f32, f32) {
+    let metre = 1.0 / a.scene.metre(a.ui.h)
+    let now: Vec<(i32, f32, f32)> = []
+    if a.ui.dev == .Touch {
+        for f in a.ui.fingers {
+            if f.ended || f.fresh && a.shaded(f.x, f.y) { continue }
+            let known = f.fresh
+            for g in a.dev.held { if g.0 == f.id { known = true } }
+            if known { now.push((f.id, f.x, f.y)) }
+        }
+        if now.len() == 0 || now.len() == 1 && a.dev.held.len() == 0 { a.dev.far = 0.0 }
+        // A second finger makes it a pinch, and never a tap.
+        if now.len() > 1 { a.dev.far = 999.0 }
+    } else if a.pad.mouse & 2 != 0 { now.push((2, a.ui.px, a.ui.py)) }
+    let was = std.mem.replace(mut a.dev.held, now.clone())
+    if now.len() == 1 && was.len() == 1 && now[0].0 == was[0].0 {
+        let (dx, dy) = (now[0].1 - was[0].1, now[0].2 - was[0].2)
+        a.dev.far += dx.abs() + dy.abs()
+        // A thumb that only taps trembles a little.
+        if a.ui.dev == .Touch && a.dev.far < 10.0 { return (0.0, 0.0, 0.0) }
+        return (0.0 - dx * metre, 0.0 - dy * metre / 0.8, 0.0)
+    }
+    if now.len() >= 2 && was.len() >= 2 && now[0].0 == was[0].0 && now[1].0 == was[1].0 {
+        let (dx, dy) = ((now[0].1 + now[1].1 - was[0].1 - was[1].1) * 0.5, (now[0].2 + now[1].2 - was[0].2 - was[1].2) * 0.5)
+        let wide = sim.maxf(sim.dist(now[0].1, now[0].2, now[1].1, now[1].2), 20.0)
+        let before = sim.maxf(sim.dist(was[0].1, was[0].2, was[1].1, was[1].2), 20.0)
+        return (0.0 - dx * metre, 0.0 - dy * metre / 0.8, 0.0 - (wide / before).ln())
+    }
+    (0.0, 0.0, 0.0)
+}
+
+/// Is this spot on one of dev mode's own panels?
+priv fn App.shaded(a: App, x: f32, y: f32) -> bool { for b in a.dev.shade { if b.has(x, y) { return true } }; false }
+
+/// Everybody on the map is in the picture while the camera flies, seen by the dodo or not. Gives back how they were, for `App.hide_again`.
+pub fn App.show_all(mut a: App) -> Vec<f32> {
+    let was: Vec<f32> = []
+    if !a.deving() || a.dev.flat { return was }
+    for i in 0..a.sim.mobs.len() { was.push(a.sim.mobs[i].shown); a.sim.mobs[i].shown = 1.0 }
+    was
+}
+pub fn App.hide_again(mut a: App, was: Vec<f32>) { for i in 0..was.len() { a.sim.mobs[i].shown = was[i] } }
+
+// ── pins ─────────────────────────────────────────────────────────────
+
+priv fn App.pin_at(a: App, no: u32) -> i64 { for i in 0..a.dev.pins.len() { if a.dev.pins[i].no == no { return i.to_i64() } }; -1 }
+
+priv fn App.touched(mut a: App) { a.dev.due = 0.0 }
+
+/// Pin whatever is under the pointer, open its card, and have its picture taken first, before the card covers anything.
+pub fn App.new_pin(mut a: App, px: f32, py: f32) {
+    if a.dev.pins.len() >= MOST { a.dev.said = "That is $MOST pins. Send or bin some first."; return }
+    let no = a.dev.next
+    a.dev.next += 1
+    let w = a.sim.world.map
+    let p = Pin {
+        no, tag: 9, note: "", flat: a.dev.flat, what: "", kind: "", place: "", map: w, x: 0.0, y: 0.0, z: 0.0, sx: px / a.ui.w, sy: py / a.ui.h, wide: (a.ui.w * a.ui.k + 0.5).to_u32(), tall: (a.ui.h * a.ui.k + 0.5).to_u32(),
+        hands: match a.ui.dev { .Mouse => "mouse", .Pad => "controller", .Touch => "touch" }, seed: "${a.sim.seed}", moved: a.sim.world.moved, today: a.sim.world.today, hour: a.sim.hour, build: a.dev.build.clone(), state: 0, round: "",
+    }
+    a.dev.maybe.clear()
+    a.dev.chosen = 0
+    if a.dev.flat {
+        let (what, kind) = a.on_glass(px, py)
+        p.what = move what
+        p.kind = move kind
+        p.place = screen_name(a.dev.from)
+        a.dev.pins.push(move p)
+    } else {
+        a.dev.maybe = a.things_at(px, py)
+        a.dev.pins.push(move p)
+        a.mean(0)
+    }
+    a.dev.card = no
+    a.dev.shot = no
+    a.dev.list = false
+    a.dev.said = ""
+    a.dev_fresh()
+    a.touched()
+    a.ui.clicks.push(2)
+}
+
+/// The newest pin is about this one of the things that were under the pointer.
+priv fn App.mean(mut a: App, k: u32) {
+    let i = a.dev.pins.len() - 1
+    let j = k.to_u64()
+    if j >= a.dev.maybe.len() { return }
+    a.dev.chosen = k
+    a.dev.pins[i].what = a.dev.maybe[j].what.clone()
+    a.dev.pins[i].kind = a.dev.maybe[j].kind.clone()
+    a.dev.pins[i].x = a.dev.maybe[j].x
+    a.dev.pins[i].y = a.dev.maybe[j].y
+    a.dev.pins[i].z = a.dev.maybe[j].z
+    a.dev.pins[i].place = a.place_name(a.dev.pins[i].x, a.dev.pins[i].z)
+}
+
+/// What a spot of the menu underneath is: the control there by what is written on it, or else the nearest writing, or only the spot.
+pub fn App.on_glass(a: App, px: f32, py: f32) -> (str, str) {
+    let best: i64 = -1
+    let least: f32 = 1000000000.0
+    for i in 0..a.dev.glass.len() {
+        let b = a.dev.glass[i].1
+        if b.has(px, py) && b.w * b.h <= least { least = b.w * b.h; best = i.to_i64() }
+    }
+    if best >= 0 {
+        let (id, b) = a.dev.glass[best.to_u64()]
+        let say = ""
+        for q in a.ui.words {
+            if !b.has(q.b.x + q.b.w * 0.5, q.b.y + q.b.h * 0.5) || say.len() > 70 { continue }
+            let one = a.in_words(q.s)
+            if !say.contains(one) { say = if say.len() == 0 { one } else { "$say, $one" } }
+        }
+        return (if say.len() > 0 { "\"$say\" button" } else { "Button without words" }, "control $id")
+    }
+    for q in a.ui.words { if q.b.has(px, py) { return ("\"${a.in_words(q.s)}\"", "text") } }
+    ("A spot with nothing on it", "spot")
+}
+
+/// The picture of an item stands for its name.
+priv fn App.in_words(a: App, s: str) -> str {
+    if !s.starts_with(ITEM) { return s.trim().clone() }
+    let tail: str = s[ITEM.len()..s.len()]
+    for i in 0..a.sim.defs.len() { if tail == "$i" { return a.sim.defs[i].name.clone() } }
+    s.clone()
+}
+
+/// The card is put away. A pin nobody said anything about goes with it: it was only a look.
+pub fn App.shut_card(mut a: App) {
+    let i = a.pin_at(a.dev.card)
+    a.dev.card = 0
+    a.dev.shot = 0
+    a.dev.maybe.clear()
+    if i < 0 { return }
+    let k = i.to_u64()
+    if a.dev.pins[k].tag > 5 && a.dev.pins[k].note.trim().len() == 0 { a.unpin(k) }
+}
+
+priv fn App.unpin(mut a: App, k: u64) {
+    a.dev.dropped.push(a.dev.pins[k].no)
+    let _ = a.dev.pins.try_remove(k)
+    a.touched()
+}
+
+/// The host's text box has changed.
+pub fn App.dev_typed(mut a: App, s: str) {
+    let i = a.pin_at(a.dev.card)
+    if i < 0 { return }
+    a.dev.pins[i.to_u64()].note = s.clone()
+    a.touched()
+}
+pub fn App.dev_note(a: App) -> str { let i = a.pin_at(a.dev.card); if i < 0 { "" } else { a.dev.pins[i.to_u64()].note.clone() } }
+
+/// A pin in one line, for whoever is to do something about it.
+pub fn App.pin_words(a: App, p: Pin) -> str {
+    let tag = if p.tag < 6 { TAGS[p.tag.to_u64()] } else { "No tag" }
+    let at = if p.flat { "at ${(p.sx * 100.0 + 0.5).to_u32()}% across, ${(p.sy * 100.0 + 0.5).to_u32()}% down" } else { "at x ${short(p.x)}, z ${short(p.z)}" }
+    let trip = if p.flat || p.moved == 0 { "" } else { ", island laid out as ${p.moved}" }
+    let note = p.note.trim()
+    "Pin ${p.no} · $tag · ${p.place} · ${p.what} (${p.kind}) $at$trip · ${p.wide}x${p.tall} ${p.hands}${if note.len() > 0 { " · $note" } else { "" }}"
+}
+
+/// Has what was pinned gone from its place since? Only told where the camera can see for itself, with the island laid out as it was.
+priv fn App.has_changed(a: App, p: Pin) -> bool { !p.flat && p.map == a.sim.world.map && (p.moved == a.sim.world.moved || p.kind.starts_with("building ")) && !a.still_there(p.kind, p.x, p.z) }
+
+// ── the host ─────────────────────────────────────────────────────────
+
+priv fn App.dev_ask(mut a: App, act: str) { a.dev.acts.push(act.clone()); a.asks |= 4194304 }
+
+/// Have the pins written down now.
+priv fn App.dev_write(mut a: App) { a.dev.due = -1.0; a.dev_ask("keep") }
+
+/// The page is being put away and may not come back: a comment only half written is kept too.
+pub fn App.dev_rest(mut a: App) { if a.dev.due >= 0.0 { a.dev_write() } }
+
+/// Everything the host was asked, once.
+pub fn App.dev_deed(mut a: App) -> str {
+    let says: Vec<str> = []
+    let pins: Vec<Pin> = []
+    for p in a.dev.pins { if p.state == 0 { says.push(a.pin_words(p)) }; pins.push(p.clone()) }
+    let acts = std.mem.replace(mut a.dev.acts, [])
+    let dropped = std.mem.replace(mut a.dev.dropped, [])
+    let shot = if acts.contains("shot") { a.dev.card } else { 0 }
+    std.json.encode(DevDeed { acts: move acts, shot, dropped: move dropped, book: Book { next: a.dev.next, rounds: a.dev.rounds, pins: move pins }, says: move says })
+}
+
+/// What was kept in earlier visits.
+pub fn App.dev_book(mut a: App, text: str) -> bool {
+    let got = std.json.decode<Opened>(text) catch { _ => return false }
+    a.dev.build = got.build.clone()
+    if got.book is .Some(b) {
+        a.dev.next = b.next
+        a.dev.rounds = b.rounds
+        a.dev.pins.clear()
+        for p in b.pins { a.dev.next = if p.no >= a.dev.next { p.no + 1 } else { a.dev.next }; a.dev.pins.push(p.clone()) }
+    }
+    true
+}
+
+/// How it went.
+pub fn App.dev_told(mut a: App, text: str) -> bool {
+    let got = std.json.decode<Told>(text) catch { _ => return false }
+    for i in 0..a.dev.pins.len() {
+        if got.sent.contains(a.dev.pins[i].no) { a.dev.pins[i].state = 1; a.dev.pins[i].round = got.round.clone() }
+        if got.fixed.contains(a.dev.pins[i].no) { a.dev.pins[i].state = 2 }
+    }
+    if got.sent.len() > 0 { a.dev.rounds += 1 }
+    if got.sent.len() + got.fixed.len() > 0 { a.touched() }
+    if got.say.len() > 0 { a.dev.said = got.say.clone(); if a.screen != .Dev { a.toasts.push(Toast { text: got.say.clone(), t: 0.0 }) } }
+    if got.line.len() > 0 { a.dev.paste = got.line.clone() }
+    true
+}
+
+pub fn App.pins_open(a: App) -> u32 { let n: u32 = 0; for p in a.dev.pins { if p.state == 0 { n += 1 } }; n }
+
+/// Hand over every open pin. False if there is none.
+pub fn App.dev_send(mut a: App) -> bool {
+    a.shut_card()
+    let n = a.pins_open()
+    if n == 0 { return false }
+    a.dev.said = "Sending ${count_pins(n)}..."
+    a.dev.paste = ""
+    a.dev_ask("send")
+    true
+}
+
+priv fn count_pins(n: u32) -> str { if n == 1 { "1 pin" } else { "$n pins" } }
+
+/// What follows `/dev`, as typed. The command line has been shut by now.
+pub fn App.dev_line(mut a: App, rest: str) -> Reply {
+    let from = a.cli.from
+    let why = a.no_dev()
+    if why.len() > 0 { return no(why) }
+    if rest == "send" {
+        let n = a.pins_open()
+        return if a.dev_send() { done("Sending ${count_pins(n)}") } else { done("No open pins to send") }
+    }
+    if rest == "build" { return no("Building comes with a later update. /dev flies and pins") }
+    if rest.len() > 0 && rest != "inspectormode" && rest != "inspector" && rest != "fly" { return no("/dev on its own, or /dev send") }
+    a.screen = from
+    if from == .Dev { a.shut_dev(); return done("Back with the dodo") }
+    a.open_dev(false)
+    done("")
+}
+
+// ── drawing ──────────────────────────────────────────────────────────
+
+/// The button that stands in for the key where there are only thumbs.
+pub fn App.dev_nub(mut a: App) {
+    if a.ui.noting || !a.dev.nub || a.ui.dev != .Touch || a.screen == .Play || a.screen == .Dev || a.screen == .Photo || a.screen == .Title || a.no_dev().len() > 0 { return }
+    if a.ui.button(NUB, rect(a.ui.l + 4.0, a.ui.h - a.ui.b - 40.0, 52.0, 36.0), "Pin", GOLD, true) { a.open_dev(true) }
+}
+
+pub fn App.dev_panel(mut a: App) {
+    a.dev.field.clear()
+    if a.dev.flat {
+        let h = a.ui.freeze(a.dev.focus)
+        a.screen = a.dev.from
+        a.draw()
+        a.screen = .Dev
+        a.dev.glass = a.ui.thaw(move h)
+    }
+    if a.dev.shot != 0 {
+        // This picture is the one that is kept: the place, the mark on it, and nothing of ours in the way.
+        a.dev_marks(a.dev.shot)
+        a.dev.shot = 0
+        a.dev_ask("shot")
+        return
+    }
+    a.steer()
+    let shade: Vec<Box> = []
+    a.dev_marks(0)
+    if a.dev.card != 0 { shade.push(a.dev_card()) } else {
+        shade.push(a.dev_bar())
+        if a.dev.list && a.screen == .Dev && a.dev.card == 0 { shade.push(a.dev_pins()) }
+    }
+    a.dev.shade = move shade
+    if a.screen != .Dev || a.dev.card != 0 || a.dev.shot != 0 { return }
+    // Everything of ours has had its chance, so what is left was meant for what lies under it.
+    if a.shaded(a.dev.cx, a.dev.cy) { return }
+    let go = match a.ui.dev {
+        .Mouse => a.ui.release && a.ui.grab == 0 && !a.shaded(a.ui.gx, a.ui.gy) && sim.dist(a.ui.px, a.ui.py, a.ui.gx, a.ui.gy) < 8.0
+        .Touch => a.ui.release && a.ui.grab == 0 && !a.shaded(a.ui.gx, a.ui.gy) && a.dev.far < 10.0 && sim.dist(a.ui.px, a.ui.py, a.ui.gx, a.ui.gy) < 10.0
+        .Pad => !a.dev.list && a.pad.tap(0)
+    }
+    a.point_out()
+    if !go { return }
+    let hit = a.pins_under(a.dev.cx, a.dev.cy)
+    if hit.len() == 1 { a.open_card(hit[0]) } else if hit.len() > 1 { a.dev_list(hit) } else { a.new_pin(a.dev.cx, a.dev.cy) }
+}
+
+/// Where the pointer is.
+priv fn App.steer(mut a: App) {
+    if a.ui.dev == .Pad {
+        if a.dev.flat && !a.dev.list && a.dev.card == 0 {
+            a.dev.cx = sim.clampf(a.dev.cx + a.pad.lx * 460.0 * a.ui.dt, 4.0, a.ui.w - 4.0)
+            a.dev.cy = sim.clampf(a.dev.cy + a.pad.ly * 460.0 * a.ui.dt, 4.0, a.ui.h - 4.0)
+        } else if !a.dev.flat { a.dev.cx = a.ui.w * 0.5; a.dev.cy = a.ui.h * 0.5 }
+        a.ui.sym(26.0, a.dev.cx, a.dev.cy, S_CROSS, CREAM, 0.95)
+    } else { a.dev.cx = a.ui.px; a.dev.cy = a.ui.py }
+}
+
+/// What a click would pin, before it is made.
+priv fn App.point_out(mut a: App) {
+    if a.ui.dev == .Touch || a.dev.cx < 0.0 { return }
+    let (x, y) = (a.dev.cx, a.dev.cy)
+    let say = ""
+    if a.dev.flat {
+        let (what, _kind) = a.on_glass(x, y)
+        let least: f32 = 1000000000.0
+        let box = rect(0.0, 0.0, 0.0, 0.0)
+        for (_id, b) in a.dev.glass { if b.has(x, y) && b.w * b.h <= least { least = b.w * b.h; box = b } }
+        if box.w > 0.0 { a.ui.frame(box, GOLD, 0.10, 8.0, GOLD, 1.0, 2.0) }
+        say = move what
+    } else {
+        let all = a.things_at(x, y)
+        if all.len() == 0 { return }
+        a.girdle(all[0].x, all[0].y, all[0].z, sim.clampf(all[0].r, 0.35, 5.0), GOLD)
+        say = all[0].what.clone()
+    }
+    let size: f32 = if a.ui.small { 14.0 } else { 16.0 }
+    let w = a.ui.width(BODY, size, say) + 20.0
+    let q = rect(sim.clampf(x + 18.0, 4.0, a.ui.w - w - 4.0), sim.clampf(y + 16.0, 4.0, a.ui.h - size - 16.0), w, size + 12.0)
+    a.ui.frame(q, INK, 0.86, 8.0, GOLD, 0.7, 1.2)
+    a.ui.text(BODY, size, q.x + 10.0, q.y + q.h * 0.5, say, CREAM, 1.0, .Left)
+}
+
+/// A dotted ring on the ground round something.
+priv fn App.girdle(mut a: App, x: f32, y: f32, z: f32, r: f32, hex: u32) {
+    let n: u32 = 28
+    for i in 0..n {
+        let t = i.to_f32() * sim.TAU / n.to_f32()
+        let (px, py, w) = a.place(x + t.sin() * r, y + 0.06, z + t.cos() * r)
+        if w > 0.0 && px > 0.0 && py > 0.0 && px < a.ui.w && py < a.ui.h { a.ui.fill(rect(px - 2.0, py - 2.0, 4.0, 4.0), hex, 1.0, 2.0) }
+    }
+}
+
+/// Where a pin is on this picture, if it is.
+priv fn App.pin_spot(a: App, p: Pin) -> Option<(f32, f32)> {
+    if a.dev.flat { return if p.flat && p.place == screen_name(a.dev.from) { .Some((p.sx * a.ui.w, p.sy * a.ui.h)) } else { .None } }
+    if p.flat || p.map != a.sim.world.map { return .None }
+    let (x, y, w) = a.place(p.x, p.y + 0.4, p.z)
+    if w <= 0.0 || x < 0.0 || y < 0.0 || x > a.ui.w || y > a.ui.h { .None } else { .Some((x, y)) }
+}
+
+/// The bubbles on this picture: where each is, and the pins in it. What is fixed stays away, unless the list asks for it.
+priv fn App.bubbles(a: App) -> Vec<(f32, f32, Vec<u32>)> {
+    let out: Vec<(f32, f32, Vec<u32>)> = []
+    for p in a.dev.pins {
+        if p.state == 2 && !(a.dev.list && a.dev.state >= 2) { continue }
+        let .Some((x, y)) = a.pin_spot(p) else { continue }
+        let done = false
+        for i in 0..out.len() { if !done && sim.dist(out[i].0, out[i].1, x, y) < CROWDED { out[i].2.push(p.no); done = true } }
+        if !done { out.push((x, y, [p.no])) }
+    }
+    out
+}
+
+priv fn App.pins_under(a: App, x: f32, y: f32) -> Vec<u32> {
+    let reach: f32 = if a.ui.dev == .Touch { 24.0 } else { 16.0 }
+    for q in a.bubbles() { if sim.dist(q.0, q.1 - 24.0, x, y) < reach { return q.2.clone() } }
+    []
+}
+
+/// Every pin on this picture, or `only` one.
+priv fn App.dev_marks(mut a: App, only: u32) {
+    if only != 0 || a.dev.card != 0 {
+        let i = a.pin_at(if only != 0 { only } else { a.dev.card })
+        if i < 0 { return }
+        let p = a.dev.pins[i.to_u64()].clone()
+        let .Some((x, y)) = a.pin_spot(p) else { return }
+        if !a.dev.flat { a.girdle(p.x, p.y, p.z, 0.8, GOLD) }
+        a.bubble(x, y, "${p.no}", if p.tag < 6 { TAG_INKS[p.tag.to_u64()] } else { GOLD }, true)
+        return
+    }
+    for (x, y, nos) in a.bubbles() {
+        let i = a.pin_at(nos[0])
+        if i < 0 { continue }
+        let p = a.dev.pins[i.to_u64()].clone()
+        if nos.len() > 1 { a.bubble(x, y, "${nos.len()} here", CREAM, true) } else { a.bubble(x, y, "${p.no}", if p.tag < 6 { TAG_INKS[p.tag.to_u64()] } else { CREAM }, p.state == 0) }
+    }
+}
+
+priv fn App.bubble(mut a: App, x: f32, y: f32, say: str, hex: u32, open: bool) {
+    let w = sim.maxf(a.ui.width(HEAD, 15.0, say) + 14.0, 26.0)
+    let al: f32 = if open { 1.0 } else { 0.55 }
+    a.ui.fill(rect(x - 1.5, y - 14.0, 3.0, 14.0), INK, al, 1.0)
+    a.ui.fill(rect(x - 3.5, y - 3.5, 7.0, 7.0), hex, al, 3.5)
+    a.ui.frame(rect(x - w * 0.5, y - 37.0, w, 26.0), hex, al, 13.0, INK, al, 2.0)
+    a.ui.text(HEAD, 15.0, x, y - 24.0, say, INK, al, .Mid)
+}
+
+/// Along the top: what to do, and the four buttons.
+priv fn App.dev_bar(mut a: App) -> Box {
+    let small = a.ui.small
+    let bh: f32 = if small { 38.0 } else { 40.0 }
+    let bw: f32 = if small { 92.0 } else { 118.0 }
+    let menu = a.dev.from != .Play
+    let n: f32 = 4.0
+    let b = rect(a.ui.l + 10.0, if a.dev.low { a.ui.h - a.ui.b - bh - 22.0 } else { a.ui.t + 8.0 }, a.ui.w - a.ui.l - a.ui.r - 20.0, bh + 14.0)
+    a.ui.pane(b, MAIN)
+    let x = b.x + b.w - (bw + 6.0) * n - 2.0
+    let y = b.y + 7.0
+    if a.ui.button(OVER_MENU, rect(x, y, bw, bh), if !a.dev.flat { if menu { "The menu" } else { "The buttons" } } else { "The map" }, INK2, true) { a.dev_turn_over() }
+    x += bw + 6.0
+    if a.ui.button(LIST, rect(x, y, bw, bh), if a.dev.list { "Hide list" } else { "Pins" }, if a.dev.list { GOLD } else { INK2 }, true) { if a.dev.list { a.dev.list = false } else { a.dev_list([]) } }
+    x += bw + 6.0
+    let open = a.pins_open()
+    if a.ui.button(SEND, rect(x, y, bw, bh), if open > 0 { "Send $open" } else { "Send" }, LEAF, open > 0) { let _ = a.dev_send() }
+    x += bw + 6.0
+    if a.ui.button(SHUT, rect(x, y, bw, bh), "Done", INK2, true) { a.shut_dev(); return b }
+    // What is going on, or else how it works.
+    let room = b.w - (bw + 6.0) * n - 24.0
+    if a.ui.spot(SHIFT_BAR, rect(b.x, b.y, room + 12.0, b.h)).click { a.dev.low = !a.dev.low }
+    let size: f32 = if small { 14.0 } else { 16.0 }
+    let cy = b.y + b.h * 0.5
+    let say = if a.dev.said.len() > 0 { a.dev.said.clone() } else if a.dev.flat { "${screen_name(a.dev.from)}, frozen" } else { a.place_name(a.dev.x, a.dev.z) }
+    a.ui.text(HEAD, size + 1.0, b.x + 12.0, if small && a.dev.said.len() == 0 { cy - 9.0 } else if small { cy } else { cy }, a.ui.fit(HEAD, size + 1.0, say, room), CREAM, 1.0, .Left)
+    if small && a.dev.said.len() == 0 { a.ui.text(BODY, 13.0, b.x + 12.0, cy + 10.0, a.ui.fit(BODY, 13.0, if a.dev.flat { "Tap to pin. Tap here to move this bar" } else { "Drag to fly, pinch to zoom, tap to pin" }, room), DIM, 1.0, .Left) }
+    if !small {
+        let says: Vec<(str, str)> = if a.ui.dev == .Touch { [("", "Drag to fly, pinch to zoom, tap to pin")] } else if a.ui.dev == .Pad { [(a.button_for(0), "Pin it"), (a.button_for(3), "List"), (a.button_for(1), "Done")] } else if a.dev.flat { [("", "Click to pin"), ("H", "The map"), ("L", "List"), ("]", "Done")] } else { [("W A S D", "Fly"), ("Shift", "Faster"), ("", "Wheel to zoom"), ("Q E", "Turn"), ("", "Click to pin"), ("L", "List"), ("]", "Done")] }
+        let long = a.key_row(0.0, 0.0, 16.0, says, false) + 24.0
+        let fy = a.ui.h - a.ui.b - (if a.dev.low { 90.0 } else { 26.0 })
+        a.ui.frame(rect(a.ui.w * 0.5 - long * 0.5, fy - 17.0, long, 34.0), INK, 0.72, 10.0, CREAM, 0.16, 1.2)
+        let _ = a.key_row(a.ui.w * 0.5 - long * 0.5 + 12.0, fy, 16.0, says, true)
+    }
+    b
+}
+
+priv fn App.open_card(mut a: App, no: u32) {
+    a.dev.card = no
+    a.dev.maybe.clear()
+    a.dev.list = false
+    a.dev_fresh()
+}
+
+/// What a pin is about, its tag and its comment.
+priv fn App.dev_card(mut a: App) -> Box {
+    let i = a.pin_at(a.dev.card)
+    if i < 0 { a.dev.card = 0; return rect(0.0, 0.0, 0.0, 0.0) }
+    let k = i.to_u64()
+    let small = a.ui.small
+    let choose = a.dev.maybe.len() > 1
+    let changed = a.has_changed(a.dev.pins[k])
+    let w: f32 = if small { 360.0 } else { 420.0 }
+    let rh: f32 = if small { 38.0 } else { 44.0 }
+    let head: f32 = if small { 50.0 } else { 64.0 }
+    let typing = a.ui.dev != .Pad
+    let h = head + (if changed { 22.0 } else { 0.0 }) + rh * (2.0 + (if choose { 1.0 } else { 0.0 }) + (if typing { 1.0 } else { 0.0 }) + 1.0) + 6.0 * 4.0 + 14.0
+    // On whichever side the pin is not. A phone's keyboard comes up from below, so there the card hangs from the top.
+    let left = match a.pin_spot(a.dev.pins[k]) { .Some((x, _y)) => x > a.ui.w * 0.5, .None => false }
+    let b = rect(if left { a.ui.l + 14.0 } else { a.ui.w - a.ui.r - w - 14.0 }, if small { a.ui.t + 6.0 } else { sim.maxf((a.ui.h - h) * 0.42, 14.0) }, w, h)
+    a.ui.pane(b, PICKED)
+    let (x, y) = (b.x + 12.0, b.y + 8.0)
+    let iw = w - 24.0
+    let title = "Pin ${a.dev.pins[k].no}: ${a.dev.pins[k].what}"
+    let hs: f32 = if small { 18.0 } else { 22.0 }
+    a.ui.text(HEAD, hs, x, y + hs * 0.6, a.ui.fit(HEAD, hs, title, iw), CREAM, 1.0, .Left)
+    let sub = if a.dev.pins[k].flat { a.dev.pins[k].place.clone() } else { "${a.dev.pins[k].place}, ${short(a.dev.pins[k].x)} by ${short(a.dev.pins[k].z)}" }
+    if a.dev.pins[k].state > 0 { sub = "$sub. ${STATES[a.dev.pins[k].state.to_u64()]}" }
+    a.ui.text(BODY, 15.0, x, y + hs * 1.2 + 11.0, a.ui.fit(BODY, 15.0, sub, iw), DIM, 1.0, .Left)
+    y = b.y + head
+    if changed { a.ui.text(BODY, 15.0, x, y + 8.0, "This has changed since: it no longer stands here.", GOLD, 1.0, .Left); y += 22.0 }
+    if choose {
+        let names: Vec<str> = []
+        for t in a.dev.maybe { names.push(a.ui.fit(HEAD, 16.0, t.what, iw * 0.6)) }
+        let to = a.ui.choice(TARGET, rect(x, y, iw, rh - 4.0), "About", names, a.dev.chosen)
+        if to != a.dev.chosen { a.mean(to); a.touched() }
+        y += rh
+    }
+    let cw = (iw - 12.0) / 3.0
+    for t in 0..6u32 {
+        let on = a.dev.pins[k].tag == t
+        let r = rect(x + (t % 3).to_f32() * (cw + 6.0), y + (t / 3).to_f32() * (rh + 2.0), cw, rh - 2.0)
+        if a.ui.button(TAG + t, r, TAGS[t.to_u64()], if on { GOLD } else { INK2 }, true) { a.dev.pins[k].tag = if on { 9 } else { t }; a.touched() }
+    }
+    y += rh * 2.0 + 8.0
+    if typing {
+        let box = rect(x, y, iw, rh)
+        a.ui.frame(box, 0x07100f, 0.7, 10.0, CREAM, 0.35, 1.4)
+        a.dev.field = [(box.x + 12.0) * a.ui.k, box.y * a.ui.k, (box.w - 24.0) * a.ui.k, rh * a.ui.k, sim.maxf(18.0 * a.ui.k, 16.0)]
+        y += rh + 8.0
+    }
+    let half = (iw - 8.0) * 0.5
+    if a.ui.button(KEEP, rect(x, y, half, rh), "Keep it", LEAF, true) { a.shut_card(); a.dev_fresh(); return b }
+    if a.ui.button(BIN, rect(x + half + 8.0, y, half, rh), "Bin it", INK2, true) { a.dev.card = 0; a.dev.maybe.clear(); a.unpin(k); a.dev_fresh() }
+    b
+}
+
+/// Open the list, of only these pins if there are any.
+priv fn App.dev_list(mut a: App, near: Vec<u32>) {
+    a.dev.list = near.len() > 0 || !a.dev.list || a.dev.near.len() > 0
+    a.dev.near = near.clone()
+    a.dev.page = 0
+    a.dev.where_ = if a.dev.flat { 2 } else { 0 }
+    a.ui.focus = 0
+}
+
+/// The pins the list is showing, newest first.
+priv fn App.pins_listed(a: App) -> Vec<u64> {
+    let out: Vec<u64> = []
+    for j in 0..a.dev.pins.len() {
+        let i = a.dev.pins.len() - 1 - j
+        let p = a.dev.pins[i]
+        if a.dev.near.len() > 0 { if a.dev.near.contains(p.no) { out.push(i) }; continue }
+        if a.dev.state < 3 && p.state != a.dev.state { continue }
+        if a.dev.where_ == 0 && (p.flat || p.map != a.sim.world.map) || a.dev.where_ == 2 && !p.flat { continue }
+        out.push(i)
+    }
+    out
+}
+
+priv fn App.dev_pins(mut a: App) -> Box {
+    let small = a.ui.small
+    let w: f32 = if small { 330.0 } else { 390.0 }
+    let top = a.ui.t + (if a.dev.low { 8.0 } else if small { 66.0 } else { 74.0 })
+    let b = rect(a.ui.w - a.ui.r - w - 10.0, top, w, a.ui.h - a.ui.b - top - (if a.dev.low { if small { 66.0 } else { 124.0 } } else if small { 8.0 } else { 56.0 }))
+    a.ui.pane(b, MAIN)
+    let (x, y) = (b.x + 10.0, b.y + 10.0)
+    let iw = w - 20.0
+    let rh: f32 = if small { 38.0 } else { 42.0 }
+    if a.dev.near.len() == 0 {
+        let half = (iw - 8.0) * 0.5
+        let (p, q) = (a.dev.where_, a.dev.state)
+        a.dev.where_ = a.ui.choice(WHERE, rect(x, y, half, rh - 4.0), "Where", WHERES, p)
+        a.dev.state = a.ui.choice(STATE, rect(x + half + 8.0, y, half, rh - 4.0), "", STATES, q)
+        if p != a.dev.where_ || q != a.dev.state { a.dev.page = 0 }
+    } else { a.ui.text(HEAD, 18.0, x + 2.0, y + rh * 0.45, "${a.dev.near.len()} pins close together", CREAM, 1.0, .Left) }
+    y += rh + 2.0
+    // At the foot what to paste, once something has been sent, and the way to have the lot in words.
+    let foot = b.y + b.h - rh - 8.0
+    let half = (iw - 8.0) * 0.5
+    if a.ui.button(PIN_COPY, rect(x, foot, half, rh), "Copy in words", INK2, a.pins_open() > 0) { a.dev_ask("copy") }
+    let all = a.pins_listed()
+    let eh: f32 = if small { 44.0 } else { 52.0 }
+    let floor = foot - 8.0
+    if a.dev.paste.len() > 0 {
+        let tall: f32 = 44.0
+        floor -= tall
+        a.ui.text(BODY, 14.0, x + 2.0, floor + 12.0, "Copied. Paste this to Claude:", DIM, 1.0, .Left)
+        a.ui.text(HEAD, 16.0, x + 2.0, floor + 31.0, a.ui.fit(HEAD, 16.0, a.dev.paste, iw), GOLD, 1.0, .Left)
+    }
+    let fit = sim.maxf(((floor - y) / (eh + 4.0)).floor(), 1.0).to_u64()
+    let pages = (all.len() + fit - 1) / fit
+    if a.dev.page >= pages { a.dev.page = 0 }
+    if pages > 1 {
+        let q = (half - 6.0) * 0.5
+        if a.ui.button(NEWER, rect(x + half + 8.0, foot, q, rh), "Newer", INK2, a.dev.page > 0) { a.dev.page -= 1 }
+        if a.ui.button(OLDER, rect(x + half + 14.0 + q, foot, q, rh), "Older", INK2, a.dev.page + 1 < pages) { a.dev.page += 1 }
+    }
+    if all.len() == 0 { let _ = a.ui.para(BODY, 16.0, x + 2.0, y + 6.0, iw, if a.dev.pins.len() == 0 { "No pins yet. Point at anything and click it." } else { "None of those. Change the two choices above to see the others." }, CREAM, 1.0) }
+    for j in 0..fit {
+        let at = a.dev.page * fit + j
+        if at >= all.len() { break }
+        let p = a.dev.pins[all[at]].clone()
+        let r = rect(x, y + j.to_f32() * (eh + 4.0), iw, eh)
+        let h = a.ui.spot(PIN_ROW + j.to_u32(), r)
+        a.ui.frame(r, INK2, CARD, 9.0, CREAM, if h.hot { 1.0 } else { 0.15 }, if h.hot { 2.0 } else { 1.2 })
+        a.ui.fill(rect(r.x + 8.0, r.y + 9.0, 5.0, r.h - 18.0), if p.tag < 6 { TAG_INKS[p.tag.to_u64()] } else { DIM }, 1.0, 2.0)
+        a.ui.text(HEAD, 16.0, r.x + 21.0, r.y + eh * 0.32, a.ui.fit(HEAD, 16.0, "${p.no}. ${if p.tag < 6 { "${TAGS[p.tag.to_u64()]}: " } else { "" }}${p.what}", iw - 30.0), CREAM, 1.0, .Left)
+        a.ui.text(BODY, 14.0, r.x + 21.0, r.y + eh * 0.72, a.ui.fit(BODY, 14.0, if a.has_changed(p) { "This has changed. ${p.note}" } else if p.note.len() > 0 { p.note.clone() } else { p.place.clone() }, iw - 30.0), DIM, 1.0, .Left)
+        if h.click { a.go_to_pin(p); break }
+    }
+    b
+}
+
+/// Fly to a pin and open its card. One that is somewhere else only shows its card.
+priv fn App.go_to_pin(mut a: App, p: Pin) {
+    if p.flat { if p.place == screen_name(a.dev.from) { a.dev.flat = true } } else if p.map == a.sim.world.map { a.dev.flat = false; a.dev.x = p.x; a.dev.z = p.z; a.dev.goal = sim.minf(a.dev.goal, 22.0) }
+    a.open_card(p.no)
+}

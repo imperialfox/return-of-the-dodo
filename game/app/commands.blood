@@ -146,7 +146,7 @@ pub const COMMANDS: [Command; 118] = [
 ]
 
 /// The harmless ones, which follow the others in the list.
-pub const HARMLESS: [Command; 66] = [
+pub const HARMLESS: [Command; 67] = [
     Command { name: "nest", args: "", say: "Leave the test room and go back to your own game", group: WAYS, free: true, words: "" },
     Command { name: "mark", args: "", say: "Put a mark where you are aiming, or take it away", group: WAYS, free: true, words: "" },
     Command { name: "places", args: "", say: "The names of the places here", group: WAYS, free: true, words: "" },
@@ -164,6 +164,7 @@ pub const HARMLESS: [Command; 66] = [
     Command { name: "repeat", args: "<times> [command]", say: "Do it again, as often as you say", group: TOOLS, free: true, words: "2 5 10" },
     Command { name: "quality", args: "<which>", say: "How good the picture is", group: TOOLS, free: true, words: "automatic high low" },
     Command { name: "bug", args: "", say: "Tell Claude that something felt wrong", group: TOOLS, free: true, words: "" },
+    Command { name: "dev", args: "[send]", say: "Fly anywhere, point at things and pin what should change", group: TOOLS, free: true, words: "send" },
     Command { name: "test", args: "", say: "Go to the test room, where the cheats work", group: TOOLS, free: true, words: "" },
     Command { name: "forget", args: "", say: "Clear what you typed before", group: TOOLS, free: true, words: "" },
     Command { name: "help", args: "[command]", say: "How this works, or how one of them does", group: TOOLS, free: true, words: "@command" },
@@ -1088,6 +1089,7 @@ priv fn App.about_tools(mut a: App, name: str, rest: str) -> Reply {
         for i in 0..3u32 { if likeness(["automatic", "high", "low"][i.to_u64()], rest) < 2 { a.set.quality = i; a.asks |= 2 | 32; return done(["The game chooses", "The best there is", "Plain and quick"][i.to_u64()]) } }
         return no("Automatic, high or low")
     }
+    if name == "dev" { return a.dev_line(rest) }
     if name == "bug" {
         if !a.wrong.can { return no("Reports are only kept for the owner of this page") }
         a.screen = a.cli.from
