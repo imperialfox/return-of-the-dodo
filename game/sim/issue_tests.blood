@@ -44,6 +44,8 @@ test "what an issued gun does is the clerk's, not the gun's" {
         assert s.shots.len().to_u32() == gun_of(q.gun).pellets && s.shots[0].dmg == q.harm
         // No volley may be the end of a fresh dodo, on the ordinary level.
         assert q.harm * gun_of(q.gun).pellets.to_f32() * (q.burst + q.more).to_f32() < 50.0
+        // Two of them often fire together, and up close most of a blast lands. At 24 it was too harsh.
+        if q.gun == G_SHOT { assert q.harm * gun_of(q.gun).pellets.to_f32() < 20.0 && q.pause >= 2.0 }
     }
 }
 
