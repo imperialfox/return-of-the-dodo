@@ -866,6 +866,14 @@ pub fn Scene.visible(c: Scene, x: f32, z: f32, reach: f32) -> bool {
     dx.abs() < hw && dz > 0.0 - c.ahead() * d - reach && dz < 0.385 * d + reach
 }
 
+/// What casts a thing's shadow: a simpler model for what there are many of. Nobody can tell from its shadow how many leaves a mangrove has, or how many buttons a clerk.
+fn shade_model(mesh: u32) -> u32 {
+    if mesh == M_SWAMP { return M_SWAMP_SHADE }
+    if mesh >= M_FOE && mesh < M_FOE + 90 { return mesh + FOE_PLAIN }
+    if mesh >= M_LOCAL && mesh < M_LOCAL_END && (mesh - M_LOCAL) % LOCAL_EACH < 10 { return mesh + 10 }
+    mesh
+}
+
 /// Put everything of one kind together, so that a crowd is as few draws as one animal. Kinds keep the order they first came in.
 /// Nothing drawn this way is see-through, so the order does not show.
 pub fn Scene.gather(mut c: Scene) {
@@ -891,10 +899,10 @@ pub fn Scene.gather(mut c: Scene) {
                 }
                 j += 4
             }
-            // There are many mangroves, and nobody can tell from its shadow how many leaves one has.
-            let stand_in = mesh == M_SWAMP && s & 5 == 1
+            let shade = if s & 5 == 1 { shade_model(mesh) } else { mesh }
+            let stand_in = shade != mesh
             c.spare_runs.push(mesh); c.spare_runs.push(first); c.spare_runs.push(count); c.spare_runs.push(if stand_in { s - 1 } else { s })
-            if stand_in { c.spare_runs.push(M_SWAMP_SHADE); c.spare_runs.push(first); c.spare_runs.push(count); c.spare_runs.push(s + 4) }
+            if stand_in { c.spare_runs.push(shade); c.spare_runs.push(first); c.spare_runs.push(count); c.spare_runs.push(s + 4) }
         }
         i += 4
     }
