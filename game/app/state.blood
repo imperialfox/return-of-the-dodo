@@ -227,6 +227,8 @@ pub struct App {
     pub tries: Tries
     /// The wheel of emotes, and somebody to try them on: see emotes.blood and pal.blood.
     pub wheel: Wheel
+    /// The piano in the Nest: see encore.blood.
+    pub keys: Keys
     pub pal: Pal
     pub tug: Tug
     /// Horde mode: was the last night the best yet?
@@ -323,7 +325,7 @@ pub fn App.new(seed: u64) -> App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], mirror: new_mirror(), atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
         set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], loot: new_loot(), grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, shut: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, near_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), scraps: no_scraps(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
-        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), pal: no_pal(), tug: no_tug(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, pass: no_pass(), lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
+        log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), keys: no_keys(), pal: no_pal(), tug: no_tug(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, pass: no_pass(), lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, outing: 0, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), dev: new_dev(), heat: new_heat(), look: new_look(), tuner: new_tuner(), old_had: false, old_up: false, show: [], chat: new_chat(),
     }
 }
@@ -530,9 +532,11 @@ pub fn App.frame(mut a: App, dt: f32, f: [f32], w: [u32]) {
     want = a.trail(want, dt)
     want = a.drift(want, dt)
     want = a.look_after(want)
+    want = a.at_keys(want)
     a.wheel_tick(want, play, dt)
     a.fidgets(want, dt)
     a.pal_tick(dt)
+    a.keys_tick(dt)
     a.drag_keys(play, dt)
 
     a.feel_it()
@@ -711,6 +715,7 @@ priv fn App.acted(mut a: App) {
     if a.sim.phase != .Base || a.sim.focus != .Station || a.screen != .Play { return }
     let k = a.sim.world.stations[a.sim.focus_i].kind
     if k >= sim.THEIRS { a.toasts.push(Toast { text: "That stash is ${a.name_of((k - sim.THEIRS).to_u64())}'s. Yours has your things in it.", t: 0.0 }); return }
+    if k == sim.S_TUNE || k == sim.S_LOW { a.key_down(k == sim.S_LOW); return }
     if k == 0 { a.open(.Bag) } else if k == 1 { a.open(.Trade) } else if k == 2 { a.open(.Bench) } else if k == 3 { a.open(.Board) } else if k == 4 { a.next_seed = a.sim.rng.next(); if a.learning() && a.ropes.step == ROPE_HATCH { a.depart() } else { a.open(.Hatch) } } else if k == 6 { a.open(.Ship) } else if k == 7 { a.open(.Glass); a.line = a.sim.pro.dressed().to_u64() } else { a.open(.Nest) }
 }
 

@@ -1006,7 +1006,7 @@ pub fn App.over(mut a: App) {
     if left { for it in a.sim.pro.remains[0].items { lost += if it.id == sim.CASH { it.n } else { sim.sale_value(a.sim.defs, it) } } }
     let t = a.sim.tally.kills
     let f = a.sim.tally.found
-    let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", if a.sim.house.piano.paid[a.sim.home] { "${a.sim.tally.cash}, and ${sim.PIANO_PAY} for the piano" } else { "${a.sim.tally.cash}" }), if won { ("Pockets worth", "$worth") } else if loan { ("Of your own, lost", "nothing") } else { ("Left behind, worth", "$lost") }]
+    let rows: [(str, str); 5] = [("Time outside", clock(a.sim.tally.time)), ("Company staff retired", "$t"), ("Things found", "$f"), ("Rupees picked up", if a.sim.house.piano.paid[a.sim.home] { "${a.sim.tally.cash}, and ${sim.PIANO_PAY} for the piano" } else if a.sim.house.piano.kept[a.sim.home] { "${a.sim.tally.cash}, and a piano" } else { "${a.sim.tally.cash}" }), if won { ("Pockets worth", "$worth") } else if loan { ("Of your own, lost", "nothing") } else { ("Left behind, worth", "$lost") }]
     let rh: f32 = if small { 27.0 } else { 40.0 }
     let ry = b.y + (if small { 86.0 } else { 130.0 }) + (if left || post || loan { size * 1.28 } else { 0.0 })
     let half = bw * 0.5 - 16.0

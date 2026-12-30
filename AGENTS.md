@@ -82,6 +82,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | The kick into a sprint, puffing under a load, panting when the wind is gone, the limp and breath of low health | `blood test game/art/effort_tests.blood`, `node tests/effort.cjs` |
 | Dragging a friend who is down, and helping them up | `blood test game/sim/crew_tests.blood`, `node tests/drag.cjs mouse`, `touch`, `pad` |
 | The piano that takes two to carry | `blood test game/sim/heavy_tests.blood`, `node tests/piano.cjs mouse`, `touch`, `pad` |
+| The same piano at home in the Nest | `blood test game/app/encore_tests.blood`, `node tests/encore.cjs mouse`, `touch`, `pad` |
 | Zooming in a browser | `node tests/zoom.cjs mouse`, `touch`, `pad` |
 | Marks on the map and its three styles | `node tests/marks.cjs mouse`, `touch`, `pad` |
 | The Cartographer in a browser | `node tests/cartographer.cjs mouse`, `touch`, `pad` |

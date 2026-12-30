@@ -2,7 +2,7 @@
 namespace app
 
 pub const CACHE_NAMES: [str; 8] = ["Crate", "Locker", "Drawers", "Strongbox", "Cabinet", "Body", "Your remains", "Dropped goods"]
-priv const STATION_NAMES: [str; 8] = ["Stash", "Old Cylindraspis, trader", "Workbench", "Madame Rale, errands", "The hatch", "Your nest", "The Second Clutch", "The looking-glass"]
+priv const STATION_NAMES: [str; 10] = ["Stash", "Old Cylindraspis, trader", "Workbench", "Madame Rale, errands", "The hatch", "Your nest", "The Second Clutch", "The looking-glass", "Play the piano", "Play the low part"]
 
 /// Symbols, in the order the host draws them into the atlas.
 pub const S_HEART: u32 = 0
@@ -163,7 +163,7 @@ priv fn App.toast_rows(mut a: App) -> Vec<Box> {
 
 /// Where the messages start while the dodo is up and about, and how many are shown at once.
 pub fn App.messages(a: App) -> (f32, u64) {
-    let raid = a.sim.phase == .Raid
+    let raid = a.sim.phase == .Raid || a.trying()
     // By touch the Nest's messages go under its row of buttons, as they do outside: a long one is as wide as the picture has room for.
     let under = !raid && a.ui.dev == .Touch
     // Below what there is to build with.
@@ -465,6 +465,11 @@ priv fn App.hud(mut a: App) {
         a.pal_up()
         if a.sim.toss <= 0.0 && !a.sim.sits_out(a.sim.home) && !a.lab.laying && !a.at_sliders() { a.reticle(my); a.streak_up(my) }
         a.sliders_up()
+    } else if a.trying() {
+        a.lab_sign()
+        a.trial_sign()
+        a.ask_up()
+        a.pal_up()
     } else {
         // At home the purse matters more than the pulse.
         let x = a.ui.l + 22.0
@@ -494,7 +499,8 @@ priv fn App.hud(mut a: App) {
         let i = a.sim.focus_i
         let (x, y, _w) = a.place(a.sim.world.stations[i].x, 1.6, a.sim.world.stations[i].z - 0.6)
         let k = a.sim.world.stations[i].kind
-        a.offer(x, sim.maxf(y - 20.0, a.ui.t + 40.0), if k >= sim.THEIRS { "${a.name_of((k - sim.THEIRS).to_u64())}'s stash" } else if k == 0 && a.lobby.seats.len() > 1 { "Your stash" } else if k == 2 && a.sim.jobs_done() > 0 { "Workbench: something is ready" } else { STATION_NAMES[k.to_u64()] })
+        // Clear of the keys and of whoever is at them.
+        if k == sim.S_TUNE || k == sim.S_LOW { a.offer(w * 0.5, h * (if a.ui.dev == .Touch { 0.70 } else { 0.72 }), STATION_NAMES[k.to_u64()]) } else { a.offer(x, sim.maxf(y - 20.0, a.ui.t + 40.0), if k >= sim.THEIRS { "${a.name_of((k - sim.THEIRS).to_u64())}'s stash" } else if k == 0 && a.lobby.seats.len() > 1 { "Your stash" } else if k == 2 && a.sim.jobs_done() > 0 { "Workbench: something is ready" } else { STATION_NAMES[k.to_u64()] }) }
     } else if a.sim.focus == .Door {
         let d = a.sim.world.doors[a.sim.focus_i]
         let (x, y, _w) = a.place(d.x, a.sim.world.y(mx, mz) + 1.9, d.z)

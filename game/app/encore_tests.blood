@@ -1,0 +1,100 @@
+/// The piano in the Nest, played alone, by turns, and by two at once.
+namespace app
+
+/// The keys that sounded, as the speakers are given them, and they are forgotten.
+priv fn sounded(mut a: App) -> Vec<u32> {
+    let out: Vec<u32> = []
+    for i in 0..a.sounds.len() / CUE { if a.sounds[i * CUE] == 78.0 { out.push(a.sounds[i * CUE + 3].to_u32()) } }
+    a.sounds.clear()
+    move out
+}
+
+priv fn caller(name: str, at: Vec<i32>, tag: str) -> Waiting { Waiting { name: name.clone(), state: 0, at: at.clone(), tag: tag.clone() } }
+priv fn salon(seats: Vec<Waiting>, me: u32) -> Lobby { Lobby { state: 1, me, code: "", pvp: true, night: 0, locked: false, seats: seats.clone() } }
+
+priv fn at_home() -> App {
+    let a = App.new(5)
+    a.has_save = true
+    a.linked = true
+    a.screen = .Play
+    a.sim.pro.grand = .Some(1)
+    a.sim.me.x = sim.PARLOUR.0 - 1.3
+    a.sim.me.z = sim.PARLOUR.1 + 0.4
+    a.keep_company(0.02)
+    move a
+}
+
+test "it is Swan Lake, a press a note, and it starts again after a rest" {
+    let a = at_home()
+    assert a.sim.world.seats_all(1, 0, true)
+    for i in 0..sim.THEME.len() { a.key_down(false); a.keys_tick(0.3); assert sounded(mut a) == [sim.THEME[i].0] }
+    let said = false
+    for t in a.toasts { if t.text.contains("Swan Lake") { said = true } }
+    assert said && a.sim.me.peck > 0.0
+    a.key_down(false); a.key_down(false)
+    a.keys_tick(7.0)
+    sounded(mut a)
+    a.key_down(false)
+    assert sounded(mut a) == [78]
+}
+
+priv fn gather(mut a: App, mut b: App) {
+    let seats: Vec<Waiting> = [caller("Raphus", a.sim.looks(), a.badge()), caller("Sam", b.sim.looks(), b.badge())]
+    assert a.meet(salon(seats.clone(), 0)) && b.meet(salon(seats, 1))
+    a.keep_company(0.02)
+    b.keep_company(0.02)
+}
+
+test "a friend's notes are heard here, and either can go on from the other" {
+    let a = at_home()
+    let b = at_home()
+    a.company = true
+    b.company = true
+    gather(mut a, mut b)
+    gather(mut a, mut b)
+    assert a.scene.guests.len() == 1 && b.scene.guests.len() == 1 && sounded(mut b).len() == 0
+    a.key_down(false)
+    gather(mut a, mut b)
+    assert sounded(mut b) == [78] && b.scene.guests[0].me.peck > 0.0
+    b.key_down(false)
+    gather(mut a, mut b)
+    assert sounded(mut a) == [78, 71]
+    // Told once, played once.
+    gather(mut a, mut b)
+    assert sounded(mut a).len() == 0
+    sounded(mut b)
+    b.key_down(true)
+    gather(mut a, mut b)
+    let low = sounded(mut a)
+    assert low.len() == 1 && low[0] >= 42 && low[0] <= 54 && a.keys.next == 2
+    // Nonsense makes no sound.
+    for k in [21u32, 31, 53, 64, 999999] { a.key_from(1, k); assert sounded(mut a).len() == 0 }
+}
+
+test "in a friend's Nest it is their piano that counts" {
+    let a = at_home()
+    let host = App.new(6)
+    a.company = true
+    let seats: Vec<Waiting> = [caller("Sam", host.sim.looks(), ""), caller("Raphus", a.sim.looks(), a.badge())]
+    assert a.meet(salon(seats, 1))
+    a.keep_company(0.02)
+    assert a.sim.world.seats_all(2, 1, false)
+    host.sim.pro.grand = .Some(1)
+    a.sim.pro.grand = .None
+    let seats: Vec<Waiting> = [caller("Sam", host.sim.looks(), ""), caller("Raphus", a.sim.looks(), a.badge())]
+    assert a.meet(salon(seats, 1))
+    a.keep_company(0.02)
+    assert a.sim.world.seats_all(2, 1, true)
+}
+
+test "in the try Griff comes in under every note" {
+    let a = App.new(11)
+    assert a.try_out("home-piano")
+    a.pal_tick(0.02)
+    a.key_down(false)
+    a.keys_tick(0.1)
+    assert sounded(mut a) == [78]
+    a.keys_tick(0.1)
+    let low = sounded(mut a)
+    assert low.len() == 1 && low[0] == 47 && a.scene.guests[0].me.peck > 0.0
+}

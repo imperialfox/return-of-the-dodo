@@ -9,9 +9,10 @@ const CASE_LINE: [(f32, f32); 15] = [(0.66, -0.78), (-0.66, -0.78), (-0.66, 0.50
 /// A flat piece cut to that line, drawn in towards the middle by `k`, between two heights.
 priv fn Pen.grand_plate(mut p: Pen, k: f32, y0: f32, y1: f32) {
     let n = CASE_LINE.len()
-    let (cx, cz): (f32, f32) = (-0.20, -0.10)
+    let (cx, cz): (f32, f32) = (0.20, -0.10)
     let at: Vec<(f32, f32)> = []
-    for q in CASE_LINE { at.push((cx + (q.0 - cx) * k, cz + (q.1 - cz) * k)) }
+    // The line is written down as the maker sees it, from the tail. The other way about, the long strings are on the player's left.
+    for i in 0..n { let q = CASE_LINE[n - 1 - i]; at.push((cx + (0.0 - q.0 - cx) * k, cz + (q.1 - cz) * k)) }
     let base = p.base()
     p.vert(cx, y1, cz, 0.0, 1.0, 0.0)
     for q in at { p.vert(q.0, y1, q.1, 0.0, 1.0, 0.0) }
@@ -31,7 +32,7 @@ priv fn Pen.grand_plate(mut p: Pen, k: f32, y0: f32, y1: f32) {
 pub fn Pen.piano(mut p: Pen) {
     let black: u32 = 0x241c1e
     // Three legs on brass wheels, and the pedals between them.
-    for (x, z) in [(-0.52f32, -0.62f32), (0.52, -0.62), (-0.34, 0.56)] {
+    for (x, z) in [(-0.52f32, -0.62f32), (0.52, -0.62), (0.34, 0.56)] {
         p.paint(black, 0.28)
         p.m = M.at(x, 0.07, z)
         p.lathe([(0.0, 0.0), (0.045, 0.0), (0.05, 0.12), (0.085, 0.42), (0.085, 0.48), (0.0, 0.48)], 8)
@@ -55,13 +56,13 @@ pub fn Pen.piano(mut p: Pen) {
     p.grain = 0.0
     for i in 0..13u32 {
         let t = i.to_f32() / 12.0
-        let (x0, x1) = (sim.mix(-0.50, 0.46, t), sim.mix(-0.50, 0.34, t))
+        let (x0, x1) = (sim.mix(0.50, -0.46, t), sim.mix(0.50, -0.34, t))
         let z1 = if t < 0.45 { 0.60 - t * 0.35 } else { 0.44 - (t - 0.45) * 1.25 }
         p.paint(if i < 5 { 0x9a5a34 } else { 0xf0e6c8 }, 0.35)
         p.limb([(x0, 0.838, -0.36, 0.007), (x1, 0.838, z1, 0.007)], 4)
     }
     p.paint(0x8c2f2f, 0.95)
-    p.slab(-0.54, 0.826, -0.30, 0.48, 0.856, -0.24, 0.008)
+    p.slab(-0.48, 0.826, -0.30, 0.54, 0.856, -0.24, 0.008)
     // The keys, a rest for the music, and a sheet of it that has come all this way.
     p.paint(black, 0.22)
     p.slab(-0.64, 0.80, -0.53, 0.64, 0.90, -0.47, 0.012)
