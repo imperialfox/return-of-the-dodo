@@ -79,7 +79,7 @@ fn Sim.pressed(s: Sim) -> bool {
 pub fn Sim.over_what(s: Sim, want: Intent) -> Option<Leap> {
     if s.phase != .Raid && s.phase != .Base || s.me.dead || s.down > 0.0 || s.stunned() || s.host() >= 0 { return .None }
     if s.me.dodge > 0.0 || s.me.airborne() || s.bent(C_GHOST) || s.burden() > 1.0 { return .None }
-    if s.me.wind < OVER_WIND && !s.bent(C_ROLL) { return .None }
+    if s.me.wind < OVER_WIND * s.me.legs() && !s.bent(C_ROLL) { return .None }
     let l = (want.mx * want.mx + want.mz * want.mz).sqrt()
     if l > 0.15 {
         let quick = maxf((s.me.vx * want.mx + s.me.vz * want.mz) / l, 0.0)
@@ -93,7 +93,7 @@ pub fn Sim.over_what(s: Sim, want: Intent) -> Option<Leap> {
 fn Sim.go_over(mut s: Sim, to: Leap, pace: f32) {
     let q = to
     q.long = clampf(dist(q.x0, q.z0, q.x1, q.z1) / maxf(pace * OVER_PACE, 1.5), 0.22, 0.9)
-    if !s.bent(C_ROLL) { s.me.wind -= OVER_WIND }
+    if !s.bent(C_ROLL) { s.me.wind -= OVER_WIND * s.me.legs() }
     s.me.leap = .Some(q)
     s.me.dodge = 0.0
     s.me.reload = 0.0
@@ -116,6 +116,7 @@ fn Sim.leap_tick(mut s: Sim, was: Leap, dt: f32) {
     if k < 1.0 { return }
     s.me.leap = .None
     s.emit(.Vault, s.me.x, s.me.z, 1.0, yaw_of(q.x1 - q.x0, q.z1 - q.z0))
+    s.romp_over(q)
     // As loud as a roll, unless it is trying not to be.
     s.noise(s.me.x, s.me.z, if s.me.sneak { 3.0 } else { 6.0 }, true)
 }

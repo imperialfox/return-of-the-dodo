@@ -411,3 +411,23 @@ test "a roll lets go, and nobody is pulled by two, or through a wall" {
     place(mut s, 0, -26.0, 27.0)
     assert !s.obey(call(CALL_DRAG, 1, 0))
 }
+
+test "two on the hurdles are counted each for themselves, and easy legs are for the one who was silly" {
+    let s = quiet_pair()
+    place(mut s, 0, 6.6, -15.0)
+    place(mut s, 1, 9.0, -18.6)
+    for _i in 0..400u32 {
+        let w = idle_intent()
+        w.mz = -0.983
+        w.mx = 0.184
+        w.dodge = s.over_what(w) is .Some(_)
+        s.tick_all([w, idle_intent()])
+    }
+    assert s.me.romp is .Some(_)
+    let most: f32 = 0.0
+    for e in s.events { if e.kind == .Romp { assert e.who == 0; most = maxf(most, e.a) } }
+    assert most >= 5.0
+    s.sit(1)
+    assert s.me.romp is .Some(q) && q.n == 0 && !s.me.easy_legs()
+    s.sit(s.home)
+}
