@@ -93,13 +93,13 @@ fn App.my_colour(a: App) -> i32 { let q = a.stored("me", "colour"); for i in 0..
 
 // ── in the Nest ──────────────────────────────────────────────────────────────────────
 
-/// What goes round with where this dodo stands: colour, vote, what it is saying, to whom and as which saying, and what it last did for the look of it. No sign that could be taken for the end of a piece.
-pub fn App.badge(a: App) -> str { "${a.my_colour()};${a.chat.vote};${a.chat.no};${a.chat.to};${a.chat.saying};${a.wheel.shown};${a.wheel.count}" }
+/// What goes round with where this dodo stands: colour, vote, what it is saying, to whom and as which saying, what it last did for the look of it, and the last note it played. No sign that could be taken for the end of a piece.
+pub fn App.badge(a: App) -> str { "${a.my_colour()};${a.chat.vote};${a.chat.no};${a.chat.to};${a.chat.saying};${a.wheel.shown};${a.wheel.count};${a.keys.what};${a.keys.count}" }
 
-struct Badge { coat: i32, vote: str, no: u32, to: u64, text: str, shown: u32, count: u32 }
+struct Badge { coat: i32, vote: str, no: u32, to: u64, text: str, shown: u32, count: u32, key: u32, keys: u32 }
 /// One from another machine. Whatever makes no sense in it is left out.
 fn badge_of(tag: str) -> Badge {
-    let q = Badge { coat: -1, vote: "", no: 0, to: sim.ALL, text: "", shown: 0, count: 0 }
+    let q = Badge { coat: -1, vote: "", no: 0, to: sim.ALL, text: "", shown: 0, count: 0, key: 0, keys: 0 }
     if tag.len() > 160 { return q }
     let k = tag.split(";")
     if k.len() < 5 { return q }
@@ -110,6 +110,7 @@ fn badge_of(tag: str) -> Badge {
     q.to = count_of(k[3]).to_u64()
     q.text = sayable(k[4])
     if k.len() > 6 { q.shown = count_of(k[5]); q.count = count_of(k[6]) }
+    if k.len() > 8 { q.key = count_of(k[7]); q.keys = count_of(k[8]) }
     q
 }
 priv fn badge_coat(tag: str) -> i32 { if tag.len() == 0 { -1 } else { badge_of(tag).coat } }
@@ -139,6 +140,7 @@ pub fn App.overhear(mut a: App, was: Lobby) {
         if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name && q.count != 0 && q.count != badge_of(was.seats[i].tag).count && (q.shown == 0 || sim.is_emote(q.shown)) {
             for k in 0..a.scene.guests.len() { if a.scene.guests[k].seat == i { a.scene.guests[k].pose = a.scene.guests[k].pose.then(q.shown, a.sim.ticks) } }
         }
+        if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name && q.keys != 0 && q.keys != badge_of(was.seats[i].tag).keys { a.key_from(i, q.key) }
         let old: str = if i < was.seats.len() && was.seats[i].name == a.lobby.seats[i].name { badge_of(was.seats[i].tag).vote } else { "" }
         if q.vote.len() > 0 && q.vote != old { a.put_line("$name votes for ${q.vote}", coat); a.count_votes() }
     }

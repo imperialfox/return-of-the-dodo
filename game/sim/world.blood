@@ -97,6 +97,8 @@ pub struct World {
     pub closed: i32
     /// Which cane has been cut and what there is to come across, in one number: see sights.blood.
     pub today: u32
+    /// Which of the swamp's channels has been drained: see sluice.blood.
+    pub sluice: u32
     pub solids: Vec<Solid>
     pub props: Vec<Prop>
     pub buildings: Vec<Building>
@@ -133,7 +135,7 @@ pub struct World {
 
 pub fn blank(map: u32) -> World {
     World {
-        map, bare: false, moved: 0, closed: ALL_OPEN, today: 0, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
+        map, bare: false, moved: 0, closed: ALL_OPEN, today: 0, sluice: 0, solids: [], props: [], buildings: [], roads: [], canes: [], zones: [], spots: [], posts: [],
         exits: [], stations: [], doors: [], vaults: [], kegs: [], engines: [], hides: [], lamps: [], lush: [], frail: [], starts: [], jetty: Rect { x0: 999.0, z0: 999.0, x1: 999.0, z1: 999.0 }, bridges: [],
         nav: [], ground: [], head: [], refs: [],
     }
@@ -181,7 +183,7 @@ pub fn World.lip(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { brink(x, 
 pub fn World.walkable(w: World, x: f32, z: f32) -> bool {
     if !w.outdoors() { return x.abs() < 30.0 && z.abs() < 30.0 }
     if w.on_jetty(x, z) { return true }
-    w.bank(x, z) > -0.9 && w.crag(x, z) > 0.6 && w.lip(x, z) > 0.8 && x.abs() < 63.0 && z < 63.0 && (w.map != SWAMP || z > -63.0)
+    w.bank(x, z) > -0.9 && w.crag(x, z) > 0.6 && w.lip(x, z) > 0.8 && x.abs() < 63.0 && z < 63.0 && (w.map != SWAMP || z > -63.0) || w.sluice != FULL && x.abs() < 62.0 && z.abs() < 62.0 && w.drained(x, z)
 }
 
 /// Height of the ground.
@@ -198,7 +200,7 @@ pub fn World.earth(w: World, x: f32, z: f32) -> f32 {
     let c = w.crag(x, z)
     let rise = if c < 2.0 { minf((2.0 - c) * (0.8 + fbm(x * 0.2, z * 0.2, 9)), 6.0) } else { 0.0 }
     // A shelving beach: waterline at 0.8 m, dry land by 7 m, then gentle ground.
-    if s < 0.8 { return maxf((s - 0.8) * 0.15, -3.0) + rise }
+    if s < 0.8 { let bed = maxf((s - 0.8) * 0.15, -3.0) + rise; return if w.map == SWAMP && s < -0.9 { w.silt(x, z, bed) } else { bed } }
     let roll = (fbm(x * 0.045, z * 0.045, 5) - 0.5) * 0.9 * smooth(4.0, 16.0, s)
     0.4 * smooth(0.0, 1.0, (s - 0.8) / 8.0 + 0.0) + (s - 0.8) * 0.02 * (1.0 - smooth(0.0, 8.0, s - 0.8)) + roll * w.flat(x, z) + rise
 }
@@ -259,7 +261,7 @@ pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
     if !w.outdoors() { return 3 }
     if w.on_jetty(x, z) { return 6 }
     let s = w.bank(x, z)
-    if s < 0.6 { return 5 }
+    if s < 0.6 { return if w.sluice != FULL && w.drained(x, z) { 1 } else { 5 } }
     if w.sandy(x, z, s) && (w.map == 0 || w.inside(x, z) < 0) { return 2 }
     let house = w.inside(x, z)
     if house >= 0 { return if w.buildings[house.to_u64()].flagged() { 3 } else { 6 } }
@@ -1049,6 +1051,7 @@ pub fn island() -> World {
     w.round(.Barrel, 30.0, 0.0, 0.6, 1.0, 0.38, 0.95)
     w.round(.Barrel, -20.0, -40.0, 1.6, 1.0, 0.38, 0.95)
 
+    w.lay_hurdles()
     w.scatter()
     w.plant_canes(1598)
     w.index()
@@ -1063,6 +1066,7 @@ pub fn World.wild(w: World, x: f32, z: f32, gap: f32) -> bool {
     for d in w.doors { if dist(x, z, d.x, d.z + 1.0) < 2.6 { return false } }
     for e in w.exits { if dist(x, z, e.x, e.z) < 4.0 { return false } }
     for s in w.solids { if (x - s.x).abs() < s.hx + s.r + gap && (z - s.z).abs() < s.hz + s.r + gap { return false } }
+    if w.map == 0 && HURDLE_LANE.has(x, z) { return false }
     w.off_road(x, z) > gap * 0.5
 }
 

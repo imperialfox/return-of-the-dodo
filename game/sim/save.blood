@@ -138,6 +138,7 @@ pub fn Sim.load_text(mut s: Sim, text: str) fails { BadSave } {
         s.visited = d.raid[0].visited.clone()
         s.doors = 0
         for i in 0..s.world.doors.len() { if (d.raid[0].doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
+        s.set_sluice(d.raid[0].doors)
         // A raid from before the rooms were built has nothing in them yet, and may have walled up its dodo, a clerk or some loot.
         if v < 3 {
             for i in 0..s.mobs.len() { s.let_out(s.mobs[i].x, s.mobs[i].z) }
@@ -203,7 +204,7 @@ fn sound(d: SaveBody) -> bool {
     if d.raid.len() > 1 { return false }
     for r in d.raid {
         if r.rig is .Some(g) { if !g.sound() { return false } }
-        if !is_region(r.map) || r.hour > 2 || r.doors > 15 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || !r.me.leap_fits() || r.me.heal_id >= ITEM_COUNT || !(r.me.fed >= 0.0 && r.me.fed < 10000.0) || !(r.me.meal >= 0.0 && r.me.meal < 1000.0) || !(r.me.brisk >= 0.0 && r.me.brisk < 10000.0) || !r.me.dosed() { return false }
+        if !is_region(r.map) || r.hour > 2 || r.doors > 15 || r.visited.len() != 16 || r.me.slot > 1 || !(r.me.x.abs() < 64.0) || !(r.me.z.abs() < 64.0) || !(r.me.hp > 0.0) || !r.me.leap_fits() || !r.me.romp_fits() || r.me.heal_id >= ITEM_COUNT || !(r.me.fed >= 0.0 && r.me.fed < 10000.0) || !(r.me.meal >= 0.0 && r.me.meal < 1000.0) || !(r.me.brisk >= 0.0 && r.me.brisk < 10000.0) || !r.me.dosed() { return false }
         if !sound_things(r.mobs, r.caches) || !sound_left(r.left, r.map) { return false }
     }
     true

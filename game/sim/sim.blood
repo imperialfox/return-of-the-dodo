@@ -522,6 +522,7 @@ pub fn Sim.find_focus(mut s: Sim) {
         if k == 0 && s.boat > 900.0 && best > 0.6 { s.focus = .Bell }
         if k == 2 && !s.paid { s.focus = .Pay }
     }
+    s.find_sluice(best)
     s.find_nook()
     s.find_piano(best)
     s.find_fallen()
@@ -562,6 +563,9 @@ pub fn Sim.act(mut s: Sim) {
         .Door => if s.horde.len() > 0 { s.buy_gate(s.focus_i) } else { s.unlock(s.focus_i) }
         .Trap => { s.lift_trap(s.focus_i) }
         .Works => { s.start_works() }
+        .Sluice => { s.turn_wheel(s.focus_i) }
+        .OldMap => { s.take_old_map() }
+        .Dig => { s.dig(s.focus_i) }
         .Hide => if s.me.hid is .Some(_) { s.get_out() } else { s.get_in(s.focus_i) }
         .Lantern => { s.snuff(s.focus_i, true) }
         // Pressing again out of impatience does not start over.

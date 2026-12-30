@@ -8,9 +8,20 @@ pub const CHESTS: [(f32, f32, u32, f32, f32); 4] = [(-6.6, -4.9, 0, -6.6, -3.9),
 /// A station of this kind or above is somebody else's chest: take this off for whose.
 pub const THEIRS: u32 = 10
 
-/// The Nest with a chest for each of `n` players, of whom this is number `me`.
-pub fn nest_for(n: u64, me: u64) -> World {
+/// Where the piano stands once it is home, its keys towards the stove, so that whoever plays it is seen from the front. It is drawn by `Scene.residents`.
+pub const PARLOUR: (f32, f32) = (0.6, -1.7)
+/// The stations at its keys: the tune on the player's right, and the low part on the left for somebody else.
+pub const S_TUNE: u32 = 8
+pub const S_LOW: u32 = 9
+
+/// The Nest with a chest for each of `n` players, of whom this is number `me`, and with the piano if there is one.
+pub fn nest_for(n: u64, me: u64, grand: bool) -> World {
     let w = nest()
+    if grand {
+        w.box(PARLOUR.0, PARLOUR.1, 0.80, 0.68, 1.0)
+        w.stations.push(Station { kind: S_TUNE, x: PARLOUR.0 - 1.28, z: PARLOUR.1 + 0.42 })
+        w.stations.push(Station { kind: S_LOW, x: PARLOUR.0 - 1.28, z: PARLOUR.1 - 0.42 })
+    }
     for i in 1..n {
         let (x, z, quarter, _a, _b) = CHESTS[i]
         w.square(.Chest, x, z, quarter, 0.8, 0.45, 0.9)
@@ -19,16 +30,17 @@ pub fn nest_for(n: u64, me: u64) -> World {
         let (_x, _z, _q, x, z) = CHESTS[i]
         if i == me { w.stations[0].x = x; w.stations[0].z = z } else { w.stations.push(Station { kind: THEIRS + i.to_u32(), x, z }) }
     }
-    if n > 1 { w.index() }
+    if n > 1 || grand { w.index() }
     move w
 }
 
-/// Is the Nest laid out for this many, with this one's chest in its place?
-pub fn World.seats_all(w: World, n: u64, me: u64) -> bool {
+/// Is the Nest laid out for this many, with this one's chest in its place, and with the piano or without?
+pub fn World.seats_all(w: World, n: u64, me: u64, grand: bool) -> bool {
     let others: u64 = 0
-    for q in w.stations { if q.kind >= THEIRS { others += 1 } }
+    let keys = false
+    for q in w.stations { if q.kind >= THEIRS { others += 1 }; if q.kind == S_TUNE { keys = true } }
     let (_x, _z, _q, x, z) = CHESTS[me]
-    others + 1 == n && w.stations[0].x == x && w.stations[0].z == z
+    others + 1 == n && keys == grand && w.stations[0].x == x && w.stations[0].z == z
 }
 
 /// A friend in the Nest, as far as anybody else can see: where they stand, and what they wear.
@@ -54,10 +66,13 @@ pub fn Sim.looks(s: Sim) -> Vec<i32> {
     if s.pro.fitted(R_PEND) { ship += 8 }
     if s.pro.been_far() { ship += 16 }
     ship += s.pro.levels[3].to_i32() * 32
+    if s.pro.has_piano() { ship += HAS_PIANO }
     [(s.me.x * 100.0).round().to_i32(), (s.me.z * 100.0).round().to_i32(), (wrap_pi(s.me.yaw) * 100.0).round().to_i32(), if s.me.sneak { 1 } else { 0 }, s.held().id.to_i32(), s.pro.worn[2].id.to_i32(), s.pro.worn[3].id.to_i32(), s.pro.worn[4].id.to_i32(), ship, s.pro.dressed().to_i32(), (((s.pro.look >> 24) & 255) * 101 + ((s.pro.look >> 16) & 255)).to_i32(), (((s.pro.look >> 8) & 255) * 101 + (s.pro.look & 255)).to_i32()]
 }
 
 pub const LOOKS: u64 = 12
+/// The bit that says so in what has been done to a Nest.
+pub const HAS_PIANO: i32 = 128
 
 /// How far a Nest has been improved, from the number that says what has been done to it. It may come from another machine, so anything odd is the last stage there is.
 pub fn home_stage(done: i32) -> u32 { let n = (done / 32) % 4; if n < 0 { 0 } else if n > 2 { 2 } else { n.to_u32() } }
@@ -103,4 +118,5 @@ pub fn Guest.walk(mut g: Guest, dt: f32) {
     g.me.px = g.me.x
     g.me.pz = g.me.z
     g.me.yaw = wrap_pi(g.me.yaw + wrap_pi(g.yaw - g.me.yaw) * ease(12.0, dt))
+    g.me.peck = maxf(g.me.peck - dt, 0.0)
 }

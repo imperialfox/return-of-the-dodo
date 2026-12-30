@@ -3,7 +3,7 @@
 namespace sim
 
 /// What can be tried, by the name its address gives it. Add at will, with its words in `ASKS` (game/app/asks.blood): the page asks by name.
-pub const TRIALS: [str; 43] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "piano", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading", "hurt", "wreck-walk", "writing", "low-health", "crossing", "gun-tuning", "tall-grass"]
+pub const TRIALS: [str; 46] = ["rum-still", "engine", "sneaking", "sneak-coat", "sneak-lantern", "sneak-barrel", "sneak-pebble", "motion-blur", "horde-night", "cartographer", "factor", "wreck", "moving", "sticky-tins", "limelight", "vaulting", "friends", "new-island", "looting", "sprint", "heavy", "breakables", "lights", "drops", "drag", "piano", "swamp", "clerks-coast", "clerks-hills", "clerks-ship", "ground", "steps", "idle", "gun-feel", "close-calls", "reloading", "hurt", "wreck-walk", "writing", "low-health", "crossing", "gun-tuning", "tall-grass", "hurdles", "swamp-puzzle", "home-piano"]
 
 /// Those where the question is whether anybody saw the dodo.
 pub fn is_sneaky(name: str) -> bool { name.starts_with("sneak") }
@@ -159,6 +159,15 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.say("The village is along the boards. Nothing hurts you here, so look round.")
         return .Some(move s)
     }
+    if name == "swamp-puzzle" {
+        // Outside the Old Stone House, with nobody about to interrupt the thinking.
+        let s = Sim.test_room(seed)
+        s.visit(SWAMP, 6, 0)
+        s.mobs.clear()
+        s.put_at(-27.0, -37.6)
+        s.say("The Old Stone House is behind you. Somebody left a map in it. Nobody is about.")
+        return .Some(move s)
+    }
     if name.starts_with("clerks-") {
         // Two clerks of that place a little way off with their backs turned, and nobody else. The Nest is near and hits count.
         let map = if name == "clerks-coast" { 0u32 } else if name == "clerks-hills" { HIGH } else if name == "clerks-ship" { REEF } else { return .None }
@@ -239,6 +248,14 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.say("Run at the sandbags and dodge: you vault over. Anywhere else you roll. Two clerks are up the road.")
         return .Some(move s)
     }
+    if name == "hurdles" {
+        // At the south end of the row, with the board beside it. Nobody comes by.
+        let s = Sim.on_the_quiet(seed, 0)
+        s.mobs.clear()
+        s.put_at(6.3, -13.2)
+        s.say("Go over the barriers one after another, and turn round at the end. Do not touch one.")
+        return .Some(move s)
+    }
     if name == "friends" {
         // An empty road in daylight. The friend is no part of the rules: see game/app/pal.blood.
         let s = Sim.on_the_quiet(seed, 0)
@@ -290,6 +307,17 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         s.house.piano = Piano { on: true, x: -33.0, z: -14.0, yaw: PI * 0.5, px: -33.0, pz: -14.0, pyaw: PI * 0.5, ..no_piano() }
         s.boat = 0.02
         s.say("Carry the piano to the boat with Griff. Shooting drops it.")
+        return .Some(move s)
+    }
+    if name == "home-piano" {
+        // At home, with nothing to do there but play.
+        let s = Sim.new(seed)
+        s.pro.level = level
+        s.pro.grand = .Some(1)
+        s.world = nest_for(1, 0, true)
+        s.world.stations.retain({ q => q.kind == S_TUNE || q.kind == S_LOW })
+        s.put_at(PARLOUR.0 - 1.35, PARLOUR.1 + 0.42)
+        s.say("One press, one note. Griff has the low end.")
         return .Some(move s)
     }
     if name == "gun-feel" {
@@ -517,7 +545,7 @@ priv fn Sim.late_night(seed: u64, level: u32, done: u32, rest: f32) -> Sim {
 /// Nothing in the way for a metre and a half round here, and dry.
 priv fn World.open_round(w: World, x: f32, z: f32) -> bool { w.inside(x, z) < 0 && w.walkable(x, z) && !w.blocked(x, z, 1.5) && !w.in_cane(x, z) }
 
-priv fn Sim.put_at(mut s: Sim, x: f32, z: f32) {
+fn Sim.put_at(mut s: Sim, x: f32, z: f32) {
     let p = s.clear_spot(x, z)
     s.me.x = p.x
     s.me.z = p.z
@@ -538,7 +566,7 @@ priv fn Sim.on_the_quiet(seed: u64, hour: u32) -> Sim {
 }
 
 /// Somebody at a post of its own, looking this way to begin with.
-priv fn Sim.on_duty(mut s: Sim, kind: u32, x: f32, z: f32, r: f32, yaw: f32) {
+fn Sim.on_duty(mut s: Sim, kind: u32, x: f32, z: f32, r: f32, yaw: f32) {
     let p = s.clear_spot(x, z)
     s.add_mob(kind, p.x, p.z, x, z, r, 0)
     s.mobs[s.mobs.len() - 1].yaw = yaw
