@@ -65,6 +65,20 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  build 
   if (pad) { await h.press(1); await step(3); await h.press(12); } else await h.hit(PLAY); await step(30); check(await state() === 0 || (await says()).some((q) => /Trying/.test(q)), 'the draft is played', [await state(), await says()]); await shot('play');
   if (touch) { await h.hit(2512); await step(4); await shot('paused'); await h.hit(607); } else await page.keyboard.press(']'); await step(20);
   if (await state() === DEV) { await h.hit(DONE); await step(20); }
+  // The way somebody at a keyboard goes, with every key really pressed: type, draw, fly, play, come back, take back. The text box must not swallow it.
+  if (how === 'mouse') {
+    const key = async (k, n = 4) => { await page.keyboard.press(k); await step(n); }, typed = () => page.evaluate(() => document.getElementById('ask').value), playing = async () => await state() === 0, held = async () => Number(((await says()).find((q) => /^Send( \d+)?$/.test(q)) || '').slice(5));
+    if (await state() !== DEV) { await key('/'); await page.keyboard.type('dev build coast'); await step(3); await key('Enter', 25); }
+    await key('3'); await key('1'); check((await says()).includes('Everything'), 'a number changes tools with the versions open', await says()); await key('Escape');
+    const had = await held();
+    await key('6'); await h.hit(4204); await step(3); await page.keyboard.type('three crates'); await step(3);
+    const [W, H] = [size.width, size.height]; await page.mouse.move(W * 0.25, H * 0.35); await step(1); await page.mouse.down(); await step(1);
+    for (const [x, y] of [[0.6, 0.35], [0.6, 0.8], [0.25, 0.8], [0.25, 0.4]]) { await page.mouse.move(W * x, H * y, { steps: 6 }); await step(2); } await page.mouse.up(); await step(4);
+    const now = await held(); check(now > had, 'laid out from typed words', [had, now, await says()]);
+    await page.keyboard.down('d'); await step(8); await page.keyboard.up('d'); await step(2); check(await typed() === 'three crates', 'flying types nothing', await typed());
+    await key('Meta+z'); check(await held() === had, 'Cmd and Z takes it back', await held()); await key('Meta+Shift+z'); check(await held() === now, 'and with Shift it is there again', await held());
+    await key('p', 25); check(await playing(), 'P plays', await state()); await key('p', 15); check(await state() === DEV, 'and P comes back', await state());
+  }
   check(g.errors.length === 0, 'no errors', g.errors); await browser.close();
   console.log(bad ? `build ${how}: ${bad} FAILED` : `build ${how}: all passed`); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(`FAIL  build ${how}: ${String(e.stack || e).slice(0, 900)}`); process.exit(1); });

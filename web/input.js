@@ -1,5 +1,5 @@
 // Collects raw device state into the arrays Blood reads. No meaning is attached here; see game/app/input.blood.
-const KEYS = { Comma: 47, Period: 48, Slash: 49, Semicolon: 50, Quote: 51, BracketLeft: 52, BracketRight: 53, Minus: 54, Equal: 55, Backquote: 56, Space: 36, Tab: 37, Escape: 38, Enter: 39, NumpadEnter: 39, ShiftLeft: 40, ShiftRight: 40, ControlLeft: 41, ControlRight: 41, ArrowUp: 42, ArrowDown: 43, ArrowLeft: 44, ArrowRight: 45, Backspace: 46 };
+const KEYS = { Comma: 47, Period: 48, Slash: 49, Semicolon: 50, Quote: 51, BracketLeft: 52, BracketRight: 53, Minus: 54, Equal: 55, Backquote: 56, Space: 36, Tab: 37, Escape: 38, Enter: 39, NumpadEnter: 39, ShiftLeft: 40, ShiftRight: 40, ControlLeft: 41, ControlRight: 41, ArrowUp: 42, ArrowDown: 43, ArrowLeft: 44, ArrowRight: 45, Backspace: 46, Delete: 46 };
 for (let i = 0; i < 26; i++) KEYS['Key' + String.fromCharCode(65 + i)] = i;
 for (let i = 0; i < 10; i++) KEYS['Digit' + i] = 26 + i;
 // Still heard while Ctrl is held, because Ctrl creeps. Other Ctrl shortcuts stay the browser's.
@@ -21,7 +21,10 @@ export class Input {
         if (e.isComposing || !([38, 39, 42, 43].includes(k) || k === 37 && this.tabs)) { if (k === 37) e.preventDefault(); return; }
         // On a phone, Enter only puts the keyboard away, so the answers can be seen.
         if (k === 39 && this.thumbs) { e.preventDefault(); field.blur(); return; }
+        if (k === 39 && this.loose) field.blur();
       }
+      // The builder's undo and redo by the keys every other editor has for it.
+      else if (this.edits && (e.metaKey || e.ctrlKey) && !e.altKey && (k === 25 || k === 24)) { e.preventDefault(); this.hits[0] |= 1 << (e.shiftKey ? 24 : k); return; }
       if (k === undefined || e.metaKey || e.altKey || (e.ctrlKey && k !== 41 && !WALK.has(k))) return;
       e.preventDefault();
       // A repeat is no new press, but the key is down: it may have been let go of here when the focus left and came back.
@@ -32,7 +35,7 @@ export class Input {
     // A release that happened over another page or a system menu is never told, but the next move shows it.
     const point = (e) => { this.mx = e.clientX; this.my = e.clientY; };
     on(window, 'mousemove', (e) => { point(e); if (!e.buttons) this.mouse = 0; if (e.movementX || e.movementY) this.moved = true; });
-    on(canvas, 'mousedown', (e) => { this.thumbs = false; wake(); point(e); e.preventDefault(); this.listen(field); const b = [1, 4, 2][e.button] || 0; this.mouse |= b; this.clicks |= b; this.moved = true; });
+    on(canvas, 'mousedown', (e) => { this.thumbs = false; wake(); point(e); e.preventDefault(); if (this.loose) field?.blur(); this.listen(field); const b = [1, 4, 2][e.button] || 0; this.mouse |= b; this.clicks |= b; this.moved = true; });
     on(window, 'mouseup', (e) => { point(e); this.mouse &= ~([1, 4, 2][e.button] || 0); wake(); });
     on(canvas, 'contextmenu', (e) => e.preventDefault());
     // A pinch on a trackpad arrives as a wheel with Ctrl, which nobody is holding. Left alone it would zoom the whole page.
