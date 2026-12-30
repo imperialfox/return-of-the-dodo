@@ -2,7 +2,7 @@
 // node tests/site.cjs [address]   without one: needs `HERE=1 sh site/build.sh` and `npm install` in relay/, and runs it on this machine
 const { open } = require('./driver.cjs');
 const { chromium } = require('playwright');
-const { spawn } = require('node:child_process'), path = require('node:path');
+const { spawn } = require('node:child_process'), path = require('node:path'), fs = require('node:fs');
 const nap = (ms) => new Promise((r) => setTimeout(r, ms));
 let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  site: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 400)}`); if (!ok) bad++; };
@@ -18,7 +18,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  site: 
   }
   const get = (p, headers) => fetch(at + p, { headers });
   check((await get('/')).headers.get('x-robots-tag') === 'noindex', 'search engines are asked to leave it out');
-  check((await get('/guns/pistol.mp3')).status === 404, 'no gun recordings');
+  const guns = await Promise.all(['pistol', 'smg', 'shotgun', 'carbine', 'rifle', 'revolver'].map(async (n) => { const r = await get(`/guns/${n}.mp3`); return r.ok && fs.readFileSync(path.join(__dirname, '../site/guns', `${n}.mp3`)).equals(Buffer.from(await r.arrayBuffer())); }));
+  check(guns.every(Boolean), 'the gunfire is the free six and no other', guns);
   check((await get('/music/list.json')).ok, 'the music is there');
   check(/Joining a friend/.test(await (await get('/friends')).text()), 'the page for friends is there');
   check((await get('/party/ABCDEF')).status === 426, 'the relay answers at the same address');
@@ -31,6 +32,8 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  site: 
     return open({ browser, ctx, url: `${at}/?still&brief&seed=5${hash}` });
   };
   const all = [await make()];
+  const ready = await all[0].page.evaluate(async () => { for (let i = 0; i < 50 && !dodo.sound.tapes; i++) await new Promise((r) => setTimeout(r, 100)); return dodo.sound.tapes?.map((t) => t && +t.from.toFixed(3)); });
+  check(ready?.length === 7 && ready.slice(1).every((t) => t !== null && t < 0.05), 'the game can play all six, with no wait before the shot', ready);
   const pass = async (n) => { for (let i = 0; i < n; i += 3) { const t = Date.now(); await Promise.all(all.map((g) => g.step(3))); await nap(Math.max(0, 50 - (Date.now() - t))); } };
   const spot = (g, id) => g.page.evaluate((id) => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data; for (let i = 1; i < v.n; i += 5) if (d[i] === id) return [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return null; }, id);
   const press = async (g, id) => { for (let i = 0; i < 60 && !await spot(g, id); i++) await pass(6); const c = await spot(g, id); if (!c) throw new Error(`no control ${id}`); await g.click(...c); };

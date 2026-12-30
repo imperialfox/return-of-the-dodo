@@ -55,13 +55,18 @@ sh "$src/scripts/build.sh"
 
 rm -rf out; mkdir -p out/relay out/game
 (cd "$src/dist" && cp -r *.js *.html *.webmanifest *.png dodo.wasm fonts "$site/out/game/")
-# The music is free to pass on with credit (site/README.md). The gun recordings are not, so they never come along.
+# The music is free to pass on with credit (site/README.md).
 cp -r "$src/site/music" out/game/music
+# Ivan's own gun recordings are not free to pass on, so a build that has them stops here. Friends hear the free ones in guns/ instead.
+# Those follow main and not the release, so the version the browser keeps is stamped with them too.
+[ ! -e out/game/guns ]
+cp -r guns out/game/guns
+sed -i "s/const V = 'dodo-[0-9a-f]*/&-$(cat guns/*.mp3 | sha256sum | cut -c1-8)/" out/game/sw.js
+grep -qE "const V = 'dodo-[0-9a-f]+-[0-9a-f]{8}'" out/game/sw.js
 cp "$src/relay/worker.js" "$src/relay/hall.js" out/relay/
 cp _headers out/game/
 # The page that tells a friend how to join, at /friends. It is not part of the game, so it follows main and not the release.
 mkdir -p out/game/friends; cp friends/friends.html out/game/; cp friends/*.jpg out/game/friends/
 sed -i 's/<meta name="relay" content="">/<meta name="relay" content="here">/' out/game/index.html
 grep -q 'name="relay" content="here"' out/game/index.html
-[ ! -e out/game/guns ]
 echo "The public copy is ready: $(find out/game -type f | wc -l) files."

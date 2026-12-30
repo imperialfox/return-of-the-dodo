@@ -70,7 +70,7 @@ Every model is written as shapes in Blood (`game/art`) and built when it is firs
 | Reenie Beanie, for the pencil on it | SIL OFL 1.1 | `web/fonts` |
 | Barlow Semi Condensed | SIL OFL 1.1 | `web/fonts` |
 
-There are no others in the repository. The gun recordings are bought and may not be passed on, so they are kept outside it (see AGENTS.md).
+The public copy for friends also has six free gunshots (CC0) and the music (CC BY-NC 4.0); `site/README.md` names each source. There are no others in the repository. The gun recordings of the private page are bought and may not be passed on, so they are kept outside it (see AGENTS.md).
 
 ## Still wanted
 The dodo's beak does not open.
