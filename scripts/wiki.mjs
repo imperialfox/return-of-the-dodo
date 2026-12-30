@@ -5,13 +5,17 @@
 import { readFileSync, writeFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parse } from './words.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), check = process.argv.includes('--check');
 const read = (p) => readFileSync(join(root, p), 'utf8');
 const wrong = [], stale = [];
+// Names and texts are in lines.txt. Put back where the game asks for them, the tables read as they always did.
+const said = Object.fromEntries(parse(read('game/words/lines.txt')).groups.filter((g) => !g.many).map((g) => [g.name.toUpperCase().replace(/[.-]/g, '_'), g.lines[0]?.off ? '' : g.lines[0]?.text ?? '']));
+const whole = (s) => s.replace(/\bwords\.([A-Z][A-Z0-9_]*)\b(?!\()/g, (all, n) => (n in said ? JSON.stringify(said[n]) : all));
 
 // ── the rules, read from the source ──
-const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/jobs', 'sim/chores', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'sim/proofs', 'sim/clothes', 'sim/finds', 'sim/tonics', 'app/bind', 'app/panels'].map((n) => [n, read(`game/${n}.blood`)]));
+const src = Object.fromEntries(['sim/items', 'sim/fittings', 'sim/state', 'sim/profile', 'sim/jobs', 'sim/chores', 'sim/sim', 'sim/player', 'sim/pots', 'sim/mobs', 'sim/doors', 'sim/chief', 'sim/weather', 'sim/ship', 'sim/food', 'sim/melee', 'sim/proofs', 'sim/clothes', 'sim/finds', 'sim/tonics', 'app/bind', 'app/panels'].map((n) => [n, whole(read(`game/${n}.blood`))]));
 const rows = (file, re, want) => {
   const out = src[file].split('\n').flatMap((line) => [...line.matchAll(re)].map((m) => ({ m, skip: line.includes('wiki: skip') })));
   if (out.length < want) throw new Error(`game/${file}.blood: found ${out.length} rows for ${re}, expected at least ${want}. Has the table changed shape?`);

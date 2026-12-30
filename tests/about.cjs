@@ -1,6 +1,6 @@
 // What a thing is for, filling the guns, and the cases that make room in the stash, on every device.
 // node tests/about.cjs [mouse|touch|pad] [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
-const { open, hands, words } = require('./driver.cjs'), fs = require('fs'), path = require('path');
+const { open, hands, words, word } = require('./driver.cjs'), fs = require('fs'), path = require('path');
 const how = process.argv[2] || 'mouse', out = process.argv[3], touch = how === 'touch', pad = how === 'pad';
 const PISTOL = 1, LIGHT = 6, SCRAP = 22, TIN = 43, SHED = 45, CRATE = 59, HOOKS = 61, PACK = 1000, STASH = 1600, ABOUT = 3425, FILL = 3426, SORT = 42;
 let bad = 0;
@@ -34,9 +34,9 @@ const thing = ([id, n = 1, more = {}] = [0, 0]) => ({ id, n, cond: 1, load: 0, r
   await choose(PACK + 1); await step(3); await tidy('the pockets'); await shot('pockets');
   const door = (await h.controls()).c[ABOUT]; if (pad) check(/What is it for\?/.test(await text()) && /\bLT\b/.test(await text()), 'a card says which button opens it', await text()); else check(door && door[3] >= 38 && door[2] >= 100, 'a card has a way in, wide enough for a thumb', door);
   await ask(); check(await state() === 25, 'it opens the page', await state()); await shot('gun');
-  let t = await text(); check(/Rounds that fit/.test(t) && /Light rounds, hard/.test(t) && /Biscuit tin/.test(t) && !/Shells/.test(t), 'a gun lists its rounds and parts, and no others', t); check(/you have 310/.test(t), 'and how many there are', t); await tidy('the page');
+  let t = await text(); check(/Rounds that fit/.test(t) && t.includes(word('item.light-rounds-hard')) && t.includes(word('item.biscuit-tin')) && !t.includes(word('item.shells')), 'a gun lists its rounds and parts, and no others', t); check(/you have 310/.test(t), 'and how many there are', t); await tidy('the page');
   if (pad) await h.press(1); else await h.hit(1); await step(3); check(await state() === 2 && /What is it for/.test(await text()), 'closing leads back to the same thing', await state());
-  await choose(PACK); await step(3); await ask(); t = await text(); check(/Wanted for/.test(t) && /Goes into, at the workbench/.test(t) && /Roof-tin cuirass/.test(t), 'scrap says who wants it and what it makes', t); await shot('scrap');
+  await choose(PACK); await step(3); await ask(); t = await text(); check(/Wanted for/.test(t) && /Goes into, at the workbench/.test(t) && t.includes(word('item.roof-tin-cuirass')), 'scrap says who wants it and what it makes', t); await shot('scrap');
   if (pad) await h.press(1); else await h.hit(1); await step(3);
 
   // Rounds from the stash into the gun in hand.

@@ -11,7 +11,7 @@ import { ROOMS, faults, roomOf } from './words-rules.mjs';
 const root = join(dirname(fileURLToPath(import.meta.url)), '..'), SOURCE = join(root, 'game/words/lines.txt'), MADE = join(root, 'game/words/lines.blood');
 
 // ── reading ──
-export const KINDS = ['speech', 'note', 'story', 'message', 'test'];
+export const KINDS = ['speech', 'note', 'story', 'message', 'test', 'item', 'job', 'medal', 'tip'];
 const LINE = /^([a-z][2-9])(?: \(([^)]*)\))?: (.*)$/;
 export const parse = (text) => {
   const groups = [], wrong = []; let g = null;
@@ -53,11 +53,13 @@ export const verify = ({ groups, wrong }) => {
       if (g.many && said.has(l.text)) bad(`${l.code} says the same as ${said.get(l.text)}`, l.at); if (g.many) said.set(l.text, `${g.name}.${l.code}`);
     }
   }
+  // A medal is found by its name when it is shown to have been won.
+  const medals = groups.filter((g) => g.name.startsWith('proof.')).map((g) => g.lines[0]?.text); for (const t of new Set(medals.filter((t, i) => medals.indexOf(t) !== i))) out.push(`lines.txt: two medals are called "${t}"`);
   return out;
 };
 
 // ── words that are written somewhere else ──
-const CALLS = /(?:\.say|\.say_all|\bnotes\.push|\ba\.no|\ba\.remark)\(|\bToast \{ text: /g;
+const CALLS = /(?:\.say|\.say_all|\bnotes\.push|\ba\.no|\ba\.remark)\(|\bToast \{ text: |\berrand\(|\bchore\(|\b(?:Proof|Outfit) \{ name: /g;
 /** The strings from `i` to the bracket that closes the call, without what is inside ${}. */
 const spoken = (s, i) => {
   const out = []; let deep = 1;
@@ -80,7 +82,7 @@ const spoken = (s, i) => {
   }
   return out;
 };
-export const strays = (file, text) => text.split('\n').flatMap((row, i) => row.includes('// words: skip') || /^\s*\/\//.test(row) ? [] : [...row.matchAll(CALLS)].flatMap((m) => spoken(row, m.index + m[0].length)).filter((t) => /[A-Za-z]{2}/.test(t)).map((t) => `${file}:${i + 1}: "${t}" is written in the code. Give it a name in game/words/lines.txt, and say words.THAT_NAME here`));
+export const strays = (file, text) => text.split('\n').flatMap((row, i) => row.includes('// words: skip') || /^\s*\/\//.test(row) ? [] : [...row.matchAll(file.endsWith('sim/items.blood') ? /\brow\(/g : CALLS)].flatMap((m) => spoken(row, m.index + m[0].length)).filter((t) => /[A-Za-z]{2}/.test(t)).map((t) => `${file}:${i + 1}: "${t}" is written in the code. Give it a name in game/words/lines.txt, and say words.THAT_NAME here`));
 const elsewhere = () => ['sim', 'app', 'art', 'pilot'].flatMap((d) => readdirSync(join(root, 'game', d)).filter((f) => f.endsWith('.blood') && !f.endsWith('_tests.blood')).flatMap((f) => strays(`game/${d}/${f}`, readFileSync(join(root, 'game', d, f), 'utf8'))));
 
 // ── writing lines.blood ──
@@ -129,6 +131,7 @@ export const apply = (text, batch) => {
       if (!l && !b.add) { no('that line is not there any more'); continue; }
       if (!l && (g.many !== 'turns' || !/^[a-z][2-9]$/.test(b.code) || g.gone.includes(b.code))) { no('a line cannot be added there under that name'); continue; }
       if (l && b.text !== l.text && b.was && !b.was.includes(l.text)) { no(`it says something else by now: ${l.text}`); continue; }
+      if (b.off && faults(g, { text: b.text, own: true, off: true }).some((f) => f.includes('cannot be muted'))) { no('it cannot be muted: the game needs something here'); continue; }
       const want = { code: b.code, story: l?.story ?? '', own: l?.own && l.text === b.text, off: !!b.off, text: b.text };
       if (faults(g, want).length) want.own = true;
       const f = l && l.text === want.text ? [] : faults(g, want); if (f.length) { no(f.join('; ')); continue; }
