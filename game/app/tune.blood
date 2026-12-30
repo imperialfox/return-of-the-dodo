@@ -278,8 +278,12 @@ priv fn App.tune_pane(mut a: App, b: Box, beside: bool) {
     let (x, w) = (b.x + 10.0, b.w - 20.0)
     let y = b.y + 8.0
     let bar: f32 = if small { 34.0 } else { 36.0 }
-    let tw = (w - bar - 6.0) / 4.0
-    for i in 0..4u64 { if a.ui.button(TUNE_TABS + i.to_u32(), rect(x + i.to_f32() * tw, y, tw - 4.0, bar), TUNE_PAGES[i], if i == page { GOLD } else { INK2 }, true) && i != page { a.tuner.page = i; a.tuner.half = 0; return } }
+    // A controller's LB and RB go at the ends of the row they move along.
+    let caps = !beside && a.ui.dev == .Pad
+    let lead: f32 = if caps { a.key_cap(x, y + bar * 0.5, a.ui.grips("LB")) + 5.0 } else { 0.0 }
+    let tw = (w - bar - 6.0 - lead * 2.0) / 4.0
+    if caps { let _ = a.key_cap(x + lead + tw * 4.0 + 1.0, y + bar * 0.5, a.ui.grips("RB")) }
+    for i in 0..4u64 { if a.ui.button(TUNE_TABS + i.to_u32(), rect(x + lead + i.to_f32() * tw, y, tw - 4.0, bar), TUNE_PAGES[i], if i == page { GOLD } else { INK2 }, true) && i != page { a.tuner.page = i; a.tuner.half = 0; return } }
     let c = rect(b.x + b.w - 10.0 - bar, y, bar, bar)
     let hit = a.ui.nub(if beside { TUNE_HIDE } else { 1 }, c)
     if hit.hot { a.ui.fill(c, CREAM, 0.12, 10.0) }

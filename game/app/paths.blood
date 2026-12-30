@@ -104,7 +104,15 @@ pub fn App.path_arrow(mut a: App, cx: f32, cy: f32) {
     // Kept on the picture, whichever edge the path is at.
     let left = match side { .Left => tx, .Right => tx - w, _ => tx - w * 0.5 }
     let x0 = sim.clampf(left, a.ui.l + 10.0, a.ui.w - a.ui.r - 10.0 - w)
-    a.ui.label(HEAD, size, x0, cy + uy * (r + 24.0), say, if open { CREAM } else { 0xffb09e }, k, .Left)
+    let y0 = cy + uy * (r + 24.0)
+    // Over the arrow or under it, as with a way out, where a thumb's button is in the way.
+    if a.ui.dev == .Touch && a.on_button(x0, y0, w) {
+        // Clear of the dodo as well.
+        x0 = if ux > 0.4 { sim.maxf(cx + ux * r - w * 0.5, cx + 34.0) } else if ux < -0.4 { sim.minf(cx + ux * r - w * 0.5, cx - 34.0 - w) } else { cx + ux * r - w * 0.5 }
+        y0 = cy + uy * r - 25.0
+        if a.on_button(x0, y0, w) { y0 = cy + uy * r + 25.0 }
+    }
+    a.ui.label(HEAD, size, x0, y0, say, if open { CREAM } else { 0xffb09e }, k, .Left)
 }
 
 /// What the path the dodo stands in is doing, where a way out says the same. Answers whether it said anything.
