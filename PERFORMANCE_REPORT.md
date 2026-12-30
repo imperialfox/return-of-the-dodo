@@ -246,3 +246,14 @@ With 120 enemies up at once (more than the game sends: 40 is its most) the game 
 | 40, after | 143 | 1.9 ms | 3.6 | 5 |
 | 120, before | 475 | 6.7 ms | 13.0 | 92 |
 | 120, after | 475 | 2.8 ms | 4.5 | 7 |
+
+Ivan then chose a lighter crowd from a side-by-side picture (2026-12-30): with many enemies in view only the nearest are drawn in full, and the rest with the simpler models of Low (`game/art/crowd.blood`). In full: 14 on Balanced, 20 on High, 36 on Ultra, 60 on Max, and half as many once Automatic or a chosen level has given up some sharpness because pictures come late. Bosses and boars are always in full. On the M1 Pro Mac at 3.7 million dots, by turns, the middle of 48:
+
+| Enemies drawn | All in full | Lighter crowd |
+|---|---|---|
+| 0 | 9.6 ms | 9.6 ms |
+| 26 | 14.1 | 14.1 |
+| 62 | 19.5 | 18.2 |
+| 118 | 22.6 | 20.7 |
+
+The speed test's crowd figures are how many enemies were asked for, not how many were drawn: 130 asked is 97 drawn, and 200 is 118.
