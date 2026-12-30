@@ -1,0 +1,89 @@
+/// What a brush leaves behind fits where it stands, one stroke is one step, and the check leaves the painter's own version alone.
+namespace app
+
+priv fn painter() -> App {
+    let a = App.new(5)
+    a.has_save = true
+    a.wrong.can = true
+    a.screen = .Play
+    a.open_dev(false)
+    a.start_build(0)
+    a
+}
+
+priv fn App.stroke_of(mut a: App, what: u32, pts: [f32]) {
+    a.make.paint.what = what
+    a.make.paint.way.clear()
+    for i in 0..pts.len() / 2 {
+        a.make.paint.way.push(pts[i * 2])
+        a.make.paint.way.push(pts[i * 2 + 1])
+        if what < 8 { a.dab(pts[i * 2], pts[i * 2 + 1], 4.0) } else if what != 8 { a.dab_on(pts[i * 2], pts[i * 2 + 1], 4.0) }
+    }
+    a.end_stroke()
+}
+
+test "every mixture leaves things that fit, on every map" {
+    for map in sim.REGIONS {
+        let a = painter()
+        if map != 0 { a.put_back(); a.start_build(map) }
+        for what in 0..8u32 {
+            let home = a.sim.world.props.len()
+            for k in 0..6 { a.stroke_of(what, [k.to_f32() * 9.0 - 24.0, -20.0, k.to_f32() * 9.0 - 22.0, -14.0]) }
+            assert a.sim.world.props.len() >= home
+        }
+        for c in a.make.shed.drafts[a.make.at].changes {
+            assert c.sound()
+            let q = no_room(sim.world_of(map), c.kind, c.x, c.z)
+            assert q == 0
+        }
+    }
+}
+
+test "one stroke is one step, and going over it again adds next to nothing" {
+    let a = painter()
+    a.stroke_of(0, [-20.0, 24.0, -17.0, 25.0, -14.0, 26.0])
+    let n = a.make.shed.drafts[a.make.at].changes.len()
+    assert n > 5
+    a.stroke_of(0, [-20.0, 24.0, -17.0, 25.0, -14.0, 26.0])
+    assert a.make.shed.drafts[a.make.at].changes.len() <= n + n / 4
+    while a.make.shed.drafts[a.make.at].changes.len() > n { a.undo_build(false) }
+    a.undo_build(false)
+    assert a.make.shed.drafts[a.make.at].changes.len() == 0
+}
+
+test "a path clears its own way and is walked as a road" {
+    let a = painter()
+    a.stroke_of(0, [-20.0, 24.0, -17.0, 25.0, -14.0, 26.0])
+    a.stroke_of(8, [-24.0, 24.0, -17.0, 25.0, -10.0, 26.0])
+    assert a.sim.world.surface(-17.0, 25.0) == 1
+    for q in a.sim.world.props { if is_plant(sim.kind_no(q.kind)) { assert !(q.x > -20.0 && q.x < -14.0 && (q.z - 25.0 - (q.x + 17.0) / 7.0).abs() < 1.0) } }
+    assert a.make.paint.tiles.len() > 0
+    a.undo_build(false)
+    assert a.sim.world.surface(-17.0, 25.0) != 1 && a.make.paint.tiles.len() == 0
+}
+
+test "the check swaps what does not grow here, moves what stands in the way, and leaves mine alone" {
+    let a = painter()
+    let i = a.make.at
+    let no = a.make.shed.drafts[i].no
+    a.make.shed.drafts[i].changes.push(sim.Change { x: -17.0, z: 25.0, ..blank_change(sim.S_PROP, sim.kind_no(.Mangrove)) })
+    let b = a.sim.world.buildings[0]
+    a.make.shed.drafts[i].changes.push(sim.Change { x: b.x0, z: (b.z0 + b.z1) * 0.5, ..blank_change(sim.S_PROP, sim.kind_no(.Barrel)) })
+    a.again()
+    a.blend()
+    assert a.make.shed.drafts.len() == 2 && a.make.shed.drafts[i].no == no && a.make.shed.drafts[i].changes.len() == 2
+    let mixed = a.make.shed.drafts[a.make.at]
+    assert mixed.no == a.make.paint.mixed && mixed.changes.len() >= 1
+    let home = sim.world_of(0)
+    for c in mixed.changes { assert c.sound() && sim.KINDS[c.kind.to_u64()] != .Mangrove && no_room(home, c.kind, c.x, c.z) == 0 }
+    assert a.make.paint.found.len() >= 2
+    a.open_draft(no)
+    assert a.make.at == i
+}
+
+test "the look of a spot is what stands there" {
+    let a = painter()
+    a.stroke_of(4, [-20.0, 24.0, -17.0, 25.0, -14.0, 26.0])
+    a.take_look(-17.0, 25.0)
+    assert a.make.paint.like.len() >= 1 && a.make.paint.what == 11
+}

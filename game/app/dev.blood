@@ -84,7 +84,7 @@ priv struct Told { ok: bool, say: str, line: str, round: str, sent: Vec<u32>, fi
 
 /// For the host: what to do, which pin to take a picture of, whose pictures to throw away, everything there is to keep, and in words those that are open.
 @derive(std.Json)
-priv struct DevDeed { acts: Vec<str>, shot: u32, dropped: Vec<u32>, book: Book, says: Vec<str>, heat: Option<HeatBook>, shed: Option<Shed>, plan: Option<Plan> }
+priv struct DevDeed { acts: Vec<str>, shot: u32, dropped: Vec<u32>, book: Book, says: Vec<str>, heat: Option<HeatBook>, shed: Option<Shed>, plan: Option<Plan>, ground: Vec<u32> }
 
 pub struct Dev {
     /// What it was opened over, and how that stood.
@@ -536,7 +536,7 @@ pub fn App.dev_deed(mut a: App) -> str {
     let plan: Option<Plan> = .None
     if a.make.on && (acts.contains("plan") || acts.contains("words")) { plan = .Some(a.plan_out()) }
     let shot = if acts.contains("shot") { a.dev.card } else { 0 }
-    std.json.encode(DevDeed { acts: move acts, shot, dropped: move dropped, book: Book { next: a.dev.next, rounds: a.dev.rounds, pins: move pins }, says: move says, heat: move heat, shed: move shed, plan: move plan })
+    std.json.encode(DevDeed { acts: move acts, shot, dropped: move dropped, book: Book { next: a.dev.next, rounds: a.dev.rounds, pins: move pins }, says: move says, heat: move heat, shed: move shed, plan: move plan, ground: std.mem.replace(mut a.make.paint.fresh, []) })
 }
 
 /// What was kept in earlier visits.

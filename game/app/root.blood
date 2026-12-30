@@ -18,11 +18,11 @@ pub fn dodo_mesh(h: u64, id: u32) -> u32 {
     n
 }
 
-/// Build a texture's bytes: 0 the coast's ground map, 1 noise, 3 the same for the highlands, 5 and 6 what rain lands on, on the coast and in the highlands, 11 and 12 the same two for the reef, 13 and 14 for the swamp, 7 and 8 earth and turf, 9 the cube of the colour grade and 10 its film grain, see game/art/tint.blood. From 256 on, the map of place `what & 15` in the hand `what >> 4 & 15`, see game/art/charts.blood.
+/// Build a texture's bytes: 0 the coast's ground map, 1 noise, 3 the same for the highlands, 5 and 6 what rain lands on, on the coast and in the highlands, 11 and 12 the same two for the reef, 13 and 14 for the swamp, 7 and 8 earth and turf, 9 the cube of the colour grade and 10 its film grain, see game/art/tint.blood. From 8192 on, one of the 256 parts of a ground map, for the builder: see game/app/paint.blood. From 256 on, the map of place `what & 15` in the hand `what >> 4 & 15`, see game/art/charts.blood.
 @export("dodo_paint")
 pub fn dodo_paint(h: u64, what: u32) -> u32 {
     let .Some(a) = std.hot.try_box_take<App>(h) else { return 0 }
-    a.bytes = if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else if what == 3 { art.splat(sim.highlands()) } else if what == 5 { art.cover(sim.island()) } else if what == 6 { art.cover(sim.highlands()) } else if what == 11 { art.splat(sim.reef()) } else if what == 12 { art.cover(sim.reef()) } else if what == 13 { art.splat(sim.swamp()) } else if what == 14 { art.cover(sim.swamp()) } else if what == 7 { art.soil() } else if what == 8 { art.turf() } else if what == 9 { art.cube(a.set.nodes) } else if what == 10 { art.film() } else { let w = a.sheet_of(what & 15); let b = art.chart(w, (what >> 4) & 15); a.atlas.push(move w); b }
+    a.bytes = if what >= 8192 { a.ground_part(what - 8192) } else if what == 0 { art.splat(sim.island()) } else if what == 1 { art.noise() } else if what == 3 { art.splat(sim.highlands()) } else if what == 5 { art.cover(sim.island()) } else if what == 6 { art.cover(sim.highlands()) } else if what == 11 { art.splat(sim.reef()) } else if what == 12 { art.cover(sim.reef()) } else if what == 13 { art.splat(sim.swamp()) } else if what == 14 { art.cover(sim.swamp()) } else if what == 7 { art.soil() } else if what == 8 { art.turf() } else if what == 9 { art.cube(a.set.nodes) } else if what == 10 { art.film() } else { let w = a.sheet_of(what & 15); let b = art.chart(w, (what >> 4) & 15); a.atlas.push(move w); b }
     let n = a.bytes.len().to_u32()
     std.hot.box_put<App>(h, move a)
     n

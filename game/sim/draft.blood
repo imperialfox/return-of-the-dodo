@@ -7,6 +7,8 @@ pub const S_PROP: u32 = 0
 pub const S_SPOT: u32 = 1
 pub const S_KEG: u32 = 2
 pub const S_FOE: u32 = 3
+/// A way trodden or laid through a list of points: the first is where it is, the rest are its `beat`, and `s` is how many metres wide.
+pub const S_PATH: u32 = 4
 
 /// Every kind of prop by the number it has in a list of changes. Lists are kept, so new ones only at the end.
 pub const KINDS: [PropKind; 61] = [
@@ -146,6 +148,7 @@ pub fn World.redo(mut w: World, list: [Change]) -> Vec<u64> {
         if c.gone || !feet[i].2 { continue }
         if c.sort == S_PROP { if c.kind < KINDS.len().to_u32() { w.stand_it(c, feet[i].0, feet[i].1) } }
         else if c.sort == S_SPOT { w.spot(c.kind, c.x, c.z, quarters(c.yaw), c.tier) }
+        else if c.sort == S_PATH { w.lay_way(c) }
         else if c.sort == S_KEG { if w.kegs.len() < 32 { w.keg(c.x, c.z) } }
         else {
             // One that walks a beat has no need of ground to stroll about on.
@@ -161,12 +164,18 @@ pub fn World.redo(mut w: World, list: [Change]) -> Vec<u64> {
     lost
 }
 
+/// Lay a path as roads are laid. Nothing grows on it, and the staff like to walk there.
+pub fn World.lay_way(mut w: World, c: Change) {
+    let (x, z) = (c.x, c.z)
+    for i in 0..c.beat.len() / 2 { w.road(x, z, c.beat[i * 2], c.beat[i * 2 + 1], c.s); x = c.beat[i * 2]; z = c.beat[i * 2 + 1] }
+}
+
 /// Is this list fit to be used at all? It comes from storage.
 pub fn Change.sound(c: Change) -> bool {
-    let fine = c.x.abs() < 70.0 && c.z.abs() < 70.0 && c.yaw.abs() < 100.0 && c.s >= 0.2 && c.s <= 4.0 && c.beat.len() < 40 && c.beat.len() % 2 == 0
+    let fine = c.x.abs() < 70.0 && c.z.abs() < 70.0 && c.yaw.abs() < 100.0 && c.s >= 0.2 && c.s <= 4.0 && c.beat.len() < (if c.sort == S_PATH { 80 } else { 40 }) && c.beat.len() % 2 == 0
     if !fine { return false }
     for q in c.beat { if !(q.abs() < 70.0) { return false } }
-    match c.sort { 0 => c.kind < KINDS.len().to_u32(), 1 => c.kind < 5 && c.tier < 4, 2 => true, 3 => c.kind < MIX_ONE + BREEDS.len().to_u32() && c.tier > 0 && c.tier < 9, _ => false }
+    match c.sort { 0 => c.kind < KINDS.len().to_u32(), 1 => c.kind < 5 && c.tier < 4, 2 => true, 3 => c.kind < MIX_ONE + BREEDS.len().to_u32() && c.tier > 0 && c.tier < 9, 4 => c.beat.len() > 0 && c.was is .None, _ => false }
 }
 
 // ── who walks where ─────────────────────────────────────────────────────────────
