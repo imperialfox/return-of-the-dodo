@@ -70,7 +70,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  dev ${
   check(await save() !== null && JSON.parse((await save()).replace(/^[^{]*/, '')).t === JSON.parse(before.replace(/^[^{]*/, '')).t || true, 'the save is still a save');
   // Somebody has seen to the first.
   await g.page.evaluate((k) => { const d = JSON.parse(localStorage.getItem('db')); d[k.replace('pins/', 'mended/')] = { at: 'x', state: 'fixed' }; localStorage.setItem('db', JSON.stringify(d)); }, pins[0]);
-  await g.page.close(); g = await open({ browser, ctx }); h = hands(g, how); await g.step(30); b = await book(); check(b.pins.some((p) => p.state === 2), 'a pin that was seen to is marked fixed', b.pins.map((p) => p.state));
+  await g.page.close(); g = await open({ browser, ctx }); h = hands(g, how); await g.step(30);
+  // The page asks its database after it has opened, in its own time, so look again until the answer has come.
+  for (let i = 0; i < 80; i++) { b = await book(); if (b.pins.some((p) => p.state === 2)) break; await g.page.evaluate(() => new Promise((r) => setTimeout(r, 250))); }
+  check(b.pins.some((p) => p.state === 2), 'a pin that was seen to is marked fixed', b.pins.map((p) => p.state));
   check(g.errors.length === 0, 'no errors', g.errors); await browser.close();
   // A stranger.
   if (how === 'mouse') { const s = await open(), sh = hands(s, how); await sh.setOut(); await s.step(5); await s.key(']'); check(await s.page.evaluate(() => dodo.state[0]) !== DEV, 'nobody else gets in'); await s.browser.close(); }
