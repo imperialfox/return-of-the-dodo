@@ -20,6 +20,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  site: 
   check((await get('/')).headers.get('x-robots-tag') === 'noindex', 'search engines are asked to leave it out');
   check((await get('/guns/pistol.mp3')).status === 404, 'no gun recordings');
   check((await get('/music/list.json')).ok, 'the music is there');
+  check(/Joining a friend/.test(await (await get('/friends')).text()), 'the page for friends is there');
   check((await get('/party/ABCDEF')).status === 426, 'the relay answers at the same address');
 
   const browser = await chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });

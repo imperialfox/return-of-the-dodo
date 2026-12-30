@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Play Return of the Dodo with a friend</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#10201f">
+<link rel="icon" href="icon-192.png">
+<style>
+@font-face { font-family: "Lilita One"; src: url(fonts/LilitaOne.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 500; src: url(fonts/BarlowSemiCondensed-Medium.woff2) format("woff2"); font-display: swap; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #10201f; color: #f6ecd2; font: 500 20px/1.5 "Barlow Semi Condensed", sans-serif; }
+main { max-width: 680px; margin: 0 auto; padding: 44px 20px 64px; }
+h1, h2, .go { font-family: "Lilita One", sans-serif; font-weight: 400; line-height: 1.1; text-wrap: balance; }
+h1 { font-size: clamp(34px, 8vw, 52px); color: #f0b13e; margin: 0 0 12px; }
+h2 { font-size: 28px; margin: 48px 0 8px; }
+p { margin: 0 0 14px; } ol { margin: 0; padding-left: 26px; } li { margin: 0 0 14px; padding-left: 4px; } li::marker { color: #f0b13e; }
+b { color: #f0b13e; font-weight: 500; } a { color: #9ccc5a; }
+.go { display: inline-block; font-size: 20px; color: #10201f; background: #9ccc5a; border-radius: 9px; padding: 12px 24px; text-decoration: none; margin: 8px 0; }
+img { display: block; width: 100%; height: auto; border-radius: 9px; margin: 18px 0; }
+.line { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+code { flex: 1 1 300px; min-width: 0; background: #07100f; border-radius: 9px; padding: 12px 14px; font: 15px/1.5 ui-monospace, Menlo, monospace; overflow-wrap: anywhere; user-select: all; }
+button { font: 400 18px "Lilita One", sans-serif; color: #10201f; background: #f0b13e; border: 0; border-radius: 9px; padding: 10px 20px; cursor: pointer; }
+:focus-visible { outline: 3px solid #f6ecd2; outline-offset: 3px; }
+table { width: 100%; border-collapse: collapse; } th, td { text-align: left; padding: 8px 12px 8px 0; border-bottom: 1px solid #f6ecd226; font-weight: 500; vertical-align: top; } th { color: #f0b13e; width: 45%; }
+.small { font-size: 17px; opacity: .85; }
+</style>
+</head>
+<body>
+<main>
+<h1>Come and be a dodo</h1>
+<p>Return of the Dodo runs in the browser. There is nothing to install and no account to make.</p>
+
+<h2>Joining a friend</h2>
+<ol>
+<li>Your friend opens the game, chooses <b>Play together</b>, then <b>Copy the link</b>, and sends it to you.</li>
+<li>Open that link. It puts you in their party.</li>
+<li>Stay on the Play together screen. Your friend presses <b>Set out</b> when everyone is there.</li>
+</ol>
+<img src="friends/together.jpg" width="1280" height="800" alt="The Play together screen, with the buttons Another name, Copy the link and Set out.">
+<p>Up to four can play. Your dodo is saved in the browser you play in, so use the same one next time.</p>
+<a class="go" href="/">Open the game by yourself</a>
+
+<h2>On a Steam Deck</h2>
+<p>The first time takes a few minutes, because the Deck keeps Chrome from seeing its controls.</p>
+<ol>
+<li>Press the Steam button, then choose <b>Power</b> and <b>Switch to Desktop</b>.</li>
+<li>If Google Chrome isn't there yet, install it from the <b>Discover</b> app.</li>
+<li>Open <b>Konsole</b> from the application menu, paste this line and press Enter. Steam + X opens the keyboard. It lets Chrome see which controllers are connected, and it says nothing when it has worked.
+<div class="line"><code id="fix">flatpak --user override --filesystem=/run/udev:ro com.google.Chrome</code><button type="button" id="copy">Copy</button></div></li>
+<li>Close every Chrome window, then open Chrome again and open your friend's link.</li>
+<li>Hold the <b>☰ button</b> (right side, above A, B, X and Y) for a second or two. Until you do, the controls act as a mouse and keyboard. Holding it again switches back.</li>
+<li>Press <b>A</b> in the game. The buttons it shows should change to the Deck's.</li>
+</ol>
+<p>From then on, just open the link, hold ☰ and press A. <b>Full screen</b> is in the pause menu.</p>
+
+<h2>The controls you need first</h2>
+<table>
+<tr><th>Move, run</th><td>Left stick, click it to run</td></tr>
+<tr><th>Aim, fire</th><td>Right stick, R2. L2 steadies your aim</td></tr>
+<tr><th>Dodge</th><td>B</td></tr>
+<tr><th>Search and use</th><td>A</td></tr>
+<tr><th>Reload, swap gun</th><td>X, Y</td></tr>
+<tr><th>Mend yourself</th><td>D-pad left</td></tr>
+<tr><th>Pockets, pause</th><td>View (left side), ☰</td></tr>
+</table>
+<p class="small" style="margin-top:14px">Keyboard and mouse work too: WASD, Shift to run, Space to dodge, F to search, R to reload, Q to mend, Tab for your pockets. The rest is under Wiki in the game.</p>
+
+<h2>If something is wrong</h2>
+<p><b>"Another version of the game open":</b> reload the page on both sides.</p>
+<p><b>The controls do nothing:</b> check that every Chrome window was closed after the Konsole line, then hold ☰ again.</p>
+<p class="small">The game doesn't record how you play.</p>
+</main>
+<script>
+const copy = document.getElementById('copy'), fix = document.getElementById('fix');
+copy.addEventListener('click', async () => {
+  try { await navigator.clipboard.writeText(fix.textContent); copy.textContent = 'Copied'; }
+  catch { getSelection().selectAllChildren(fix); copy.textContent = 'Selected'; }
+  setTimeout(() => { copy.textContent = 'Copy'; }, 2000);
+});
+</script>
+</body>
+</html>
