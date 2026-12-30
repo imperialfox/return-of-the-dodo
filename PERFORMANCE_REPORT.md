@@ -237,3 +237,12 @@ The picture stays the same: at most 27 dots in a million differ enough to see. T
 A night's test on the M1 Pro Mac, nearly five hours and 150 rounds (build 59f8119, 3.6 million dots): High took the same 9.6 to 16 ms in the last hour as in the first, so heat does not slow it. In flown-through play every place held 60 but the pile of 32 enemies, where 19 of 40 rounds fell below 58 and most of those stayed between 50 and 58. The very last round was slow everywhere, most likely because the Mac was being used again. In real play the Mac's horde minutes have held 59 to 60 since our own tests stopped running beside them.
 
 The enemies themselves are 2.8 ms of the 15.4 there. Each is about 17,500 triangles, drawn once for the eye and once more for its shadow. Shadows are now cast by the simpler models that Saver and Low already had (`shade_model` in `game/art/scene.blood`): 260,000 triangles of enemy shadow instead of 561,000 in that pile, out of 1.9 million in all. Side by side the shadows cannot be told apart. The gain in milliseconds has not been timed.
+
+With 120 enemies up at once (more than the game sends: 40 is its most) the game stopped for 50 to 90 ms now and then. It was their feet: 475 steps a second, each made of about twenty pieces of sound. Of the enemies' steps only the twelve loudest in a quarter of a second are now made (`lostInCrowd` in `web/audio.js`); the rest cannot be told apart. Our own work a picture, in a test browser on a server, played at normal speed:
+
+| Enemies | Steps a second | Usual | Slowest 1 in 20 | Longest |
+|---|---|---|---|---|
+| 40, before | 143 | 3.0 ms | 5.1 | 7 |
+| 40, after | 143 | 1.9 ms | 3.6 | 5 |
+| 120, before | 475 | 6.7 ms | 13.0 | 92 |
+| 120, after | 475 | 2.8 ms | 4.5 | 7 |

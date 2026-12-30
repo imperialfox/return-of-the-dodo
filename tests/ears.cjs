@@ -65,6 +65,9 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
   check(miss.loud > graze.loud * 1.3 && miss.loud < roll.loud * 2, 'louder the closer it came, and not too loud', { miss, graze, roll });
   // Every kind of the staff can be told from the others by its feet.
   const feet = []; for (const k of [0, 2, 3, 4, 6]) feet.push((await step(0, -0.5, 0, 0, 0, 11 + k * 10)));
+  // A hundred steps at once: the loudest are heard, and the rest are not made. One pair of feet, or a dodo's own, is never left out.
+  const trod = await page.evaluate(async () => { const { Sound } = await import(new URL('audio.js', document.baseURI)), s = new Sound(), out = (list) => { s.trod = []; let n = []; s.out = (v) => { n.push(v); return s.c.createGain(); }; for (const [v, a] of list) s.step(v, 0, a, 0.65); return n.length; }; return [out(Array.from({ length: 100 }, () => [0.3, 11])), out([...Array.from({ length: 100 }, () => [0.1, 11]), [0.9, 11]]), out(Array.from({ length: 6 }, () => [0.3, 11])), out(Array.from({ length: 40 }, () => [0.3, 1]))]; });
+  check(trod.join() === '12,13,6,40', 'in a big crowd only the loudest steps are made', trod);
   check(feet[2].hi < feet[0].hi && feet[4].hi > feet[0].hi && feet[2].all > feet[4].all, 'a boar treads low and heavy, a Tracker high and light', feet.map((f) => [f.all, f.hi]));
   for (const k of [0, 1, 2, 3, 4, 5, 7, 8]) for (const y of [0, 1, 2]) { const q = await m(63, 0.5, 0.5, k, y, 0, 0, 0.2, 0); if (!(q.all > (y === 2 ? 0.05 : 0.5))) check(false, `kind ${k} murmurs ${y}`, q); } // 2 is the squeak of somebody shoved: a tenth of a second, so less of it in all
   // Shots keep the loudness they had. The one in the dodo's own hand is untouched; one from the side is as loud as before all this, both ears together.
