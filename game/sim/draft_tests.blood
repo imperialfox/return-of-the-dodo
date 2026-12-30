@@ -1,0 +1,76 @@
+/// Changes laid over a map: what is moved is moved whole, and nothing else is touched.
+namespace sim
+
+priv fn thing(sort: u32, kind: u32, x: f32, z: f32) -> Change { Change { sort, kind, x, z, yaw: 0.0, s: 1.0, tier: 1, v: -1.0, gone: false, was: .None, beat: [] } }
+
+test "every kind has its number" {
+    for i in 0..KINDS.len() { assert kind_no(KINDS[i]) == i.to_u32() }
+    assert quarters(0.0) == 0 && quarters(PI * 0.5) == 1 && quarters(PI) == 2 && quarters(0.0 - PI * 0.5) == 3 && quarters(TAU) == 0
+}
+
+test "no changes, the same map" {
+    let (a, b) = (world_of(0), world_of(0))
+    assert b.redo([]).len() == 0
+    assert a.props.len() == b.props.len() && a.solids.len() == b.solids.len() && a.nav == b.nav
+}
+
+test "a thing moved takes its body along" {
+    let w = world_of(0)
+    // The barrel out in the open that can be hidden in.
+    let at = Origin { kind: kind_no(.Barrel), x: 30.0, z: 0.0 }
+    assert w.blocked(30.0, 0.0, 0.1)
+    let n = (w.props.len(), w.frail.len())
+    let c = Change { was: .Some(at), ..thing(S_PROP, at.kind, 24.0, -5.0) }
+    c.s = 1.5
+    assert w.redo([c]).len() == 0
+    assert !w.blocked(30.0, 0.0, 0.1) && w.blocked(24.0, -5.0, 0.1) && w.blocked(24.5, -5.0, 0.02)
+    assert w.props.len() == n.0 && w.frail.len() == n.1
+    assert w.hides.any({ h => h.x == 24.0 && h.z == -5.0 }) && !w.hides.any({ h => h.x == 30.0 && h.z == 0.0 })
+    assert w.frail_at(24.0, -4.43) >= 0
+}
+
+test "taken away, swapped, turned, and what is not there" {
+    let w = world_of(0)
+    let bags = kind_no(.Sandbag)
+    let q = Origin { kind: 0, x: 0.0, z: 0.0 }
+    for p in w.props { if p.kind == .Boat { q = Origin { kind: kind_no(.Boat), x: p.x, z: p.z } } }
+    assert q.x != 0.0
+    let gone = Change { was: .Some(q), gone: true, ..thing(S_PROP, q.kind, q.x, q.z) }
+    let no = Change { was: .Some(Origin { kind: q.kind, x: 1.0, z: 1.0 }), ..thing(S_PROP, q.kind, 2.0, 2.0) }
+    let turned = Change { yaw: PI * 0.5, ..thing(S_PROP, bags, 1.0, 8.0) }
+    let lost = w.redo([gone, no, turned])
+    assert lost.len() == 1 && lost[0] == 1
+    assert !w.blocked(q.x, q.z, 0.05)
+    assert w.blocked(1.0, 9.0, 0.05) && !w.blocked(2.0, 8.0, 0.05)
+    let v = world_of(0)
+    assert v.redo([Change { was: .Some(q), ..thing(S_PROP, kind_no(.Rock), q.x, q.z) }]).len() == 0
+    assert !v.blocked(q.x + 1.2, q.z, 0.05) && v.blocked(q.x, q.z, 0.05)
+}
+
+test "staff walk the beat they are given" {
+    let list: Vec<Change> = [Change { beat: [6.0, 38.0, 10.0, 38.0], ..thing(S_FOE, MIX_ONE + AUDITOR, 2.0, 38.0) }]
+    let s = Sim.draft(0, list, 5, 1, .Some(p2(-40.0, -40.0)))
+    let i = -1i64
+    for k in 0..s.mobs.len() { if s.mobs[k].kind == AUDITOR && s.mobs[k].hx == 2.0 && s.mobs[k].hz == 38.0 { i = k.to_i64() } }
+    assert i >= 0
+    let (lo, hi, off): (f32, f32, f32) = (99.0, -99.0, 0.0)
+    for _t in 0..60 * 40 {
+        s.tick(idle_intent())
+        let m = s.mobs[i.to_u64()]
+        lo = minf(lo, m.x)
+        hi = maxf(hi, m.x)
+        off = maxf(off, (m.z - 38.0).abs())
+    }
+    assert lo < 3.0 && hi > 9.0 && off < 2.5
+}
+
+test "a draft to build in is the same every time, with everybody at their post" {
+    for map in REGIONS {
+        let (a, b) = (Sim.draft(map, [], 1, 1, .None), Sim.draft(map, [], 2, 1, .None))
+        let n: u32 = 0
+        for p in a.world.posts { n += p.n }
+        assert a.mobs.len() == n.to_u64() && b.mobs.len() == a.mobs.len()
+        for i in 0..a.mobs.len() { assert a.mobs[i].x == b.mobs[i].x && a.mobs[i].z == b.mobs[i].z }
+        assert a.world.map == map && a.phase == .Raid && a.god
+    }
+}

@@ -141,7 +141,7 @@ Choose Photograph in the pause menu, or type `/photo`. The world holds still for
 A shared trip has no photo mode, because the others would not hold still.
 
 ## Dev mode
-<!-- also: dev devmode inspector inspectormode fly flying around map pin pins pinning comment comments tag tags point send to claude feedback draw area arrow measure distance how far metres vision cones heat map heatmap where i walk where i died change move this remove look around -->
+<!-- also: dev devmode inspector inspectormode fly flying around map pin pins pinning comment comments tag tags point send to claude feedback draw area arrow measure distance how far metres vision cones build builder building editor level map maker move place put add object objects enemies patrol stamp stamps version versions draft drafts undo heat map heatmap where i walk where i died change move this remove look around -->
 
 For whoever builds the game, so only the owner of the page gets in. Type `/dev` and everything holds still while you fly anywhere, seeing the whole island and everybody on it. Type it again, or press Done, and you are back with the dodo.
 
@@ -153,6 +153,12 @@ For whoever builds the game, so only the owner of the page gets in. Type `/dev` 
 - **Trips** (6) goes through where you walked, fired, were hurt and fell on real trips, over the ground and small for the whole area. Click the small one to fly there. Falls go back as far as "Trips and saves" does. The rest is counted from when this was added.
 - **The list:** L or Pins shows them all, by place and by what has become of them. Pins close together share one bubble. If a thing is no longer where you pinned it, the pin says so. Open a pin again to set it aside or call it fixed, and it leaves the picture but not the list.
 - **Send:** hands over every open pin and copies one line to paste to Claude. "Copy in words" gives you all of them as text instead. `/dev send` does it from the command line.
+- **Build:** press B, or Build down the left side, or type /dev build with a place after it. Your real game is set aside whole and a draft of the area takes its place: nothing you do there can touch your trip or your save. Done brings the real game back just as it was.
+- **Change things:** click a thing to choose it and drag it to move it. R turns it, F and G make it smaller and bigger, C copies it, Backspace takes it away, Z undoes and Y does again. Hold Shift to keep things in line. On a phone tap it first, then drag it. On a controller A chooses and the D-pad goes through what can be done. Houses, bridges and doors stay where they are, so pin those.
+- **Add things:** 1 opens a list of every plant, piece of cover, furniture, container and enemy, with a search. An enemy can be given a beat to walk: press "Give it a beat" and click each corner.
+- **Stamps:** 2 has small scenes to put down in one go, such as a checkpoint or a camp. Make your own by drawing round things.
+- **Versions:** 3 keeps as many drafts of an area as you like, to copy, name and compare. 5 shows the map as it is now.
+- **Play:** P lets you walk and fight in the draft from where you are looking. The ] key, or the pause menu, goes back to building. Send hands the draft over so that it can become part of the map.
 
 Pins stay on this device, through reloads and updates, and half a comment is kept too. Nothing leaves it until you press Send. There is no dev mode on a shared trip, because the others would not hold still.
 

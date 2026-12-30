@@ -1,0 +1,1081 @@
+/// Dev mode's builder. It works on a draft: a copy of a place in a game of its own, laid out from the map and a list of changes (game/sim/draft.blood).
+/// The real game is lifted out whole meanwhile, as for the test room, and put back untouched. Things are chosen, carried, turned, sized, copied, swapped
+/// and taken away, new ones come from a list to search, and the draft can be walked about in at any moment. Drafts and stamps are kept on this device.
+/// When one is sent, what goes is the list, which is all it takes to lay the same place out again and to write it into the map.
+namespace app
+
+pub const B_DOOR: u32 = 4148
+priv const B_UNDO: u32 = 4149
+priv const B_REDO: u32 = 4150
+priv const B_PLAY: u32 = 4151
+priv const B_SEND: u32 = 4152
+priv const B_DONE: u32 = 4153
+priv const B_SHIFT: u32 = 4154
+/// The tools: add, stamps, versions, enemy eyes, as it was.
+priv const B_TOOL: u32 = 4155
+/// What can be done with the thing that is chosen, `THINGS_TO_DO` in turn.
+priv const B_DO: u32 = 4160
+priv const B_COUNT: u32 = 4171
+priv const B_WORTH: u32 = 4172
+priv const B_GROUP: u32 = 4173
+priv const B_ROW: u32 = 4174
+priv const B_BACK: u32 = 4190
+priv const B_ON: u32 = 4191
+priv const B_MAKE: u32 = 4192
+priv const B_FRESH: u32 = 4193
+priv const B_BIN: u32 = 4194
+priv const B_WORDS: u32 = 4195
+priv const B_PLACE: u32 = 4196
+priv const B_STOP: u32 = 4197
+
+priv const BUILD_TOOLS: [str; 5] = ["Add", "Stamps", "Versions", "Enemy eyes", "As it was"]
+priv const BUILD_GROUPS: [str; 7] = ["Everything", "Plants, rocks", "Cover", "Furniture", "Landmarks", "To search", "Enemies"]
+priv const WORTHS: [str; 4] = ["Poor", "Plain", "Good", "The best"]
+/// Where building goes on: only the places that trips go to.
+priv const SITES: [str; 4] = ["Coast", "Highlands", "Reef", "Swamp"]
+
+/// As much as one draft holds, how many stamps and drafts there may be, and how far back undoing goes.
+priv const DRAFT_FULL: u64 = 600
+priv const SURE: str = "It cannot be brought back. Press again to bin it."
+priv const DRAFTS: u64 = 40
+priv const STAMPS: u64 = 40
+priv const PARTS: u64 = 80
+priv const BACK: u64 = 80
+
+@derive(std.Json)
+pub struct Draft { pub no: u32, pub map: u32, pub name: str, pub changes: Vec<sim.Change>, pub sent: str }
+/// Things kept together, round the middle of them.
+@derive(std.Json)
+pub struct Stamp { pub name: str, pub parts: Vec<sim.Change> }
+@derive(std.Json)
+pub struct Shed { pub next: u32, pub drafts: Vec<Draft>, pub stamps: Vec<Stamp> }
+/// What goes to whoever writes it into the map.
+@derive(std.Json)
+pub struct Plan { pub no: u32, pub map: u32, pub place: str, pub name: str, pub changes: Vec<sim.Change>, pub words: Vec<str> }
+
+/// One thing in the draft, and which change made it what it is, or below nothing when it is as the map has it.
+pub struct Piece { pub c: sim.Change, pub at: i64 }
+
+pub struct Make {
+    /// Is there a draft in place of the real game, and is it being played?
+    pub on: bool, pub play: bool
+    pub shed: Shed
+    /// The draft that is open, by its place among them.
+    pub at: u64
+    /// How dev mode stood when it began.
+    from: Screen, tab: u32, row: u32, line: u64, focus: u32, zoom: f32, wide: f32
+    x: f32, z: f32, back: f32, hour: u32, goes: u64
+    before: Vec<Vec<sim.Change>>, after: Vec<Vec<sim.Change>>
+    pub pick: Option<Piece>
+    /// Is it being carried, and how far from the pointer is its middle?
+    pub hold: bool, ox: f32, oz: f32
+    /// Was it pressed on, but not moved yet?
+    grip: bool
+    /// What is in hand to be put down, round the pointer, and how it is turned.
+    pub brush: Vec<sim.Change>, spin: f32, laid: u32
+    /// 0 none, 1 things to add, 2 stamps, 3 versions.
+    pub panel: u32
+    pub find: str, group: u32, page: u64
+    /// Is the list open to swap what is chosen, rather than to add?
+    swap: bool
+    /// Are corners of a beat being put down? Is the map shown as it is?
+    pub beat: bool, pub plain: bool
+    due: f32
+}
+
+pub fn new_make() -> Make {
+    Make {
+        on: false, play: false, shed: Shed { next: 1, drafts: [], stamps: [] }, at: 0, from: .Play, tab: 0, row: 0, line: 0, focus: 0, zoom: 1.0, wide: 1.0, x: 0.0, z: 0.0, back: 24.0, hour: 1, goes: 0, before: [], after: [],
+        pick: .None, hold: false, ox: 0.0, oz: 0.0, grip: false, brush: [], spin: 0.0, laid: 0, panel: 0, find: "", group: 0, page: 0, swap: false, beat: false, plain: false, due: -1.0,
+    }
+}
+
+pub fn App.building(a: App) -> bool { a.make.on && !a.make.play }
+
+// ── in and out ──────────────────────────────────────────────────────────────────
+
+/// Why there can be no building now, or nothing.
+pub fn App.no_build(a: App) -> str {
+    let why = a.no_dev()
+    if why.len() > 0 { return why }
+    if a.make.on { return "" }
+    if a.kept.len() > 0 || a.sim.is_horde() || a.voided() { "Finish what is going on first: the test room, a try or a night in the mill" } else { "" }
+}
+
+/// From dev mode, put a draft of a place where the real game was. Which draft: the last one of that place, or a new one.
+pub fn App.start_build(mut a: App, map: u32) {
+    if a.make.on || a.screen != .Dev || a.no_build().len() > 0 { return }
+    a.shut_card()
+    if a.has_save { a.asks |= 1 }
+    a.make.from = a.dev.from
+    a.make.tab = a.dev.tab
+    a.make.row = a.dev.row
+    a.make.line = a.dev.line
+    a.make.focus = a.dev.focus
+    a.make.zoom = a.dev.zoom
+    a.make.wide = a.dev.wide
+    a.make.hour = if a.sim.phase == .Raid { a.sim.hour } else { 1 }
+    let same = a.sim.world.map == map
+    a.make.on = true
+    a.make.play = false
+    a.pick_draft(map)
+    let real = std.mem.replace(mut a.sim, a.laid_out(.None))
+    a.kept.push(move real)
+    a.lab = Lab.new()
+    a.lab_time = 1.0
+    a.dev.from = .Play
+    a.dev.flat = false
+    a.dev.list = false
+    a.dev.tool = 0
+    a.dev.heat = 0
+    a.dev.said = ""
+    a.make.panel = 0
+    if !same { a.dev.x = a.sim.me.x; a.dev.z = a.sim.me.z }
+    a.dev.goal = sim.maxf(a.dev.goal, 20.0)
+    a.new_ground()
+    a.dev_fresh()
+    a.ui.clicks.push(3)
+}
+
+/// The newest draft of a place, made if there is none.
+priv fn App.pick_draft(mut a: App, map: u32) {
+    a.make.at = a.make.shed.drafts.len()
+    for i in 0..a.make.shed.drafts.len() { if a.make.shed.drafts[i].map == map { a.make.at = i } }
+    if a.make.at == a.make.shed.drafts.len() { a.new_draft(map, []) }
+    a.forget_steps()
+}
+
+priv fn App.new_draft(mut a: App, map: u32, changes: Vec<sim.Change>) {
+    let n: u32 = 1
+    for d in a.make.shed.drafts { if d.map == map { n += 1 } }
+    let no = a.make.shed.next
+    a.make.shed.next += 1
+    a.make.shed.drafts.push(Draft { no, map, name: "Version $n", changes: changes.clone(), sent: "" })
+    a.make.at = a.make.shed.drafts.len() - 1
+    a.forget_steps()
+}
+
+priv fn App.forget_steps(mut a: App) { a.make.before.clear(); a.make.after.clear(); a.let_go(); a.make.plain = false }
+
+/// Nothing chosen, nothing in hand.
+pub fn App.let_go(mut a: App) {
+    a.make.pick = .None
+    a.make.hold = false
+    a.make.grip = false
+    a.make.beat = false
+    a.make.swap = false
+    a.make.brush.clear()
+    a.scene.ghosts.clear()
+}
+
+/// The draft as a game, to build in or to play from this spot.
+priv fn App.laid_out(a: App, play: Option<sim.P2>) -> sim.Sim {
+    let d = a.make.shed.drafts[a.make.at]
+    let list = d.changes.clone()
+    if a.make.plain && play is .None { list.clear() }
+    sim.Sim.draft(d.map, list, 4177 + a.make.goes, a.make.hour, play)
+}
+
+/// Another world under the camera.
+priv fn App.new_ground(mut a: App) {
+    a.tape.cut()
+    a.scene.undress()
+    a.toasts.clear()
+    a.pings.clear()
+    a.heard.clear()
+    a.hurts.clear()
+    a.acc = 0.0
+}
+
+priv fn App.again(mut a: App) { a.sim = a.laid_out(.None); a.new_ground() }
+
+/// The draft goes and the real game comes back, exactly as it was left. The screen is the caller's business.
+pub fn App.put_back(mut a: App) {
+    if !a.make.on { return }
+    if a.make.due >= 0.0 { a.shed_write() }
+    a.let_go()
+    let .Some(real) = a.kept.try_remove(a.kept.len() - 1) else { return }
+    a.sim = move real
+    a.make.on = false
+    a.make.play = false
+    a.make.panel = 0
+    a.lab = Lab.new()
+    a.lab_time = 1.0
+    a.scene.scruff = -1.0
+    a.new_ground()
+    a.dev.from = a.make.from
+    a.dev.tab = a.make.tab
+    a.dev.row = a.make.row
+    a.dev.line = a.make.line
+    a.dev.focus = a.make.focus
+    a.dev.zoom = a.make.zoom
+    a.dev.wide = a.make.wide
+}
+
+/// Try the draft out: the dodo comes up where the camera is, armed, and gets up again when it falls.
+pub fn App.play_draft(mut a: App) {
+    if !a.make.on { return }
+    if !a.make.play {
+        a.make.x = a.dev.x
+        a.make.z = a.dev.z
+        a.make.back = a.dev.goal
+        a.land()
+        a.scene.zoom = a.dev.zoom
+        a.scene.wide = a.dev.wide
+    }
+    a.let_go()
+    a.make.plain = false
+    a.make.panel = 0
+    a.make.goes += 1
+    a.make.play = true
+    a.sim = a.laid_out(.Some(sim.p2(a.make.x, a.make.z)))
+    a.new_ground()
+    a.lab = Lab.new()
+    a.settle(.Play)
+    a.pad.face = sim.PI
+    a.toasts.push(Toast { text: "Trying the draft. Nothing here touches your real game.", t: 0.0 })
+}
+
+/// From playing back to building, with the camera where it was.
+pub fn App.build_on(mut a: App) {
+    if !a.make.on || !a.make.play { return }
+    a.make.play = false
+    a.sim = a.laid_out(.None)
+    a.settle(.Play)
+    a.new_ground()
+    a.dev.list = false
+    a.enter_dev(false)
+    a.dev.x = a.make.x
+    a.dev.z = a.make.z
+    a.dev.goal = a.make.back
+}
+
+// ── what there is ───────────────────────────────────────────────────────────────
+
+pub fn blank_change(sort: u32, kind: u32) -> sim.Change { sim.Change { sort, kind, x: 0.0, z: 0.0, yaw: 0.0, s: 1.0, tier: 1, v: -1.0, gone: false, was: .None, beat: [] } }
+
+/// What a change makes, in words.
+pub fn piece_name(c: sim.Change) -> str {
+    if c.sort == sim.S_PROP { let (_code, what, _r, _h) = prop_words(sim.KINDS[c.kind.to_u64()]); return move what }
+    if c.sort == sim.S_SPOT { return "${CACHE_NAMES[c.kind.to_u64()]} to search" }
+    if c.sort == sim.S_KEG { return "Powder barrel" }
+    let who: Vec<(u32, u32)> = []
+    for k in 0..c.tier.to_u64() {
+        let q = sim.staff_of(c.kind, k)
+        let known = false
+        for i in 0..who.len() { if who[i].0 == q { who[i].1 += 1; known = true } }
+        if !known { who.push((q, 1)) }
+    }
+    let out = ""
+    for q in who { let one = if q.1 == 1 { foe_name(q.0) } else { "${foe_name(q.0)} x${q.1}" }; out = if out.len() == 0 { move one } else { "$out, $one" } }
+    out
+}
+
+/// How wide it is from the middle, and how tall.
+priv fn piece_size(c: sim.Change) -> (f32, f32) {
+    if c.sort == sim.S_PROP { let (_code, _what, r, h) = prop_words(sim.KINDS[c.kind.to_u64()]); return (r * c.s, h * c.s) }
+    if c.sort == sim.S_SPOT { (0.6, 0.9) } else if c.sort == sim.S_KEG { (0.45, 1.0) } else { (0.9, 1.4) }
+}
+
+/// One of the draft's things: by the change that put it there, or as the map's own.
+pub fn App.piece_of(a: App, c: sim.Change) -> Piece {
+    let d = a.make.shed.drafts[a.make.at]
+    for i in 0..d.changes.len() {
+        let q = d.changes[i]
+        if !q.gone && q.sort == c.sort && q.kind == c.kind && (q.x - c.x).abs() < 0.02 && (q.z - c.z).abs() < 0.02 { return Piece { c: q.clone(), at: i.to_i64() } }
+    }
+    let own = c.clone()
+    own.was = .Some(sim.Origin { kind: c.kind, x: c.x, z: c.z })
+    Piece { c: move own, at: -1 }
+}
+
+pub fn change_of_prop(q: sim.Prop) -> sim.Change { sim.Change { x: q.x, z: q.z, yaw: q.yaw, s: q.s, v: q.v, ..blank_change(sim.S_PROP, sim.kind_no(q.kind)) } }
+priv fn change_of_spot(q: sim.Spot) -> sim.Change { sim.Change { x: q.x, z: q.z, yaw: q.yaw, tier: q.tier, ..blank_change(sim.S_SPOT, q.kind) } }
+priv fn change_of_post(q: sim.Post) -> sim.Change { sim.Change { x: q.x, z: q.z, s: sim.clampf(q.r / 4.0, 0.25, 3.0), tier: q.n, ..blank_change(sim.S_FOE, q.mix) } }
+
+/// Everything of the draft that can be taken hold of within `wide` of a spot.
+priv fn App.pieces_near(a: App, x: f32, z: f32, wide: f32) -> Vec<sim.Change> {
+    let out: Vec<sim.Change> = []
+    let w = a.sim.world
+    for q in w.posts { if (q.x - x).abs() < wide && (q.z - z).abs() < wide { out.push(change_of_post(q)) } }
+    for q in w.kegs { if (q.x - x).abs() < wide && (q.z - z).abs() < wide { out.push(sim.Change { x: q.x, z: q.z, ..blank_change(sim.S_KEG, 0) }) } }
+    for q in w.spots { if (q.x - x).abs() < wide && (q.z - z).abs() < wide { out.push(change_of_spot(q)) } }
+    for q in w.props { if (q.x - x).abs() < wide && (q.z - z).abs() < wide && !sim.is_fixed(q.kind) { out.push(change_of_prop(q)) } }
+    out
+}
+
+/// What lies under a spot of the screen and can be taken hold of. Staff are found by any one of them.
+priv fn App.piece_at(a: App, px: f32, py: f32) -> Option<Piece> {
+    for i in 0..a.sim.mobs.len() {
+        let (x, z, k) = (a.sim.mobs[i].x, a.sim.mobs[i].z, a.sim.mobs[i].post.to_u64())
+        if k < a.sim.world.posts.len() && a.off_by(px, py, x, a.sim.world.y(x, z), z, 0.5, 1.4) < SLACK { return .Some(a.piece_of(change_of_post(a.sim.world.posts[k]))) }
+    }
+    let g = a.ground_at(px, py)
+    let all = a.pieces_near(g.x, g.z, 9.0)
+    let best: i64 = -1
+    let least: f32 = SLACK
+    for i in 0..all.len() {
+        let c = all[i]
+        let (r, h) = piece_size(c)
+        let off = a.off_by(px, py, c.x, a.sim.world.y(c.x, c.z), c.z, r, h)
+        // Of two under the pointer the smaller is meant: the other has more of itself to be pressed on.
+        if off < SLACK { off = sim.minf(off, 0.0) + r * 4.0 - 100.0 }
+        if off < least { least = off; best = i.to_i64() }
+    }
+    if best < 0 { .None } else { .Some(a.piece_of(all[best.to_u64()])) }
+}
+
+// ── changing it ─────────────────────────────────────────────────────────────────
+
+/// Remember how it was, so that it can be undone.
+priv fn App.step(mut a: App) {
+    a.make.before.push(a.make.shed.drafts[a.make.at].changes.clone())
+    if a.make.before.len() > BACK { let _ = a.make.before.try_remove(0) }
+    a.make.after.clear()
+    a.make.shed.drafts[a.make.at].sent = ""
+    a.make.due = 0.0
+}
+
+/// One thing is to be like this from now on. It stays chosen.
+pub fn App.alter(mut a: App, p: Piece, c: sim.Change) {
+    let i = a.make.at
+    if p.at < 0 && a.make.shed.drafts[i].changes.len() >= DRAFT_FULL { a.dev.said = "That is $DRAFT_FULL changes, as many as a draft holds."; return }
+    a.step()
+    let at = p.at
+    if at < 0 { a.make.shed.drafts[i].changes.push(c.clone()); at = a.make.shed.drafts[i].changes.len().to_i64() - 1 } else { a.make.shed.drafts[i].changes[at.to_u64()] = c.clone() }
+    a.make.pick = .Some(Piece { c: c.clone(), at })
+    a.dev.said = ""
+    a.again()
+}
+
+/// Take it away: something new is simply not added after all.
+pub fn App.take_out(mut a: App, p: Piece) {
+    let i = a.make.at
+    if p.c.was is .None {
+        if p.at < 0 { return }
+        a.step()
+        let _ = a.make.shed.drafts[i].changes.try_remove(p.at.to_u64())
+        a.again()
+    } else {
+        let c = p.c.clone()
+        c.gone = true
+        a.alter(p, c)
+    }
+    a.make.pick = .None
+    a.ui.clicks.push(4)
+}
+
+/// As the map has it again.
+pub fn App.put_right(mut a: App, p: Piece) {
+    if p.at < 0 { return }
+    a.step()
+    let _ = a.make.shed.drafts[a.make.at].changes.try_remove(p.at.to_u64())
+    a.make.pick = .None
+    a.again()
+}
+
+pub fn App.undo_build(mut a: App, redo: bool) {
+    let i = a.make.at
+    let last = if redo { a.make.after.len() } else { a.make.before.len() }
+    if last == 0 { a.dev.said = if redo { "Nothing to do again" } else { "Nothing to undo" }; return }
+    let to = if redo { a.make.after.try_remove(last - 1) } else { a.make.before.try_remove(last - 1) }
+    let .Some(list) = to else { return }
+    let now = std.mem.replace(mut a.make.shed.drafts[i].changes, move list)
+    if redo { a.make.before.push(move now) } else { a.make.after.push(move now) }
+    a.make.shed.drafts[i].sent = ""
+    a.make.due = 0.0
+    a.let_go()
+    a.dev.said = ""
+    a.again()
+    a.ui.clicks.push(1)
+}
+
+/// Turned round the middle by `spin`, and moved to a spot.
+priv fn set_round(c: sim.Change, x: f32, z: f32, spin: f32) -> sim.Change {
+    let (s, k) = (spin.sin(), spin.cos())
+    let q = c.clone()
+    q.x = x + c.x * k + c.z * s
+    q.z = z + c.z * k - c.x * s
+    q.yaw = sim.wrap_pi(c.yaw + spin)
+    for i in 0..c.beat.len() / 2 { q.beat[i * 2] = x + c.beat[i * 2] * k + c.beat[i * 2 + 1] * s; q.beat[i * 2 + 1] = z + c.beat[i * 2 + 1] * k - c.beat[i * 2] * s }
+    q
+}
+
+/// How far one turn goes: a quarter for what lies square to the map, and for a stamp, else a twelfth of that and a bit.
+priv fn App.turn_by(a: App) -> f32 {
+    let square = if a.make.brush.len() > 1 { true } else if a.make.brush.len() == 1 { sim.keeps_square(a.make.brush[0].sort, a.make.brush[0].kind) } else if a.make.pick is .Some(p) { sim.keeps_square(p.c.sort, p.c.kind) } else { false }
+    if square { sim.PI * 0.5 } else { sim.PI / 12.0 }
+}
+
+priv fn App.turn_it(mut a: App, way: f32) {
+    let by = a.turn_by() * way
+    if a.make.brush.len() > 0 { a.make.spin = sim.wrap_pi(a.make.spin + by); a.ui.clicks.push(1); return }
+    if a.make.pick is .Some(p) {
+        if p.c.sort > sim.S_SPOT { return }
+        let (q, c) = (Piece { c: p.c.clone(), at: p.at }, p.c.clone())
+        c.yaw = sim.wrap_pi(c.yaw + by)
+        a.alter(q, c)
+        a.ui.clicks.push(1)
+    }
+}
+
+priv fn App.size_it(mut a: App, by: f32) {
+    if a.make.pick is .Some(p) {
+        if p.c.sort != sim.S_PROP && p.c.sort != sim.S_FOE { return }
+        let (q, c) = (Piece { c: p.c.clone(), at: p.at }, p.c.clone())
+        c.s = sim.clampf(c.s * by, 0.4, 2.5)
+        a.alter(q, c)
+        a.ui.clicks.push(1)
+    }
+}
+
+/// One like it in hand, to be put down as often as wanted.
+priv fn App.copy_it(mut a: App) {
+    if a.make.pick is .Some(p) {
+        let c = p.c.clone()
+        for i in 0..c.beat.len() { c.beat[i] -= if i % 2 == 0 { c.x } else { c.z } }
+        c.x = 0.0
+        c.z = 0.0
+        c.was = .None
+        a.take_up_brush([c])
+    }
+}
+
+pub fn App.take_up_brush(mut a: App, parts: Vec<sim.Change>) {
+    a.let_go()
+    a.make.brush = parts.clone()
+    a.make.spin = 0.0
+    a.make.laid = 0
+    a.make.panel = 0
+    a.dev_fresh()
+    a.ui.clicks.push(3)
+}
+
+/// Whatever is in hand, as it would lie round this spot.
+priv fn App.laid_round(a: App, g: sim.P2) -> Vec<sim.Change> {
+    let out: Vec<sim.Change> = []
+    for c in a.make.brush { out.push(set_round(c, g.x, g.z, a.make.spin)) }
+    out
+}
+
+pub fn App.put_down(mut a: App, g: sim.P2) {
+    let i = a.make.at
+    if a.make.shed.drafts[i].changes.len() + a.make.brush.len() > DRAFT_FULL { a.dev.said = "That is as much as one draft holds."; return }
+    a.step()
+    for c in a.laid_round(g) { a.make.shed.drafts[i].changes.push(c.clone()) }
+    a.make.laid += 1
+    // No two plants the same, or a row of them looks like wallpaper.
+    if a.make.brush.len() == 1 && a.make.brush[0].sort == sim.S_PROP && group_of(sim.KINDS[a.make.brush[0].kind.to_u64()]) == 1 {
+        a.make.spin = sim.wrap_pi(a.make.spin + 2.4)
+        a.make.brush[0].s = 0.88 + (a.make.laid.to_f32() * 0.618).fract() * 0.3
+    }
+    a.dev.said = ""
+    a.again()
+    a.ui.clicks.push(2)
+}
+
+/// Where the pointer puts things: on the map, and in line with the half metres while Shift is held.
+priv fn App.spot_for(a: App) -> sim.P2 {
+    let g = a.ground_at(a.dev.cx, a.dev.cy)
+    let p = if a.make.hold { sim.p2(g.x + a.make.ox, g.z + a.make.oz) } else { g }
+    if a.pad.key(K_SHIFT) { p = sim.on_grid(p) }
+    sim.p2(sim.clampf(p.x, -62.0, 62.0), sim.clampf(p.z, -62.0, 62.0))
+}
+
+/// Put down what was carried.
+priv fn App.set_there(mut a: App) {
+    let g = a.spot_for()
+    a.make.hold = false
+    a.make.grip = false
+    if a.make.pick is .Some(p) {
+        let (q, c) = (Piece { c: p.c.clone(), at: p.at }, p.c.clone())
+        let (dx, dz) = (g.x - c.x, g.z - c.z)
+        c.x = g.x
+        c.z = g.z
+        for i in 0..c.beat.len() { c.beat[i] += if i % 2 == 0 { dx } else { dz } }
+        a.alter(q, c)
+        a.ui.clicks.push(2)
+    }
+}
+
+/// What is carried or in hand, drawn where it would go. Called before each picture.
+pub fn App.ghosts_up(mut a: App) {
+    a.scene.ghosts.clear()
+    if !a.building() || a.screen != .Dev { return }
+    let list: Vec<sim.Change> = []
+    let g = a.spot_for()
+    if a.make.hold { if a.make.pick is .Some(p) { let c = p.c.clone(); c.x = g.x; c.z = g.z; list.push(c) } } else if a.make.brush.len() > 0 && a.make.panel == 0 && !a.shaded(a.dev.cx, a.dev.cy) { list = a.laid_round(g) }
+    for c in list {
+        if c.sort == sim.S_FOE { continue }
+        let y = a.sim.world.y(c.x, c.z)
+        a.scene.ghosts.push(art.ghost(if c.sort == sim.S_PROP { .Some(sim.KINDS[c.kind.to_u64()]) } else { .None }, if c.sort == sim.S_KEG { 9 } else { c.kind }, c.v, c.x, y, c.z, c.yaw, c.s))
+    }
+}
+
+// ── stamps ──────────────────────────────────────────────────────────────────────
+
+/// A few to begin with: what, how far east and south, turned, and how big. Quarters, so that they turn as one.
+pub const FIRST_STAMPS: [(str, [(u32, u32, f32, f32, f32, f32); 7]); 4] = [
+    ("Checkpoint", [(0, 37, 0.0, 0.0, 0.0, 1.0), (0, 12, -2.9, 0.5, 0.0, 1.0), (0, 12, 2.9, 0.5, 0.0, 1.0), (0, 16, 3.9, -1.0, 0.0, 1.0), (0, 10, -3.9, -1.2, 0.0, 1.0), (3, 100, 0.0, -2.0, 0.0, 0.5), (3, 100, 2.0, -2.4, 0.0, 0.5)]),
+    ("Camp", [(0, 38, 0.0, -2.0, 0.0, 1.0), (0, 36, 1.5, 0.6, 0.4, 1.0), (0, 36, -1.3, 0.9, 1.9, 1.0), (0, 16, 2.4, -1.4, 0.0, 1.0), (1, 0, -2.2, -1.2, 0.0, 1.0), (0, 11, -2.6, 0.2, 0.0, 1.0), (3, 100, 0.2, 1.6, 0.0, 0.6)]),
+    ("Little grove", [(0, 1, 0.0, 0.0, 0.0, 1.1), (0, 0, 2.6, 1.1, 1.2, 1.0), (0, 35, -2.4, 1.4, 0.3, 0.95), (0, 4, 1.1, 1.8, 2.0, 1.0), (0, 5, -1.0, 1.9, 0.6, 1.1), (0, 4, -1.6, -1.4, 4.0, 0.9), (0, 5, 1.8, -1.2, 3.0, 1.0)]),
+    ("Broken-down cart", [(0, 14, 0.0, 0.0, 0.0, 1.0), (0, 9, 1.8, 0.9, 0.0, 1.0), (0, 11, -1.9, 0.7, 0.8, 1.0), (1, 0, 1.6, -0.9, 0.0, 1.0), (0, 48, -1.4, -1.3, 0.5, 0.8), (0, 5, 2.6, -0.2, 1.0, 1.0), (0, 5, -2.7, -0.4, 2.0, 0.9)]),
+]
+
+pub fn ready_parts(k: u64) -> Vec<sim.Change> {
+    let out: Vec<sim.Change> = []
+    for q in FIRST_STAMPS[k].1 { out.push(sim.Change { x: q.2, z: q.3, yaw: q.4, s: q.5, ..blank_change(q.0, q.1) }) }
+    out
+}
+
+/// Everything inside what was drawn, kept to be put down again elsewhere.
+pub fn App.new_stamp(mut a: App, pts: Vec<f32>) {
+    a.dev.tool = 0
+    a.make.panel = 2
+    let parts: Vec<sim.Change> = []
+    let (mx, mz): (f32, f32) = (0.0, 0.0)
+    for c in a.pieces_near(0.0, 0.0, 99.0) {
+        if !within(pts, c.x, c.z) || parts.len() >= PARTS { continue }
+        let q = a.piece_of(c).c.clone()
+        q.was = .None
+        mx += q.x
+        mz += q.z
+        parts.push(q)
+    }
+    if parts.len() == 0 { a.dev.said = "Nothing in there to keep."; return }
+    if a.make.shed.stamps.len() >= STAMPS { a.dev.said = "That is $STAMPS stamps. Bin one first."; return }
+    let n = parts.len().to_f32()
+    for i in 0..parts.len() { for j in 0..parts[i].beat.len() { parts[i].beat[j] -= if j % 2 == 0 { mx / n } else { mz / n } }; parts[i].x -= mx / n; parts[i].z -= mz / n }
+    a.dev.said = "Kept ${parts.len()} things as a stamp."
+    let name = "${piece_name(parts[0])} and ${parts.len() - 1} more"
+    a.make.shed.stamps.push(Stamp { name: if parts.len() == 1 { piece_name(parts[0]) } else { move name }, parts: move parts })
+    a.make.due = 0.0
+}
+
+// ── the list ────────────────────────────────────────────────────────────────────
+
+/// Which of `BUILD_GROUPS` a prop is found under.
+priv fn group_of(k: sim.PropKind) -> u32 {
+    match k {
+        .Palm | .Tree | .Ebony | .Filao | .Bush | .Fern | .Rock | .Basalt | .Cane | .Traveller | .Stump | .Mangrove | .Knees | .Stubble | .Sheaf | .Logs => 1,
+        .Crate | .CrateStack | .Barrel | .Sandbag | .Fence | .Barrier | .CartWreck | .Cart => 2,
+        .Table | .Bed | .Shelf | .Workbench | .Chest | .Rug | .Stove | .Counter | .Board | .NestBed => 3,
+        _ => 4,
+    }
+}
+
+/// All that can be added: which group, and one of each.
+pub fn App.for_adding(a: App) -> Vec<(u32, str, sim.Change)> {
+    let out: Vec<(u32, str, sim.Change)> = []
+    for i in 0..sim.KINDS.len() {
+        if sim.is_fixed(sim.KINDS[i]) { continue }
+        let c = blank_change(sim.S_PROP, i.to_u32())
+        out.push((group_of(sim.KINDS[i]), piece_name(c), c))
+    }
+    out.push((2, "Powder barrel", blank_change(sim.S_KEG, 0)))
+    for k in 0..5u32 { let c = blank_change(sim.S_SPOT, k); out.push((5, piece_name(c), c)) }
+    // Those who only make sense at night in the mill stay there.
+    for k in 0..8u32 { let c = blank_change(sim.S_FOE, sim.MIX_ONE + k); out.push((6, foe_name(k), c)) }
+    for (mix, n) in [(0u32, 3u32), (1, 3), (2, 3), (sim.MIX_AUDIT, 4), (sim.MIX_ROUND, 3), (sim.MIX_GANG, 4), (sim.MIX_TRAIL, 2)] { let c = blank_change(sim.S_FOE, mix); c.tier = n; out.push((6, piece_name(c), c)) }
+    let want = plain(a.make.find)
+    out.retain({ q => (a.make.group == 0 || q.0 == a.make.group) && (want.trim().len() == 0 || plain(q.1).contains(want.trim()) || plain(BUILD_GROUPS[q.0.to_u64()]).contains(want.trim())) })
+    out
+}
+
+priv fn App.open_panel(mut a: App, k: u32) {
+    let to = if a.make.panel == k { 0 } else { k }
+    if to != 0 && !a.make.swap { a.let_go() }
+    a.make.panel = to
+    a.make.page = 0
+    a.make.find = ""
+    a.dev.said = ""
+    a.dev.tool = 0
+    a.dev.pen.clear()
+    if to != 1 { a.make.swap = false }
+    a.dev_fresh()
+    if to != 0 { a.ui.focus = B_ROW }
+    a.ui.clicks.push(3)
+}
+
+/// One of the list was chosen: into the hand, or in place of what is chosen on the map.
+pub fn App.take_kind(mut a: App, c: sim.Change) {
+    if a.make.swap {
+        if a.make.pick is .Some(p) {
+            let (q, to) = (Piece { c: p.c.clone(), at: p.at }, p.c.clone())
+            to.kind = c.kind
+            to.v = -1.0
+            if c.sort == sim.S_FOE { to.tier = c.tier }
+            if sim.keeps_square(c.sort, c.kind) { to.yaw = sim.quarters(to.yaw).to_f32() * sim.PI * 0.5 }
+            if c.sort == q.c.sort { a.alter(q, to) } else {
+                // Another sort of thing altogether: the one goes and the other comes.
+                let new = c.clone()
+                new.x = q.c.x
+                new.z = q.c.z
+                let n = a.make.before.len()
+                a.take_out(q)
+                a.alter(Piece { c: new.clone(), at: -1 }, new)
+                if a.make.before.len() > n + 1 { let _ = a.make.before.try_remove(a.make.before.len() - 1) }
+            }
+        }
+        a.make.swap = false
+        a.make.panel = 0
+        a.dev_fresh()
+        a.ui.clicks.push(2)
+        return
+    }
+    a.take_up_brush([c.clone()])
+}
+
+// ── keys ────────────────────────────────────────────────────────────────────────
+
+/// Keys and buttons while building. The sticks and WASD fly, as ever.
+pub fn App.build_keys(mut a: App, asked: bool) -> bool {
+    let busy = a.make.panel != 0 || a.make.pick is .Some(_) && !a.make.hold && !a.make.beat
+    if a.ui.dev == .Mouse || a.ui.dev == .Pad && (!busy || a.pad.raw_pad & 0xF000 == 0) { a.ui.nav_x = 0; a.ui.nav_y = 0 }
+    if a.ui.dev == .Pad && !busy { a.ui.ok = false }
+    // One step back at a time: out of a list, out of the hand, then out of building.
+    if a.ui.back {
+        if a.dev.tool != 0 { a.dev.tool = 0; a.dev.pen.clear() } else if a.make.panel != 0 { a.make.panel = 0; a.make.swap = false; a.dev_fresh() } else if a.make.hold { a.make.hold = false; a.make.grip = false } else if a.make.beat { a.make.beat = false } else if a.make.pick is .Some(_) || a.make.brush.len() > 0 { a.let_go(); a.dev_fresh() } else { a.shut_dev() }
+        return true
+    }
+    if asked || a.pad.tap(9) { a.shut_dev(); return true }
+    if a.make.panel == 1 && a.pad.hit(K_ENTER) { let all = a.for_adding(); if all.len() > 0 { a.take_kind(all[0].2.clone()) }; return true }
+    if a.pad.hit(K_ENTER) { a.make.beat = false }
+    for i in 0..5u32 { if a.pad.hit(digit(i + 1)) { a.build_tool(i) } }
+    if a.pad.hit(letter('Z')) { a.undo_build(a.pad.key(K_SHIFT)) }
+    if a.pad.hit(letter('Y')) { a.undo_build(true) }
+    if a.pad.hit(letter('P')) { a.play_draft(); return true }
+    if a.pad.hit(letter('R')) { a.turn_it(if a.pad.key(K_SHIFT) { -1.0 } else { 1.0 }) }
+    if a.pad.hit(letter('F')) { a.size_it(1.0 / 1.12) }
+    if a.pad.hit(letter('G')) { a.size_it(1.12) }
+    if a.pad.hit(letter('C')) { a.copy_it() }
+    if a.pad.hit(K_BACK) { a.drop_pick() }
+    if a.ui.dev == .Pad && !busy {
+        if a.pad.tap(2) { if a.make.brush.len() > 0 || a.make.hold { a.turn_it(1.0) } else { a.build_tool(0) } }
+        if a.pad.tap(3) { a.build_tool(2) }
+        if a.pad.tap(14) { a.undo_build(false) }
+        if a.pad.tap(15) { a.undo_build(true) }
+        if a.pad.tap(12) { a.play_draft(); return true }
+        if a.pad.tap(13) { a.build_tool(1) }
+    }
+    true
+}
+
+pub fn App.drop_pick(mut a: App) { if a.make.pick is .Some(p) { let q = Piece { c: p.c.clone(), at: p.at }; a.take_out(q); a.dev_fresh() } }
+
+priv fn App.build_tool(mut a: App, i: u32) {
+    if i < 3 { a.make.swap = false; a.open_panel(i + 1); return }
+    a.ui.clicks.push(2)
+    if i == 3 { a.dev.eyes = !a.dev.eyes; return }
+    let plain = !a.make.plain
+    a.let_go()
+    a.make.plain = plain
+    a.dev.said = if plain { "The map as it is. Press again for your draft." } else { "" }
+    a.again()
+}
+
+/// What was typed in the text box: a search, or the name of this version.
+pub fn App.build_typed(mut a: App, s: str) {
+    if a.make.panel == 1 { a.make.find = s.clone(); a.make.page = 0 } else if a.make.panel == 3 { a.make.shed.drafts[a.make.at].name = s.clone(); a.make.due = 0.0 }
+}
+pub fn App.build_note(a: App) -> str { if a.make.panel == 1 { a.make.find.clone() } else if a.make.panel == 3 { a.make.shed.drafts[a.make.at].name.clone() } else { "" } }
+
+// ── the host ────────────────────────────────────────────────────────────────────
+
+pub fn App.build_rest(mut a: App, dt: f32) { if a.make.due >= 0.0 { a.make.due += dt; if a.make.due > 0.6 { a.shed_write() } } }
+pub fn App.shed_write(mut a: App) { a.make.due = -1.0; a.dev_ask("drafts") }
+
+/// Everything there is, to be kept.
+pub fn App.shed_out(a: App) -> Shed {
+    let s = Shed { next: a.make.shed.next, drafts: [], stamps: [] }
+    // One with nothing in it is only kept while it is open.
+    for i in 0..a.make.shed.drafts.len() { let d = a.make.shed.drafts[i]; if d.changes.len() > 0 { s.drafts.push(d.clone()) } }
+    for q in a.make.shed.stamps { s.stamps.push(q.clone()) }
+    s
+}
+
+/// What was kept in earlier visits. Whatever is not fit to be used is left out.
+pub fn App.shed_in(mut a: App, text: str) -> bool {
+    if a.make.on { return false }
+    let got = std.json.decode<Shed>(text) catch { _ => return false }
+    a.make.shed = Shed { next: got.next, drafts: [], stamps: [] }
+    for d in got.drafts {
+        if !sim.is_region(d.map) || a.make.shed.drafts.len() >= DRAFTS { continue }
+        let q = d.clone()
+        q.changes.retain({ c => c.sound() })
+        if q.no >= a.make.shed.next { a.make.shed.next = q.no + 1 }
+        a.make.shed.drafts.push(q)
+    }
+    for s in got.stamps { let q = s.clone(); q.parts.retain({ c => c.sound() }); if q.parts.len() > 0 { a.make.shed.stamps.push(q) } }
+    true
+}
+
+/// The open draft, for whoever is to write it into the map.
+pub fn App.plan_out(a: App) -> Plan {
+    let d = a.make.shed.drafts[a.make.at]
+    let words: Vec<str> = []
+    for c in d.changes { words.push(change_words(c)) }
+    Plan { no: d.no, map: d.map, place: sim.place_of(d.map).name.clone(), name: d.name.clone(), changes: d.changes.clone(), words: move words }
+}
+
+/// It went.
+pub fn App.plan_sent(mut a: App, round: str) { if a.make.at < a.make.shed.drafts.len() { a.make.shed.drafts[a.make.at].sent = round.clone(); a.make.due = 0.0 } }
+
+/// One change in a line.
+pub fn change_words(c: sim.Change) -> str {
+    let to = "${short(c.x)}, ${short(c.z)}"
+    let how = "${if c.sort < sim.S_KEG && c.yaw.abs() > 0.01 { ", turned ${(c.yaw * 180.0 / sim.PI).round().to_i32()} degrees" } else { "" }}${if c.sort == sim.S_PROP && (c.s - 1.0).abs() > 0.01 { ", size ${short(c.s)}" } else { "" }}${if c.beat.len() > 0 { ", walking a beat of ${c.beat.len() / 2 + 1} corners" } else { "" }}"
+    let .Some(q) = c.was else { return "Add ${piece_name(c)} at $to$how" }
+    let from = "${short(q.x)}, ${short(q.z)}"
+    if c.gone { return "Take away ${piece_name(c)} at $from" }
+    let old = c.clone()
+    old.kind = q.kind
+    let far = sim.dist(q.x, q.z, c.x, c.z) > 0.05
+    if q.kind != c.kind { return "Swap ${piece_name(old)} at $from for ${piece_name(c)}${if far { " at $to" } else { "" }}$how" }
+    if far { "Move ${piece_name(c)} from $from to $to$how" } else { "Change ${piece_name(c)} at $from$how" }
+}
+
+// ── drawing ─────────────────────────────────────────────────────────────────────
+
+/// Building, in place of everything else dev mode shows.
+pub fn App.build_panel(mut a: App) {
+    a.steer()
+    if a.dev.eyes { a.all_eyes() }
+    a.show_changes()
+    let shade: Vec<Box> = [a.build_bar()]
+    if !a.building() { return }
+    if a.screen == .Dev { shade.push(a.build_tools()) }
+    let b = if a.screen != .Dev { rect(0.0, 0.0, 0.0, 0.0) } else if a.make.panel == 1 { a.add_panel() } else if a.make.panel == 2 { a.stamp_panel() } else if a.make.panel == 3 { a.version_panel() } else if a.make.pick is .Some(_) && !a.make.hold { a.pick_panel() } else { rect(0.0, 0.0, 0.0, 0.0) }
+    if b.w > 0.0 { shade.push(b) }
+    a.dev.shade = move shade
+    if !a.building() || a.screen != .Dev { return }
+    if a.dev.tool != 0 { a.pencil(); return }
+    a.build_hands()
+}
+
+/// Choose, carry and put down, with whatever is in the player's hands.
+priv fn App.build_hands(mut a: App) {
+    if a.make.plain { return }
+    let over = a.shaded(a.dev.cx, a.dev.cy)
+    let g = a.spot_for()
+    let near = sim.dist(a.ui.px, a.ui.py, a.ui.gx, a.ui.gy)
+    let clean = a.ui.grab == 0 && !a.shaded(a.ui.gx, a.ui.gy)
+    let tap = match a.ui.dev { .Mouse => a.ui.release && clean && near < 8.0 && !over, .Touch => a.ui.release && clean && near < 10.0 && a.dev.far < 10.0 && !over, .Pad => a.pad.tap(0) && a.make.panel == 0 }
+    if a.make.brush.len() > 0 {
+        if a.make.panel != 0 { return }
+        for c in a.laid_round(g) { if c.sort == sim.S_FOE { a.girdle(c.x, a.sim.world.y(c.x, c.z), c.z, 0.6, RED) } }
+        if tap { a.put_down(g) }
+        return
+    }
+    if a.make.beat {
+        if tap { if a.make.pick is .Some(p) { let (q, c) = (Piece { c: p.c.clone(), at: p.at }, p.c.clone()); if c.beat.len() < 30 { c.beat.push(g.x); c.beat.push(g.z); a.alter(q, c); a.ui.clicks.push(2) } } }
+        return
+    }
+    if a.make.hold {
+        if a.make.pick is .Some(p) { let (x, z, r) = (p.c.x, p.c.z, sim.clampf(piece_size(p.c).0, 0.4, 5.0)); a.dotted(false, x, z, g.x, g.z, GOLD); a.girdle(g.x, a.sim.world.y(g.x, g.z), g.z, r, LEAF) }
+        let down = match a.ui.dev { .Pad => a.pad.tap(0), _ => a.ui.release || !a.ui.down }
+        // A second finger calls it off.
+        if a.ui.dev == .Touch && a.dev.fingers() > 1 { a.make.hold = false; a.make.grip = false } else if down { a.set_there() }
+        return
+    }
+    if a.ui.dev == .Pad {
+        // While something is chosen the buttons are for its panel.
+        if a.make.pick is .Some(_) || a.make.panel != 0 { return }
+    } else {
+        if a.make.grip && a.ui.down && near > 7.0 { a.make.hold = true; return }
+        if !a.ui.down { a.make.grip = false }
+        if a.ui.press && a.ui.grab == 0 && !over {
+            let q = a.piece_at(a.ui.px, a.ui.py)
+            // By touch only what is chosen already comes along: any other drag is flying.
+            let mine = if q is .Some(p) { if a.ui.dev == .Mouse { true } else if a.make.pick is .Some(o) { o.c.x == p.c.x && o.c.z == p.c.z && o.c.sort == p.c.sort } else { false } } else { false }
+            if mine {
+                if q is .Some(p) {
+                    let at = a.ground_at(a.ui.px, a.ui.py)
+                    a.make.ox = p.c.x - at.x
+                    a.make.oz = p.c.z - at.z
+                    a.make.grip = true
+                    if a.make.panel != 0 { a.make.panel = 0; a.make.swap = false }
+                    a.make.pick = .Some(Piece { c: p.c.clone(), at: p.at })
+                }
+                a.dev.said = ""
+                return
+            }
+        }
+    }
+    if !over && a.make.panel == 0 { if a.ui.dev != .Touch { if a.piece_at(a.dev.cx, a.dev.cy) is .Some(p) { let r = sim.clampf(piece_size(p.c).0, 0.4, 5.0); a.girdle(p.c.x, a.sim.world.y(p.c.x, p.c.z), p.c.z, r, CREAM); a.word_by(piece_name(p.c)) } } }
+    if !tap { return }
+    let hit = a.piece_at(a.dev.cx, a.dev.cy)
+    a.dev.said = ""
+    if hit is .None { for t in a.things_at(a.dev.cx, a.dev.cy) { if t.kind.starts_with("building ") || t.kind.starts_with("prop ") || t.kind.starts_with("door ") { a.dev.said = "${t.what} is part of the map. Pin it to have it changed."; break } } }
+    if a.make.panel == 0 || hit is .Some(_) { a.make.panel = 0; a.make.pick = move hit; a.dev_fresh(); if a.make.pick is .Some(_) { a.ui.focus = B_DO + 6 } }
+}
+
+/// A word beside the pointer.
+priv fn App.word_by(mut a: App, say: str) {
+    let size: f32 = 16.0
+    let w = a.ui.width(BODY, size, say) + 20.0
+    let q = rect(sim.clampf(a.dev.cx + 18.0, 4.0, a.ui.w - w - 4.0), sim.clampf(a.dev.cy + 16.0, 4.0, a.ui.h - size - 16.0), w, size + 12.0)
+    a.ui.frame(q, INK, 0.86, 8.0, CREAM, 0.6, 1.2)
+    a.ui.text(BODY, size, q.x + 10.0, q.y + q.h * 0.5, say, CREAM, 1.0, .Left)
+}
+
+/// Rings round what the draft has changed, crosses where something went, and the beats that staff walk.
+priv fn App.show_changes(mut a: App) {
+    if a.make.plain { return }
+    let list = a.make.shed.drafts[a.make.at].changes.clone()
+    for c in list {
+        if !a.scene.visible(c.x, c.z, 4.0) { continue }
+        let y = a.sim.world.y(c.x, c.z)
+        if c.gone { let (x, sy, w) = a.place(c.x, y, c.z); if w > 0.0 { a.ui.sym(20.0, x, sy, S_CROSS, RED, 0.9) }; continue }
+        a.girdle(c.x, y, c.z, sim.clampf(piece_size(c).0, 0.4, 5.0), if c.was is .None { LEAF } else { SKY })
+        if c.beat.len() > 0 {
+            let pts: Vec<f32> = [c.x, c.z]
+            for q in c.beat { pts.push(q) }
+            a.sketch(false, if pts.len() > 4 { 1 } else { 2 }, pts, RED)
+        }
+    }
+    if a.make.pick is .Some(p) {
+        let (x, z, r) = (p.c.x, p.c.z, sim.clampf(piece_size(p.c).0, 0.4, 5.0))
+        a.girdle(x, a.sim.world.y(x, z), z, r + 0.12, GOLD)
+        a.girdle(x, a.sim.world.y(x, z), z, r + 0.22, GOLD)
+    }
+}
+
+priv fn App.build_bar(mut a: App) -> Box {
+    let small = a.ui.small
+    let (bw, bh): (f32, f32) = if small { (76.0, 38.0) } else { (96.0, 40.0) }
+    let n: f32 = 5.0
+    let b = rect(a.ui.l + 10.0, if a.dev.low { a.ui.h - a.ui.b - bh - 22.0 } else { a.ui.t + 8.0 }, a.ui.w - a.ui.l - a.ui.r - 20.0, bh + 14.0)
+    a.ui.pane(b, MAIN)
+    let x = b.x + b.w - (bw + 6.0) * n - 2.0
+    let y = b.y + 7.0
+    let many = a.make.shed.drafts[a.make.at].changes.len()
+    if a.ui.button(B_UNDO, rect(x, y, bw, bh), "Undo", INK2, a.make.before.len() > 0) { a.undo_build(false) }
+    x += bw + 6.0
+    if a.ui.button(B_REDO, rect(x, y, bw, bh), "Redo", INK2, a.make.after.len() > 0) { a.undo_build(true) }
+    x += bw + 6.0
+    if a.ui.button(B_PLAY, rect(x, y, bw, bh), "Play", LEAF, true) { a.play_draft(); return b }
+    x += bw + 6.0
+    if a.ui.button(B_SEND, rect(x, y, bw, bh), if many > 0 { "Send $many" } else { "Send" }, GOLD, many > 0) { a.dev.said = "Sending the draft..."; a.dev_ask("plan") }
+    x += bw + 6.0
+    if a.ui.button(B_DONE, rect(x, y, bw, bh), "Done", INK2, true) { a.shut_dev(); return b }
+    let room = b.w - (bw + 6.0) * n - 24.0
+    if a.ui.spot(B_SHIFT, rect(b.x, b.y, room + 12.0, b.h)).click { a.dev.low = !a.dev.low }
+    let size: f32 = if small { 15.0 } else { 17.0 }
+    let cy = b.y + b.h * 0.5
+    let d = a.make.shed.drafts[a.make.at]
+    let say = if a.dev.said.len() > 0 { a.dev.said.clone() } else { "${sim.place_of(d.map).name}, ${d.name}" }
+    let hint = if a.make.plain { "The map as it is" } else if a.dev.tool != 0 { "Draw round what to keep" } else if a.make.beat { "Tap each corner of the beat" } else if a.make.brush.len() > 0 { "Tap to put it down" } else if a.make.pick is .Some(_) { "Drag it to move it" } else { "Tap a thing to choose it" }
+    a.ui.text(HEAD, size, b.x + 12.0, if small { cy - 9.0 } else { cy }, a.ui.fit(HEAD, size, say, room), CREAM, 1.0, .Left)
+    if small { a.ui.text(BODY, 13.0, b.x + 12.0, cy + 10.0, a.ui.fit(BODY, 13.0, hint, room), DIM, 1.0, .Left); return b }
+    let in_hand = a.make.brush.len() > 0
+    let chosen = a.make.pick is .Some(_)
+    let says: Vec<(str, str)> = if a.ui.dev == .Touch { [("", hint)] } else if a.ui.dev == .Pad {
+        if a.make.panel != 0 { [("D-pad", "Look through"), (a.button_for(0), "Take it"), (a.button_for(1), "Close")] } else if a.make.hold { [(a.button_for(0), "Put it down"), (a.button_for(1), "Leave it")] } else if a.make.beat { [(a.button_for(0), "Corner here"), (a.button_for(1), "That is all")] } else if in_hand { [(a.button_for(0), "Put it down"), (a.button_for(2), "Turn"), (a.button_for(1), "Put it away")] } else if chosen { [(a.button_for(0), "Do it"), (a.button_for(1), "Let go")] } else { [(a.button_for(0), "Choose"), (a.button_for(2), "Add"), (a.button_for(3), "Versions"), (a.button_for(12), "Play"), (a.button_for(14), "Undo"), (a.button_for(13), "Stamps")] }
+    } else if a.make.beat { [("Click", "Corner here"), ("Enter", "That is all")] } else if in_hand { [("Click", "Put it down"), ("R", "Turn"), ("Shift", "In line"), ("Esc", "Put it away")] } else if chosen { [("Drag", "Move"), ("R", "Turn"), ("F G", "Size"), ("C", "Copy"), ("Backspace", "Remove"), ("Esc", "Let go")] } else { [("Click", "Choose"), ("Drag", "Move"), ("WASD", "Fly"), ("Z", "Undo"), ("P", "Play")] }
+    let long = a.key_row(0.0, 0.0, 16.0, says, false) + 24.0
+    let fy = a.ui.h - a.ui.b - (if a.dev.low { 90.0 } else { 26.0 })
+    a.ui.frame(rect(a.ui.w * 0.5 - long * 0.5, fy - 17.0, long, 34.0), INK, 0.72, 10.0, CREAM, 0.16, 1.2)
+    let _ = a.key_row(a.ui.w * 0.5 - long * 0.5 + 12.0, fy, 16.0, says, true)
+    b
+}
+
+priv fn App.build_tools(mut a: App) -> Box {
+    let small = a.ui.small
+    let (bw, bh): (f32, f32) = if small { (92.0, 38.0) } else { (124.0, 38.0) }
+    let b = rect(a.ui.l + 10.0, a.ui.t + (if a.dev.low { 8.0 } else if small { 68.0 } else { 74.0 }), bw + 12.0, (bh + 5.0) * 5.0 + 7.0)
+    a.ui.pane(b, MAIN)
+    for i in 0..5u32 {
+        let r = rect(b.x + 6.0, b.y + 6.0 + (bh + 5.0) * i.to_f32(), bw, bh)
+        let on = if i < 3 { a.make.panel == i + 1 } else if i == 3 { a.dev.eyes } else { a.make.plain }
+        if a.ui.button(B_TOOL + i, r, if a.ui.dev == .Mouse { "${i + 1}  ${BUILD_TOOLS[i.to_u64()]}" } else { BUILD_TOOLS[i.to_u64()].clone() }, if on { GOLD } else { INK2 }, true) { a.build_tool(i) }
+    }
+    b
+}
+
+/// Where a panel on the right hangs, `w` wide and `h` tall, or as tall as there is room for.
+priv fn App.right_side(a: App, w: f32, h: f32) -> Box {
+    let small = a.ui.small
+    let top = a.ui.t + (if a.dev.low { 8.0 } else if small { 66.0 } else { 74.0 })
+    let most = a.ui.h - a.ui.b - top - (if a.dev.low { if small { 66.0 } else { 124.0 } } else if small { 8.0 } else { 56.0 })
+    rect(a.ui.w - a.ui.r - w - 10.0, top, w, if h > 0.0 { sim.minf(h, most) } else { most })
+}
+
+priv const THINGS_TO_DO: [str; 10] = ["Turn", "Turn back", "Smaller", "Bigger", "Copy", "Swap", "Move it", "Give it a beat", "As it was", "Remove"]
+
+/// The thing that is chosen, and what can be done with it.
+priv fn App.pick_panel(mut a: App) -> Box {
+    let .Some(p) = a.make.pick else { return rect(0.0, 0.0, 0.0, 0.0) }
+    let q = Piece { c: p.c.clone(), at: p.at }
+    let small = a.ui.small
+    let rh: f32 = if small { 38.0 } else { 42.0 }
+    let acts: Vec<u32> = []
+    if a.ui.dev == .Pad { acts.push(6) }
+    if q.c.sort < sim.S_KEG { acts.push(0); acts.push(1) }
+    if q.c.sort == sim.S_PROP || q.c.sort == sim.S_FOE { acts.push(2); acts.push(3) }
+    acts.push(4)
+    acts.push(5)
+    if q.c.sort == sim.S_FOE { acts.push(7) }
+    if q.at >= 0 && q.c.was is .Some(_) { acts.push(8) }
+    acts.push(9)
+    let extra: f32 = if q.c.sort == sim.S_FOE || q.c.sort == sim.S_SPOT { rh } else { 0.0 }
+    let rows = (acts.len() + 1) / 2
+    let b = a.right_side(if small { 236.0 } else { 280.0 }, 58.0 + extra + (rh + 4.0) * rows.to_f32() + 8.0)
+    a.ui.pane(b, PICKED)
+    let (x, y, iw) = (b.x + 10.0, b.y + 8.0, b.w - 20.0)
+    a.ui.text(HEAD, 18.0, x + 2.0, y + 11.0, a.ui.fit(HEAD, 18.0, piece_name(q.c), iw), CREAM, 1.0, .Left)
+    let sub = if q.c.beat.len() > 0 { "Walks a beat of ${q.c.beat.len() / 2 + 1} corners" } else { "${short(q.c.x)} by ${short(q.c.z)}${if q.c.sort == sim.S_PROP { ", size ${short(q.c.s)}" } else { "" }}${if q.c.was is .None { ", new" } else if q.at >= 0 { ", changed" } else { "" }}" }
+    a.ui.text(BODY, 14.0, x + 2.0, y + 32.0, a.ui.fit(BODY, 14.0, sub, iw), DIM, 1.0, .Left)
+    y += 46.0
+    if q.c.sort == sim.S_FOE {
+        let to = a.ui.choice(B_COUNT, rect(x, y, iw, rh - 4.0), "How many", ["1", "2", "3", "4", "5", "6"], std.num.min(q.c.tier, 6) - 1)
+        if to + 1 != q.c.tier && !(q.c.tier > 6 && to == 5) { let c = q.c.clone(); c.tier = to + 1; a.alter(q, c); return b }
+        y += rh
+    } else if q.c.sort == sim.S_SPOT {
+        let to = a.ui.choice(B_WORTH, rect(x, y, iw, rh - 4.0), "What is in it", WORTHS, q.c.tier)
+        if to != q.c.tier { let c = q.c.clone(); c.tier = to; a.alter(q, c); return b }
+        y += rh
+    }
+    let half = (iw - 6.0) * 0.5
+    for i in 0..acts.len() {
+        let k = acts[i]
+        let wide = i + 1 == acts.len() && i % 2 == 0
+        let r = rect(x + (i % 2).to_f32() * (half + 6.0), y + (i / 2).to_f32() * (rh + 4.0), if wide { iw } else { half }, rh)
+        let on = !(k == 0 && a.make.beat)
+        if !a.ui.button(B_DO + k, r, if k == 7 && a.make.beat { "That is all" } else if k == 7 && q.c.beat.len() > 0 { "No beat" } else if q.c.sort == sim.S_FOE && k == 2 { "Less ground" } else if q.c.sort == sim.S_FOE && k == 3 { "More ground" } else { THINGS_TO_DO[k.to_u64()].clone() }, if k == 9 { RED } else if k == 7 && a.make.beat { GOLD } else { INK2 }, on) { continue }
+        match k {
+            0 => a.turn_it(1.0), 1 => a.turn_it(-1.0), 2 => a.size_it(1.0 / 1.12), 3 => a.size_it(1.12), 4 => a.copy_it(),
+            5 => { a.make.swap = true; a.make.group = 0; a.open_panel(1) }
+            6 => { a.make.hold = true; a.make.ox = 0.0; a.make.oz = 0.0; a.dev_fresh() }
+            7 => { if a.make.beat { a.make.beat = false } else if q.c.beat.len() > 0 { let c = q.c.clone(); c.beat.clear(); a.alter(q, c) } else { a.make.beat = true }; a.dev_fresh() }
+            8 => { a.put_right(q); a.dev_fresh() }
+            _ => { a.take_out(q); a.dev_fresh() }
+        }
+        return b
+    }
+    b
+}
+
+/// The rows of a list that there is room for, from the page that is open, and the two buttons that turn it. Gives the box of each row.
+priv fn App.paged(mut a: App, x: f32, y: f32, iw: f32, floor: f32, n: u64) -> Vec<(u64, Box)> {
+    let eh: f32 = if a.ui.small { 36.0 } else { 38.0 }
+    let fit = std.num.min(sim.maxf(((floor - y) / (eh + 4.0)).floor(), 1.0).to_u64(), 16)
+    if n > fit { fit = std.num.min(sim.maxf(((floor - y - 42.0) / (eh + 4.0)).floor(), 1.0).to_u64(), 16) }
+    let pages = (n + fit - 1) / fit
+    if a.make.page >= pages { a.make.page = 0 }
+    if pages > 1 {
+        let half = (iw - 6.0) * 0.5
+        if a.ui.button(B_BACK, rect(x, floor - 38.0, half, 38.0), "Back", INK2, a.make.page > 0) { a.make.page -= 1 }
+        if a.ui.button(B_ON, rect(x + half + 6.0, floor - 38.0, half, 38.0), "More", INK2, a.make.page + 1 < pages) { a.make.page += 1 }
+    }
+    let out: Vec<(u64, Box)> = []
+    for j in 0..fit { let at = a.make.page * fit + j; if at < n { out.push((at, rect(x, y + j.to_f32() * (eh + 4.0), iw, eh))) } }
+    out
+}
+
+priv fn App.build_row(mut a: App, id: u32, r: Box, say: str, more: str, on: bool) -> bool {
+    let h = a.ui.spot(id, r)
+    a.ui.frame(r, INK2, CARD, 9.0, if on { GOLD } else { CREAM }, if h.hot || on { 1.0 } else { 0.15 }, if h.hot || on { 2.0 } else { 1.2 })
+    let mw = if more.len() > 0 { a.ui.width(BODY, 14.0, more) + 12.0 } else { 0.0 }
+    a.ui.text(HEAD, 16.0, r.x + 11.0, r.y + r.h * 0.5, a.ui.fit(HEAD, 16.0, say, r.w - 22.0 - mw), CREAM, 1.0, .Left)
+    if more.len() > 0 { a.ui.text(BODY, 14.0, r.x + r.w - 11.0, r.y + r.h * 0.5, more, DIM, 1.0, .Right) }
+    h.click
+}
+
+/// The host's text box, over a frame of ours.
+priv fn App.text_box(mut a: App, r: Box) {
+    a.ui.frame(r, 0x07100f, 0.7, 10.0, CREAM, 0.35, 1.4)
+    a.dev.field = [(r.x + 12.0) * a.ui.k, r.y * a.ui.k, (r.w - 24.0) * a.ui.k, r.h * a.ui.k, sim.maxf(18.0 * a.ui.k, 16.0)]
+}
+
+priv fn App.add_panel(mut a: App) -> Box {
+    let b = a.right_side(if a.ui.small { 300.0 } else { 340.0 }, 0.0)
+    a.ui.pane(b, MAIN)
+    let (x, y, iw) = (b.x + 10.0, b.y + 10.0, b.w - 20.0)
+    if a.ui.dev != .Pad { a.text_box(rect(x, y, iw, 38.0)); y += 44.0 }
+    let g = a.make.group
+    a.make.group = a.ui.choice(B_GROUP, rect(x, y, iw, 36.0), if a.make.swap { "Swap for" } else { "Show" }, BUILD_GROUPS, g)
+    if a.make.group != g { a.make.page = 0 }
+    y += 42.0
+    let all = a.for_adding()
+    if all.len() == 0 { let _ = a.ui.para(BODY, 16.0, x + 2.0, y + 6.0, iw, "Nothing goes by that name. Try fewer letters.", CREAM, 1.0); return b }
+    let rows = a.paged(x, y, iw, b.y + b.h - 10.0, all.len())
+    for j in 0..rows.len() {
+        let (at, r) = rows[j]
+        if a.build_row(B_ROW + j.to_u32(), r, all[at].1, if a.make.group == 0 { BUILD_GROUPS[all[at].0.to_u64()].clone() } else { "" }, false) { a.take_kind(all[at].2.clone()); break }
+    }
+    b
+}
+
+priv fn App.stamp_panel(mut a: App) -> Box {
+    let b = a.right_side(if a.ui.small { 300.0 } else { 340.0 }, 0.0)
+    a.ui.pane(b, MAIN)
+    let (x, y, iw) = (b.x + 10.0, b.y + 10.0, b.w - 20.0)
+    if a.ui.button(B_MAKE, rect(x, y, iw, 40.0), "Make one: draw round things", LEAF, !a.make.plain) { a.dev.tool = 1; a.make.panel = 0; a.dev_fresh(); return b }
+    y += 48.0
+    let mine = a.make.shed.stamps.len()
+    let foot = b.y + b.h - 10.0
+    let sure = a.dev.said == SURE
+    if mine > 0 { if a.ui.button(B_BIN, rect(x, foot - 38.0, iw, 38.0), if sure { "Yes, bin it" } else { "Bin my newest stamp" }, if sure { RED } else { INK2 }, true) { if !sure { a.dev.said = SURE; return b }; a.dev.said = ""; let _ = a.make.shed.stamps.try_remove(mine - 1); a.make.due = 0.0; return b }; foot -= 44.0 }
+    let rows = a.paged(x, y, iw, foot, mine + FIRST_STAMPS.len())
+    for j in 0..rows.len() {
+        let (at, r) = rows[j]
+        // The player's own first, the newest on top.
+        let own = at < mine
+        let (say, n) = if own { (a.make.shed.stamps[mine - 1 - at].name.clone(), a.make.shed.stamps[mine - 1 - at].parts.len()) } else { (FIRST_STAMPS[at - mine].0.clone(), 7u64) }
+        if a.build_row(B_ROW + j.to_u32(), r, say, if own { "$n, yours" } else { "$n" }, false) { a.take_up_brush(if own { a.make.shed.stamps[mine - 1 - at].parts.clone() } else { ready_parts(at - mine) }); break }
+    }
+    b
+}
+
+/// The versions of this place, and the other places.
+priv fn App.version_panel(mut a: App) -> Box {
+    let b = a.right_side(if a.ui.small { 300.0 } else { 340.0 }, 0.0)
+    a.ui.pane(b, MAIN)
+    let (x, y, iw) = (b.x + 10.0, b.y + 10.0, b.w - 20.0)
+    let map = a.make.shed.drafts[a.make.at].map
+    let k: u32 = 0
+    for i in 0..sim.REGIONS.len() { if sim.REGIONS[i] == map { k = i.to_u32() } }
+    let to = a.ui.choice(B_PLACE, rect(x, y, iw, 36.0), "Place", SITES, k)
+    if to != k {
+        a.pick_draft(sim.REGIONS[to.to_u64()])
+        a.again()
+        a.dev.x = a.sim.me.x
+        a.dev.z = a.sim.me.z
+        a.make.page = 0
+        a.wiki.rev += 1
+        return b
+    }
+    y += 42.0
+    if a.ui.dev != .Pad { a.text_box(rect(x, y, iw, 38.0)); y += 44.0 }
+    let half = (iw - 6.0) * 0.5
+    let room = a.make.shed.drafts.len() < DRAFTS
+    let foot = b.y + b.h - 10.0
+    if a.ui.button(B_WORDS, rect(x, foot - 38.0, half, 38.0), "Copy in words", INK2, a.make.shed.drafts[a.make.at].changes.len() > 0) { a.dev_ask("words") }
+    let sure = a.dev.said == SURE
+    if a.ui.button(B_BIN, rect(x + half + 6.0, foot - 38.0, half, 38.0), if sure { "Yes, bin it" } else { "Bin this one" }, if sure { RED } else { INK2 }, true) {
+        if !sure { a.dev.said = SURE; return b }
+        a.dev.said = ""
+        let _ = a.make.shed.drafts.try_remove(a.make.at)
+        a.pick_draft(map)
+        a.make.due = 0.0
+        a.again()
+        a.wiki.rev += 1
+        return b
+    }
+    foot -= 44.0
+    if a.ui.button(B_MAKE, rect(x, foot - 38.0, half, 38.0), "Copy this one", LEAF, room) { let list = a.make.shed.drafts[a.make.at].changes.clone(); a.new_draft(map, list); a.make.due = 0.0; a.again(); a.wiki.rev += 1; return b }
+    if a.ui.button(B_FRESH, rect(x + half + 6.0, foot - 38.0, half, 38.0), "Start afresh", INK2, room) { a.new_draft(map, []); a.again(); a.wiki.rev += 1; return b }
+    foot -= 44.0
+    let mine: Vec<u64> = []
+    for i in 0..a.make.shed.drafts.len() { let j = a.make.shed.drafts.len() - 1 - i; if a.make.shed.drafts[j].map == map { mine.push(j) } }
+    let rows = a.paged(x, y, iw, foot, mine.len())
+    for j in 0..rows.len() {
+        let (at, r) = rows[j]
+        let i = mine[at]
+        let d = a.make.shed.drafts[i]
+        let (say, n) = (d.name.clone(), if d.sent.len() > 0 { "sent" } else if d.changes.len() == 1 { "1 change" } else { "${d.changes.len()} changes" })
+        if a.build_row(B_ROW + j.to_u32(), r, say, n, i == a.make.at) && i != a.make.at { a.make.at = i; a.forget_steps(); a.again(); a.wiki.rev += 1; break }
+    }
+    b
+}

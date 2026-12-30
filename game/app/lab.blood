@@ -79,6 +79,7 @@ pub fn App.enter_lab(mut a: App) {
 
 pub fn App.leave_lab(mut a: App) {
     if a.watching() { a.stop_watching(); return }
+    if a.make.on { a.land(); a.put_back(); let to = a.make.from; a.settle(to); return }
     let real = a.kept.pop() catch { _ => return }
     a.sim = move real
     a.trial = ""
@@ -111,20 +112,20 @@ pub fn App.settle(mut a: App, s: Screen) {
 /// Where the raid clock would be.
 pub fn App.lab_sign(mut a: App) {
     let size: f32 = if a.ui.small { 15.0 } else { 19.0 }
-    let s = if a.spy_sign().len() > 0 { a.spy_sign() } else if a.lab.quest.len() > 0 { a.quest_sign() } else if a.trying() { a.trial_word() } else if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else if a.sim.bent(sim.C_MORTAL) { "Test room, god mode off" } else { "Test room, god mode" }
+    let s = if a.make.on { "Trying ${a.make.shed.drafts[a.make.at].name}" } else if a.spy_sign().len() > 0 { a.spy_sign() } else if a.lab.quest.len() > 0 { a.quest_sign() } else if a.trying() { a.trial_word() } else if a.lab_time == 0.0 { "Test room, time stopped" } else if a.lab_time < 1.0 { "Test room, slow motion" } else if a.sim.bent(sim.C_MORTAL) { "Test room, god mode off" } else { "Test room, god mode" }
     let w = a.ui.width(HEAD, size, s) + 28.0
     let x = a.ui.w * 0.5 - w * 0.5
     a.ui.fill(rect(x, a.ui.t + 10.0, w, size + 14.0), INK, 0.8, 11.0)
     a.ui.text(HEAD, size, x + 14.0, a.ui.t + 17.0 + size * 0.5, s, GOLD, 1.0, .Left)
-    if a.tuning() || a.sim.t > 12.0 || a.sim.world.outdoors() || a.toasts.len() > 0 { return }
+    if a.tuning() || a.sim.t > 12.0 || a.sim.world.outdoors() && !a.make.on || a.toasts.len() > 0 { return }
     let ts: f32 = if a.ui.small { 14.0 } else { 17.0 }
     let y = a.ui.t + size + 42.0
-    if a.ui.dev == .Touch { a.ui.label(BODY, ts, a.ui.w * 0.5, y, "The + button spawns items and enemies", CREAM, 0.95, .Mid); return }
-    let tip = "Spawn items and enemies"
-    let k = a.hint(T_MAP)
+    if a.ui.dev == .Touch { a.ui.label(BODY, ts, a.ui.w * 0.5, y, if a.make.on { "Pause to go back to building" } else { "The + button spawns items and enemies" }, CREAM, 0.95, .Mid); return }
+    let tip = if a.make.on { "Back to building" } else { "Spawn items and enemies" }
+    let k = if a.make.on { if a.ui.dev == .Pad { "Menu" } else { "]" } } else { a.hint(T_MAP) }
     let kw = sim.maxf(a.ui.width(HEAD, 14.0, k) + 14.0, 24.0)
     // The mouse has a second key to tell of. A controller finds commands in the pause menu.
-    let two = a.ui.dev == .Mouse
+    let two = a.ui.dev == .Mouse && !a.make.on
     let more = "Type a command"
     let mw = a.ui.width(BODY, ts, tip)
     let left = a.ui.w * 0.5 - (kw + 8.0 + mw + (if two { 18.0 + 24.0 + 8.0 + a.ui.width(BODY, ts, more) } else { 0.0 })) * 0.5
@@ -224,6 +225,7 @@ priv fn App.lab_travel(mut a: App, b: Box) {
 
 /// The same place again from the beginning: everybody back, no wounds, and the same things worn and carried.
 pub fn App.lab_again(mut a: App) {
+    if a.make.on { a.play_draft(); return }
     let (sky, hour) = (a.sim.sky(), a.sim.hour)
     let out = a.sim.world.outdoors()
     let worn = a.sim.pro.worn.clone()
@@ -307,6 +309,7 @@ pub fn App.lab_undo(mut a: App) -> bool {
 
 /// Everybody back where they stood when the room was last arranged, with full guns. What is worn and carried stays.
 pub fn App.lab_reset(mut a: App) {
+    if a.make.on { a.play_draft(); return }
     if a.lab.mark.len() == 0 { a.lab_again(); return }
     a.lab_note()
     let (worn, pack) = (a.sim.pro.worn.clone(), a.sim.pro.pack.clone())

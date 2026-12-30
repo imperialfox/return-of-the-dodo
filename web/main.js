@@ -19,6 +19,7 @@ const params = new URLSearchParams(location.search);
 const encode = new TextEncoder(), decode = new TextDecoder();
 const WIKI = 16, WRONG = 18, SHELF = 19, LINE = 29, FERRY = 31, DEV = 36, TEXT = new Set([2, 3, 13, WIKI, WRONG, SHELF, LINE, FERRY, DEV]); // the screens that have a text box, now and then or always
 const NAME = ['Name', 'Find something in the stash'], ASKS = { [DEV]: ['What should change? Type it, or dictate', 'Comment on this pin'], 2: NAME, 3: NAME, 13: ['Name: rifle, bandage, scope', 'Find an item'], [LINE]: ['Type a command: give rifle', 'Command line'], [WIKI]: ['Ask anything: how do I heal?', 'Ask the wiki'], [WRONG]: ['What happened? You can leave this empty.', 'What felt wrong'], [FERRY]: ['Code', 'The code from the other device'], [SHELF]: ['A name, if you like', 'A name for this moment'] };
+const BUILDS = [, ['Search: palm, sandbags, auditor', 'Find something to add'], ['What to call this version', 'Name of this version']]; // the builder's own text boxes
 const OWN = 10000, KIN = 20000, OF_DODO = [[50, 62], [89, 98], [600, 636]].flatMap(([a, b]) => Array.from({ length: b - a }, (_, i) => a + i)); // its models, with what it wears: see game/art/models.blood
 const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1.onmessage = () => r(); c.port2.postMessage(0); });
 
@@ -265,14 +266,14 @@ class Host {
 
   /** The wiki draws its own search box, but only the browser can bring up a phone's keyboard, so a bare text field lies over it. */
   lend(dev) {
-    const [x, y, w, h, size, on, rev] = this.g.floats('ask', 11, 16).data, q = this.ask;
+    const [x, y, w, h, size, on, rev, kind] = this.g.floats('ask', 11, 16).data, q = this.ask;
     if (!!on !== !!this.asking) {
       this.asking = !!on; q.maxLength = this.state[0] === DEV ? 600 : 80; q.classList.toggle('on', !!on);
       // A phone's keyboard hides half the screen, so there it waits to be tapped.
       if (!on) { q.blur(); window.scrollTo(0, 0); } else if (dev === 0) q.focus({ preventScroll: true });
     }
     if (!on) { this.at = ''; return; }
-    if (rev !== this.rev) { this.rev = rev; q.value = this.take(2); const [hint, name] = ASKS[this.state[0]] || ASKS[WIKI]; q.placeholder = hint; q.setAttribute('aria-label', name); }
+    if (rev !== this.rev) { this.rev = rev; q.value = this.take(2); const [hint, name] = BUILDS[kind] || ASKS[this.state[0]] || ASKS[WIKI]; q.placeholder = hint; q.setAttribute('aria-label', name); }
     const at = `left:${x}px;top:${y}px;width:${w}px;height:${h}px;font-size:${size}px`;
     if (at !== this.at) { this.at = at; q.style.cssText = at; }
   }

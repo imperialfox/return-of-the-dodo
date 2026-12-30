@@ -207,6 +207,8 @@ pub fn Sim.decide(mut s: Sim, i: u64, dt: f32) {
                 if s.travel(i, b.walk, dt) { s.mobs[i].going = false; s.mobs[i].t = 0.0 }
             } else {
                 s.halt(i, dt)
+                // On a beat there is only a glance round at each corner.
+                if s.world.beats.len() > 0 && s.mobs[i].t > 0.8 { if s.world.next_corner(s.mobs[i].post, s.mobs[i].x, s.mobs[i].z) is .Some(q) { s.head_for(i, q.x, q.z); return } }
                 // Stand, look about, wander on.
                 if s.mobs[i].t > 1.4 && (s.mobs[i].t - dt) <= 1.4 { s.mobs[i].side = s.rng.range(-PI, PI) }
                 if s.mobs[i].t > 1.4 { s.mobs[i].yaw = turn_to(s.mobs[i].yaw, s.mobs[i].side, dt * 1.6) }
