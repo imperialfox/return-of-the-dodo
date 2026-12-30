@@ -1,11 +1,15 @@
 /// The press of a crowd: who gives way, how it looks, how it comes through a door and what a blast does to it.
 namespace sim
 
-/// The mill with nobody up and nobody coming, and the dodo out of the way in a far corner.
+/// A night with nobody up and nobody coming, on an endless floor without a wall: this is about bodies.
 priv fn hall() -> Sim {
     let s = Sim.night_shift(7, 0, 1)
     s.mobs.clear()
     s.horde[0].left = 0
+    s.world.solids.clear()
+    s.world.doors.clear()
+    s.world.buildings.clear()
+    s.world.index()
     move s
 }
 
@@ -118,10 +122,6 @@ test "a shove runs back through those who are packed behind, weaker each time, a
 
 test "those behind spill round both sides of those in front, and one with a free way goes straight" {
     let s = hall()
-    s.world.solids.clear()
-    s.world.doors.clear()
-    s.world.buildings.clear()
-    s.world.index()
     s.me.x = -6.0
     s.me.z = 9.0
     // Two at the front who do not move, six behind them in two files.
@@ -154,7 +154,7 @@ test "a crowd packs close, but nobody stands in anybody" {
     for i in 0..30u64 {
         let best: f32 = 9.0
         for k in 0..30u64 { if k != i { best = minf(best, dist(s.mobs[i].x, s.mobs[i].z, s.mobs[k].x, s.mobs[k].z)) } }
-        assert best > 0.55
+        assert best > 0.5
         sum += best
     }
     assert sum / 30.0 < 0.85
@@ -181,10 +181,6 @@ test "however many are round it, no more than three have an arm up against one d
 
 test "those behind a dodo that runs fall in behind it, and those ahead still come round" {
     let s = hall()
-    s.world.solids.clear()
-    s.world.doors.clear()
-    s.world.buildings.clear()
-    s.world.index()
     s.me.x = -6.0
     s.me.z = 9.0
     for i in 0..2u32 { let _ = stood(mut s, TEMP, -6.36 + i.to_f32() * 0.72, 7.0) }

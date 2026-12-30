@@ -100,7 +100,7 @@ pub fn Sim.next_look(mut s: Sim, i: u64) -> Option<P2> {
             let h = s.world.buildings[b]
             for _k in 0..5u32 {
                 let q = p2(s.rng.range(h.x0 + 0.6, h.x1 - 0.6), s.rng.range(h.z0 + 0.6, h.z1 - 0.6))
-                if dist(lx, lz, q.x, q.z) > ROOMS || !s.world.walkable(q.x, q.z) || s.world.blocked(q.x, q.z, 0.4) { continue }
+                if dist(lx, lz, q.x, q.z) > ROOMS || !s.world.walkable(q.x, q.z) || s.world.inside(q.x, q.z) < 0 || s.world.blocked(q.x, q.z, 0.4) { continue }
                 let score = 2.4 - dist(x, z, q.x, q.z) * 0.16 - s.looked_at(i, q) * 1.4
                 if s.world.sees(x, z, q.x, q.z) { score -= 2.4 }
                 for k in 0..s.mobs.len() {

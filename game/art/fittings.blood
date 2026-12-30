@@ -1,0 +1,391 @@
+/// The old mill of horde mode: its odd-shaped rooms, slanted walls and all, and the machinery that fills their corners.
+/// The shape is in sim/plan.blood and what stands where in sim/mill.blood. All of this is solid, so every level of graphics draws it.
+namespace art
+
+/// One to each of `sim.F_BELT` onwards, and then a length of drying rack.
+pub const M_FITTED: u32 = 670
+pub const M_DRYING: u32 = 678
+/// How long that is.
+priv const RACK_LONG: f32 = 2.0
+
+priv const BEAM: u32 = 0x6d4a33
+priv const DEAL: u32 = 0xa9815a
+priv const RIVET: u32 = 0x3d454c
+priv const PLATE: u32 = 0x59636a
+priv const VERDIGRIS: u32 = 0xb8683a
+priv const LEAF: u32 = 0xa8a348
+priv const DRY_CANE: u32 = 0xb39c52
+
+// ── the rooms ─────────────────────────────────────────────────────────────────────────
+
+/// Where a line across room `r` at this depth is inside it, from west to east.
+priv fn across(r: u64, z: f32) -> Vec<(f32, f32)> {
+    let cuts: Vec<f32> = []
+    let (from, to) = (sim.CORNERS_FROM[r], sim.CORNERS_FROM[r + 1])
+    for i in from..to {
+        let a = sim.CORNERS[i]
+        let b = sim.CORNERS[if i + 1 == to { from } else { i + 1 }]
+        if (a.1 > z) == (b.1 > z) { continue }
+        let x = a.0 + (z - a.1) / (b.1 - a.1) * (b.0 - a.0)
+        cuts.push(x)
+        let at = cuts.len() - 1
+        while at > 0 && cuts[at - 1] > x { cuts[at] = cuts[at - 1]; at -= 1 }
+        cuts[at] = x
+    }
+    let out: Vec<(f32, f32)> = []
+    let i: u64 = 0
+    while i + 1 < cuts.len() { out.push((cuts[i], cuts[i + 1])); i += 2 }
+    move out
+}
+
+/// One room: 0 its floor and the walls to the height of a dodo, 1 the walls above, 2 a roof that is only ever seen as shadow.
+fn mill_house(w: sim.World, i: u64, part: u32) -> Mesh {
+    let p = pen()
+    let b = w.buildings[i]
+    let room = i.to_u32()
+    if part == 2 {
+        // The yard has none, and the others have holes in theirs.
+        if room == sim.YARD { return move p.mesh }
+        p.shade(0x8c7a6a, 1.0, 0.9)
+        let z = b.z0
+        while z < b.z1 - 0.01 {
+            for (x0, x1) in across(i, z + 0.5) {
+                let x = x0
+                while x < x1 - 0.01 {
+                    let e = sim.minf(x + 2.0, x1)
+                    if room == sim.TUNNEL || sim.vnoise(x * 0.33 + i.to_f32() * 9.0, z * 0.33, 18) < 0.74 { p.slab(x, b.h, z, e + 0.02, b.h + 0.05, z + 1.02, 0.004) }
+                    x = e
+                }
+            }
+            z += 1.0
+        }
+        return move p.mesh
+    }
+    let (lo, hi): (f32, f32) = if part == 0 { (0.0, CUT) } else { (CUT, b.h) }
+    for k in 0..b.spans.len() { p.span(b, b.spans[k], 0.0, lo, hi, (i * 97 + k * 13).to_i32()) }
+    // A post at every corner hides where runs meet. A corner that several rooms share has it from the first.
+    for k in sim.CORNERS_FROM[i]..sim.CORNERS_FROM[i + 1] {
+        let q = sim.CORNERS[k]
+        let had = false
+        for j in 0..sim.CORNERS_FROM[i] { if sim.CORNERS[j].0 == q.0 && sim.CORNERS[j].1 == q.1 { had = true } }
+        if had { continue }
+        p.m = ID
+        p.shade(0x5b5654, 0.95, 0.88)
+        p.stuff = EARTHY
+        p.slab(q.0 - 0.23, lo, q.1 - 0.23, q.0 + 0.23, hi, q.1 + 0.23, 0.03)
+    }
+    if part == 1 { return move p.mesh }
+    if room == sim.YARD { p.trodden(b, i); return move p.mesh }
+    // Flagstones, in rows. Where a wall slants, a row is cut in four thin ones that follow it.
+    p.m = ID
+    let r = sim.Rng.new(700 + i)
+    let (hex, wet): (u32, f32) = if room == sim.TUNNEL { (0x7c766c, 0.55) } else if room == sim.SHED { (0x8a7a60, 0.95) } else if room == sim.HALL { (0x7d6f62, 0.9) } else { (0x847b70, 0.92) }
+    let z = b.z0
+    let row: u32 = 0
+    while z < b.z1 - 0.01 {
+        let (first, last) = (across(i, z + 0.05), across(i, z + 0.95))
+        let straight = first.len() == last.len()
+        if straight { for k in 0..first.len() { if (first[k].0 - last[k].0).abs() + (first[k].1 - last[k].1).abs() > 0.01 { straight = false } } }
+        let n: u32 = if straight { 1 } else { 4 }
+        let deep = 1.0 / n.to_f32()
+        for q in 0..n {
+            let z0 = z + q.to_f32() * deep
+            for (x0, x1) in across(i, z0 + deep * 0.5) {
+                let x = x0.floor() - (if row % 2 == 0 { 0.0 } else { 0.5 })
+                while x < x1 {
+                    let a = sim.maxf(x, x0)
+                    let e = sim.minf(x + 1.0, x1)
+                    // The same stone in each of its thin rows.
+                    let h = sim.hash2((x * 2.0).to_i32() + 500, z.to_i32() + 500, 21 + room)
+                    p.shade(hex, 0.78 + h * 0.34, wet)
+                    p.stuff = EARTHY
+                    if e - a > 0.03 { p.slab(a + 0.006, -0.08, z0 + (if q == 0 { 0.006 } else { 0.0 }), e - 0.006, 0.006 + h * 0.009, z0 + deep - (if q + 1 == n { 0.006 } else { 0.0 }), if n == 1 { 0.014 } else { 0.002 }) }
+                    x += 1.0
+                }
+            }
+        }
+        z += 1.0
+        row += 1
+    }
+    // Water that never dries, in the tunnel.
+    if room == sim.TUNNEL {
+        for q in [(-25.4f32, 9.2f32, 0.9f32, 0.5f32), (-25.9, 13.6, 0.6, 0.9), (-29.6, 17.6, 0.7, 1.2), (-27.4, 23.6, 1.3, 0.6), (-22.6, 23.2, 1.0, 0.5)] {
+            p.m = M.at(q.0, 0.012, q.1)
+            p.paint(0x3a4650, 0.04)
+            p.spill(q.2, q.3, 0.008, (q.1 * 10.0).to_u64())
+        }
+        p.m = ID
+    }
+    let _ = r.f()
+    move p.mesh
+}
+
+/// The yard has earth for a floor, with the ruts of the carts in it.
+priv fn Pen.trodden(mut p: Pen, b: sim.Building, i: u64) {
+    p.m = ID
+    p.grain = 0.05
+    p.stuff = EARTHY
+    let z = b.z0
+    while z < b.z1 - 0.01 {
+        for (x0, x1) in across(i, z + 0.125) {
+            let x = x0
+            while x < x1 - 0.01 {
+                let e = sim.minf(x + 0.5, x1)
+                let a = p.base()
+                for (u, v) in [(x, z), (e, z), (e, z + 0.25), (x, z + 0.25)] {
+                    // Two pairs of wheels came in by the shed and went round the cart.
+                    let rut = sim.minf((sim.dist(u, v, -4.0, 24.0) - 5.4).abs(), (sim.dist(u, v, -4.0, 24.0) - 6.9).abs())
+                    let worn = 1.0 - 0.34 * (1.0 - sim.smooth(0.05, 0.4, rut + (sim.fbm(u * 0.5, v * 0.5, 61) - 0.5) * 0.5))
+                    p.shade(0x7a6244, (0.62 + sim.fbm(u * 0.45, v * 0.45, 62) * 0.8) * worn, 0.96)
+                    p.vert(u, 0.008, v, 0.0, 1.0, 0.0)
+                }
+                p.quad(a, a + 1, a + 2, a + 3)
+                x = e
+            }
+        }
+        z += 0.25
+    }
+    // Stones it has given up, and cane trodden into it.
+    let r = sim.Rng.new(705)
+    for k in 0..150u32 {
+        let (x, z) = (r.range(b.x0, b.x1), r.range(b.z0, b.z1))
+        let (s, yaw, h) = (r.range(0.04, 0.13), r.range(0.0, 6.0), r.range(0.7, 1.2))
+        if sim.mill_room(x, z) != sim.YARD.to_i32() { continue }
+        p.m = M.at(x, 0.0, z).yaw(yaw)
+        if k % 3 == 0 { p.shade(0x8b8177, h, 0.95); p.stuff = EARTHY; p.slab(-s, 0.0, s * -0.7, s, s * 0.4, s * 0.7, s * 0.2) } else { p.shade(if k % 2 == 0 { DRY_CANE } else { 0x9c7d55 }, h, 0.85); p.stuff = 0; p.limb([(s * -3.0, 0.02, 0.0, 0.02), (s * 3.0, 0.022, 0.03, 0.018)], 5) }
+    }
+    p.m = ID
+}
+
+// ── what stands in them ───────────────────────────────────────────────────────────────
+
+/// The machine numbered `what`, its middle on the pen. Each is exactly as large as the rules have it.
+pub fn Pen.fitting(mut p: Pen, what: u32) {
+    let k = p.m
+    let r = sim.Rng.new(6700 + what.to_u64())
+    if what == sim.F_BELT {
+        // The short end of a conveyor, cane still on it, ready to go into the wall of the packing hall.
+        for x in [-0.52f32, 0.52] {
+            p.paint(BEAM, 0.85)
+            p.wooden(0.1, 0.1, 1.0)
+            p.slab(x - 0.08, 0.72, -0.9, x + 0.08, 0.92, 0.9, 0.02)
+            for z in [-0.72f32, 0.0, 0.72] { p.wooden(0.1, 1.0, 0.1); p.slab(x - 0.07, 0.0, z - 0.07, x + 0.07, 0.74, z + 0.07, 0.015) }
+        }
+        p.paint(RIVET, 0.5)
+        for i in 0..7u32 { p.m = k.go(-0.5, 0.86, -0.78 + i.to_f32() * 0.26).roll(sim.PI * -0.5); p.tube(0.07, 0.07, 1.0, 10) }
+        p.m = k
+        p.paint(0x3a2f27, 0.95)
+        p.slab(-0.43, 0.93, -0.88, 0.43, 0.965, 0.88, 0.01)
+        for i in 0..9u32 {
+            let z = -0.66 + i.to_f32() * 0.16
+            p.paint(if i % 3 == 0 { 0x9c7d55 } else { LEAF }, 0.75)
+            p.limb([(-0.5 + r.range(0.0, 0.2), 1.0 + (i % 3).to_f32() * 0.07, z, 0.032), (0.46, 1.02 + (i % 2).to_f32() * 0.09, z + r.range(-0.12, 0.12), 0.03)], 6)
+        }
+        // The hood, and the wheel that drove it.
+        p.paint(PLATE, 0.55)
+        p.stuff = RUSTY
+        p.slab(-0.6, 0.92, -0.92, 0.6, 1.4, -0.5, 0.05)
+        p.m = k.go(0.6, 0.62, 0.42).roll(sim.PI * -0.5)
+        p.paint(0x8c2f26, 0.5)
+        p.lathe([(0.2, -0.05), (0.27, -0.05), (0.27, -0.05), (0.27, 0.03), (0.27, 0.03), (0.2, 0.03)], 18)
+    } else if what == sim.F_COAL {
+        // A bin of boards with coal over the top.
+        for i in 0..5u32 {
+            let y = i.to_f32() * 0.16
+            for s in [-1.0f32, 1.0] {
+                p.shade(BEAM, r.range(0.8, 1.15), 0.9)
+                p.wooden(1.0, 0.1, 0.1)
+                p.slab(-0.88, y, s * 0.84 - 0.05, 0.88, y + 0.15, s * 0.84 + 0.05, 0.012)
+                p.shade(BEAM, r.range(0.8, 1.15), 0.9)
+                p.wooden(0.1, 0.1, 1.0)
+                p.slab(s * 0.84 - 0.05, y, -0.88, s * 0.84 + 0.05, y + 0.15, 0.88, 0.012)
+            }
+        }
+        for x in [-0.86f32, 0.86] { for z in [-0.86f32, 0.86] { p.paint(RIVET, 0.5); p.slab(x - 0.06, 0.0, z - 0.06, x + 0.06, 0.88, z + 0.06, 0.015) } }
+        p.go(k, 0.0, 0.5, 0.0)
+        p.paint(0x1a1a1d, 0.6)
+        p.lathe([(0.78, 0.1), (0.62, 0.26), (0.34, 0.44), (0.0, 0.5)], 14)
+        for _i in 0..34u32 {
+            let (a, d) = (r.range(0.0, sim.TAU), r.range(0.0, 0.72))
+            p.m = k.go(a.cos() * d, 0.98 - d * 0.42, a.sin() * d).yaw(r.range(0.0, 3.0)).roll(r.range(-0.6, 0.6))
+            let s = r.range(0.06, 0.13)
+            p.shade(0x26262b, r.range(0.7, 1.3), 0.4)
+            p.slab(-s, -s * 0.6, -s * 0.8, s, s * 0.6, s * 0.8, s * 0.3)
+        }
+    } else if what == sim.F_TANK {
+        // The engine's water, in a riveted tank.
+        p.shade(0x7a6e66, 1.0, 0.95)
+        p.tube(0.88, 0.88, 0.16, 20)
+        p.go(k, 0.0, 0.16, 0.0)
+        p.paint(PLATE, 0.5)
+        p.stuff = RUSTY
+        p.lathe([(0.0, 0.0), (0.82, 0.0), (0.82, 0.0), (0.82, 1.6), (0.82, 1.6), (0.6, 1.78), (0.2, 1.84), (0.0, 1.84)], 26)
+        p.stuff = 0
+        p.paint(RIVET, 0.45)
+        for y in [0.12f32, 0.82, 1.52] { p.go(k, 0.0, 0.16 + y, 0.0); p.lathe([(0.82, -0.05), (0.855, 0.0), (0.82, 0.05)], 26) }
+        for y in [0.12f32, 0.82, 1.52] { for i in 0..12u32 { p.m = k.go(0.0, 0.16 + y, 0.0).yaw(i.to_f32() * sim.TAU / 12.0).go(0.0, 0.0, 0.86); p.ball(0.025, 0.025, 0.02, 6, 0.0) } }
+        // Its glass, with not much in it, and a tap that drips.
+        p.m = k.yaw(0.6)
+        p.paint(0xd8a53a, 0.3)
+        p.slab(-0.06, 0.7, 0.8, 0.06, 1.5, 0.87, 0.01)
+        p.paint(0x2c5a66, 0.05)
+        p.slab(-0.03, 0.76, 0.86, 0.03, 0.96, 0.885, 0.005)
+        p.paint(0xd8a53a, 0.3)
+        p.limb([(0.0, 0.42, 0.78, 0.045), (0.0, 0.42, 0.92, 0.04), (0.0, 0.34, 0.95, 0.03)], 8)
+    } else if what == sim.F_TROUGH {
+        // The cooling trough, long and low, with syrup setting in it.
+        for x in [-2.2f32, -0.75, 0.75, 2.2] { p.shade(0x8f4c38, r.range(0.85, 1.1), 0.95); p.slab(x - 0.22, 0.0, -0.46, x + 0.22, 0.52, 0.46, 0.03) }
+        p.paint(BEAM, 0.85)
+        p.wooden(1.0, 0.1, 0.1)
+        p.slab(-2.58, 0.5, -0.56, 2.58, 0.62, 0.56, 0.02)
+        for s in [-1.0f32, 1.0] {
+            for j in 0..2u32 { p.shade(BEAM, r.range(0.85, 1.15), 0.85); p.wooden(1.0, 0.1, 0.1); p.slab(-2.6, 0.62 + j.to_f32() * 0.17, s * 0.55 - 0.05, 2.6, 0.78 + j.to_f32() * 0.17, s * 0.55 + 0.05, 0.012) }
+            p.shade(BEAM, 0.95, 0.85)
+            p.wooden(0.1, 0.1, 1.0)
+            p.slab(s * 2.55 - 0.05, 0.62, -0.55, s * 2.55 + 0.05, 0.96, 0.55, 0.012)
+        }
+        p.paint(0xb06c14, 0.06)
+        p.slab(-2.5, 0.62, -0.5, 2.5, 0.86, 0.5, 0.01)
+        p.paint(RIVET, 0.45)
+        for x in [-1.5f32, 0.0, 1.5] { p.slab(x - 0.03, 0.5, -0.615, x + 0.03, 0.98, 0.615, 0.01) }
+        // Crusts, and the paddle somebody left standing in it.
+        for _i in 0..12u32 { p.m = k.go(r.range(-2.3, 2.3), 0.865, r.range(-0.4, 0.4)).yaw(r.range(0.0, 3.0)); let s = r.range(0.06, 0.16); p.paint(0xe0a850, 0.2); p.slab(-s, 0.0, -s * 0.6, s, 0.02, s * 0.6, 0.006) }
+        p.m = k
+        p.paint(DEAL, 0.85)
+        p.limb([(0.9, 0.8, 0.1, 0.03), (1.35, 1.5, -0.3, 0.026)], 7)
+    } else if what == sim.F_MOLDS {
+        // Shelves of clay cones: sugar loaves setting, point down.
+        for x in [-0.55f32, 0.55] { for z in [-0.94f32, 0.94] { p.paint(BEAM, 0.88); p.wooden(0.1, 1.0, 0.1); p.slab(x - 0.05, 0.0, z - 0.05, x + 0.05, 1.12, z + 0.05, 0.012) } }
+        for y in [0.36f32, 1.02] { p.shade(DEAL, 0.9, 0.88); p.wooden(0.1, 0.1, 1.0); p.slab(-0.6, y, -1.0, 0.6, y + 0.07, 1.0, 0.012) }
+        for y in [0.36f32, 1.02] { for i in 0..3u32 { for j in 0..5u32 {
+            let q = sim.hash2(i.to_i32() + (y * 10.0).to_i32(), j.to_i32(), 33)
+            if q > 0.86 { continue }
+            p.go(k, -0.38 + i.to_f32() * 0.38, y + 0.07, -0.78 + j.to_f32() * 0.39)
+            p.shade(0xb0643c, 0.8 + q * 0.4, 0.9)
+            p.stuff = EARTHY
+            p.lathe([(0.05, 0.0), (0.1, 0.12), (0.155, 0.3), (0.155, 0.3), (0.13, 0.3)], 11)
+            p.stuff = 0
+            p.paint(if q < 0.25 { 0x7a4a1c } else { 0xe9dcc0 }, 0.7)
+            p.lathe([(0.14, 0.27), (0.08, 0.31), (0.0, 0.32)], 11)
+        } } }
+    } else if what == sim.F_PIER {
+        // A brick pier that holds the tunnel up, wet at the foot.
+        for row in 0..12u32 { for i in 0..12u32 {
+            let a = (i.to_f32() + (if row % 2 == 1 { 0.5 } else { 0.0 })) * sim.TAU / 12.0
+            let y = row.to_f32() * 0.2
+            p.shade(if row < 2 { 0x3f3a35 } else { 0x74463a }, r.range(0.72, 1.12), if row < 2 { 0.4 } else { 0.92 })
+            p.stuff = EARTHY
+            p.m = k.yaw(a).go(0.0, y, 0.8)
+            p.slab(-0.22, 0.0, -0.16, 0.22, 0.185, 0.09, 0.018)
+        } }
+        p.m = k
+        p.stuff = EARTHY
+        p.shade(0x3a332e, 1.0, 0.95)
+        p.tube(0.8, 0.8, 2.36, 16)
+        p.stuff = 0
+        p.paint(0xe6e2d2, 0.95)
+        p.glow = 0.06
+        p.m = k.yaw(0.35).go(0.0, 1.22, 0.905)
+        p.stroke(-0.2, 0.0, 0.2, 0.0, 0.022, 0.016)
+        p.stroke(0.2, 0.0, 0.07, 0.12, 0.018, 0.010)
+        p.stroke(0.2, 0.0, 0.07, -0.12, 0.018, 0.010)
+        p.glow = 0.0
+    } else if what == sim.F_TABLE {
+        // The packing table: loaves in paper, string, and a scale that favours the Company.
+        for x in [-1.95f32, 0.0, 1.95] { for z in [-0.6f32, 0.6] { p.paint(BEAM, 0.88); p.wooden(0.1, 1.0, 0.1); p.slab(x - 0.07, 0.0, z - 0.07, x + 0.07, 0.84, z + 0.07, 0.015) } }
+        for i in 0..4u32 { p.shade(DEAL, r.range(0.82, 1.1), 0.85); p.wooden(1.0, 0.1, 0.1); p.slab(-2.2, 0.84, -0.8 + i.to_f32() * 0.4, 2.2, 0.93, -0.41 + i.to_f32() * 0.4, 0.014) }
+        p.shade(BEAM, 0.9, 0.9)
+        p.wooden(1.0, 0.1, 0.1)
+        p.slab(-1.95, 0.2, -0.05, 1.95, 0.3, 0.05, 0.012)
+        for i in 0..7u32 {
+            let lying = i > 4
+            p.m = k.go(-1.85 + i.to_f32() * 0.26, 0.93, -0.42 + (i % 2).to_f32() * 0.3)
+            if lying { p.m = p.m.go(0.1, 0.12, 0.2).pitch(1.45) }
+            p.paint(0x4a6a8a, 0.9)
+            p.lathe([(0.0, 0.0), (0.13, 0.0), (0.13, 0.0), (0.12, 0.12), (0.05, 0.36), (0.0, 0.38)], 12)
+            p.paint(0xe9dcc0, 0.9)
+            p.tube(0.132, 0.126, 0.05, 12)
+        }
+        p.go(k, 1.25, 0.93, -0.1)
+        p.paint(0xd8a53a, 0.3)
+        p.tube(0.16, 0.12, 0.06, 14)
+        p.limb([(0.0, 0.05, 0.0, 0.03), (0.0, 0.52, 0.0, 0.022)], 8)
+        p.limb([(-0.4, 0.42, 0.0, 0.016), (0.0, 0.5, 0.0, 0.022), (0.4, 0.56, 0.0, 0.016)], 7)
+        for q in [(-0.4f32, 0.2f32), (0.4, 0.34)] { p.go(k, 1.25 + q.0, 0.93 + q.1, -0.1); p.lathe([(0.0, 0.0), (0.1, 0.01), (0.16, 0.05), (0.15, 0.05), (0.0, 0.02)], 14); p.limb([(0.0, 0.02, 0.0, 0.006), (0.0, 0.22, 0.0, 0.006)], 5) }
+        p.go(k, 0.55, 0.93, 0.35)
+        p.paint(0xcbb48a, 0.95)
+        p.tube(0.09, 0.09, 0.14, 12)
+        p.page(k, 0.2, 0.932, -0.45, 0.4)
+        p.page(k, 0.85, 0.932, 0.45, -0.3)
+    } else if what == sim.F_HEAP {
+        // Cut cane, thrown down as it came off the cart. One unit across, and sized to what the rules say.
+        p.paint(0x7a6a3a, 0.95)
+        p.lathe([(0.86, 0.0), (0.7, 0.42), (0.36, 0.86), (0.0, 1.0)], 12)
+        for i in 0..46u32 {
+            let a = i.to_f32() * 2.4
+            let d = (i.to_f32() / 46.0).sqrt() * 0.78
+            let y = 1.02 - d * d * 1.35
+            p.m = k.go(a.cos() * d, sim.maxf(y, 0.08), a.sin() * d).yaw(r.range(0.0, sim.PI)).pitch(r.range(-0.22, 0.22))
+            p.paint(if i % 4 == 0 { 0x9c7d55 } else if i % 4 == 1 { DRY_CANE } else { LEAF }, 0.78)
+            let l = sim.minf(0.62, 1.12 - d)
+            p.limb([(0.0, 0.0, -l, 0.036), (r.range(-0.03, 0.03), 0.02, 0.0, 0.036), (0.0, 0.0, l, 0.028)], 5)
+        }
+    } else {
+        // Two metres of drying rack: three rails with cane leaves over them, and trays under.
+        let long = RACK_LONG
+        for x in [long * -0.5 + 0.06, long * 0.5 - 0.06] { for s in [-1.0f32, 1.0] { p.paint(BEAM, 0.88); p.limb([(x, 0.0, s * 0.5, 0.045), (x, 1.5, s * 0.16, 0.04)], 7) } }
+        for q in [(0.55f32, 0.4f32), (1.02, 0.29), (1.46, 0.17)] { for s in [-1.0f32, 1.0] { p.paint(DEAL, 0.88); p.limb([(long * -0.5, q.0, s * q.1, 0.028), (long * 0.5, q.0, s * q.1, 0.028)], 6) } }
+        for tier in 0..3u32 { for s in [-1.0f32, 1.0] { for i in 0..9u32 {
+            let y = [0.55f32, 1.02, 1.46][tier.to_u64()]
+            let out = [0.4f32, 0.29, 0.17][tier.to_u64()]
+            let x = long * -0.5 + 0.12 + i.to_f32() * (long - 0.24) / 8.0 + r.range(-0.04, 0.04)
+            let drop = r.range(0.30, 0.44)
+            p.shade(if i % 3 == 0 { LEAF } else if i % 3 == 1 { DRY_CANE } else { 0x8a7a40 }, r.range(0.8, 1.15), 0.9)
+            p.m = k
+            p.limb([(x, y + 0.03, s * (out - 0.05), 0.045), (x, y + 0.03, s * (out + 0.04), 0.075), (x + r.range(-0.05, 0.05), y - drop, s * (out + 0.09), 0.02)], 5)
+        } } }
+    }
+    p.m = k
+    p.stuff = 0
+}
+
+/// All of it, where the rules have it.
+pub fn fitted() -> Vec<Still> {
+    let out: Vec<Still> = []
+    for q in sim.FITTINGS {
+        let m = M.at(q.x, 0.0, q.z)
+        if q.what == sim.F_HEAP { m = m.yaw(q.x).grow(q.hx, q.h, q.hx) }
+        out.push(Still { mesh: M_FITTED + q.what, x: q.x, z: q.z, reach: 3.0, m, look: PLAIN })
+    }
+    for q in sim.RACKED {
+        // As many lengths as fill it, each pulled out a little.
+        let (dx, dz) = (q.2 - q.0, q.3 - q.1)
+        let long = (dx * dx + dz * dz).sqrt()
+        let whole = long + sim.RACK_DEEP
+        let n = (whole / RACK_LONG).round()
+        let i: f32 = 0.0
+        while i < n {
+            let t = ((i + 0.5) / n * whole - sim.RACK_DEEP * 0.5) / long
+            let (x, z) = (q.0 + dx * t, q.1 + dz * t)
+            out.push(Still { mesh: M_DRYING, x, z, reach: 2.0, m: M.at(x, 0.0, z).yaw(0.0 - dz.atan2(dx)).grow(whole / n / RACK_LONG, 1.0, 1.0), look: PLAIN })
+            i += 1.0
+        }
+    }
+    move out
+}
+
+/// How dark it is here for want of any lamp: 1 in the middle of the tunnel, 0 at its mouths and everywhere else.
+pub fn unlit_way(x: f32, z: f32) -> f32 {
+    if sim.mill_room(x, z) != sim.TUNNEL.to_i32() { return 0.0 }
+    sim.smooth(0.5, 6.0, sim.minf(sim.dist(x, z, -25.5, 6.0), sim.dist(x, z, -18.0, 23.5)))
+}
+
+/// Where the engine's lamps hang.
+pub const HANGING: [(f32, f32); 20] = [
+    (-24.5, -7.0), (-15.0, -3.6), (-20.5, 2.4), (-28.6, -1.5),
+    (-26.2, -23.4), (-14.0, -21.5), (-24.5, -15.0),
+    (-4.0, -21.5), (4.6, -21.0), (12.2, -23.0), (7.0, -28.6),
+    (11.0, -9.0), (20.6, -12.0), (24.6, -5.5), (22.6, 3.4),
+    (23.0, 11.0), (17.4, 17.6), (26.4, 22.6),
+    (0.4, -5.6), (-0.6, 4.0),
+]

@@ -869,6 +869,11 @@ priv fn parted(w: World, ax: f32, az: f32, bx: f32, bz: f32) -> bool {
         let (nx, nz) = (mix(ax, bx, t), mix(az, bz, t))
         for b in w.buildings { for q in b.spans {
             if q.kind == 2 { continue }
+            if q.slants() {
+                let (was, now) = ((q.x1 - q.x0) * (z - q.z0) - (q.z1 - q.z0) * (x - q.x0), (q.x1 - q.x0) * (nz - q.z0) - (q.z1 - q.z0) * (nx - q.x0))
+                if (was < 0.0) != (now < 0.0) && nx > q.x0 && nx < q.x1 { return true }
+                continue
+            }
             if q.x0 == q.x1 && (x < q.x0) != (nx < q.x0) && nz > q.z0 && nz < q.z1 { return true }
             if q.z0 == q.z1 && (z < q.z0) != (nz < q.z0) && nx > q.x0 && nx < q.x1 { return true }
         } }
