@@ -14,8 +14,9 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         // Halfway through a good night: fed, armed, and one gun's worth of rupees with a little over.
         let s = Sim.late_night(seed, level, 6, 45.0)
         s.horde[0].power = true
+        s.open_hall()
         s.pro.cash = RUM_PRICE + 500
-        s.put_at(1.7, 3.0)
+        s.put_at(-4.6, -6.9)
         s.say(words.TRY_RUM_STILL("${s.horde[0].rest.to_u32()}"))
         return .Some(move s)
     }
@@ -24,7 +25,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         let s = Sim.late_night(seed, level, 3, 20.0)
         if s.horde[0].motor is .Some(m) { let n = m; n.got = 7; s.horde[0].motor = .Some(n) }
         s.pro.cash = 600
-        s.put_at(9.4, -10.6)
+        s.put_at(0.5, -18.4)
         s.say(words.TRY_ENGINE("${STEAM_LEAST.to_u32()}", "${RAISE_STEAM.to_u32()}"))
         return .Some(move s)
     }
@@ -33,7 +34,7 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         let s = Sim.late_night(seed, level, 3, 30.0)
         if s.horde[0].motor is .Some(m) { let n = m; n.got = 7; n.ready = true; s.horde[0].motor = .Some(n) }
         s.pro.cash = 600
-        s.put_at(9.4, -10.6)
+        s.put_at(0.5, -18.4)
         s.say(words.TRY_LIGHTS)
         return .Some(move s)
     }
@@ -41,8 +42,9 @@ pub fn Sim.trial(name: str, seed: u64, level: u32) -> Option<Sim> {
         // The busiest picture the game has: a full shift with every room open.
         let s = Sim.late_night(seed, level, 9, 4.0)
         s.horde[0].power = true
+        s.open_hall()
         s.pro.cash = 2000
-        s.put_at(-12.0, 2.0)
+        s.put_at(-4.0, 28.0)
         s.say(words.TRY_MOTION_BLUR)
         return .Some(move s)
     }
@@ -532,7 +534,7 @@ priv fn Sim.late_night(seed: u64, level: u32, done: u32, rest: f32) -> Sim {
     s.horde[0].rest = rest
     s.put_together()
     s.horde[0].teas = 1 << TEA_HEALTH
-    for i in 0..3u64 { s.open_door(i) }
+    for i in 0..GATE_HALL { if i != GATE_STRONG { s.open_door(i) } }
     s.pro.worn[0] = loaded(G_SMG, 1.0)
     s.pro.worn[1] = loaded(G_SHOT, 1.0)
     s.stock(G_SMG)

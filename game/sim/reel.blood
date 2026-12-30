@@ -120,7 +120,8 @@ pub fn from_still(text: str) -> Option<Sim> {
     s.scents = got.scents.clone()
     // Before anything is told which barrels have gone.
     if got.puts is .Some(q) { if got.god { for p in q { if !p.in_order() { return .None } }; s.stand(q) } }
-    for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } }
+    let moved = got.map == MILL && shifts[0].plan is .None
+    if !moved { for i in 0..s.world.doors.len() { if (got.doors >> i.to_u32()) & 1 == 1 { s.open_door(i) } } }
     s.set_sluice(got.doors)
     if got.rig is .Some(g) { s.set_kegs(g.kegs); s.traps = g.traps.clone(); s.steam = g.steam; s.snuffed = g.out(); s.barred = g.shut(); s.world.set_dents(g.dents) }
     s.horde = move shifts
@@ -132,17 +133,20 @@ pub fn from_still(text: str) -> Option<Sim> {
     if got.left is .Some(q) { s.left = q.clone() }
     if got.path_t is .Some(q) { s.path_t = clampf(q, 0.0, PATH_STAY) }
     s.dirty = false
+    if moved { s.horde[0].plan = .Some(PLAN); s.moved_house(got.doors) }
     if got.map == MILL { s.find_feet() }
     .Some(move s)
 }
 
 priv fn fair(got: Still) -> bool {
     // What is in reach is looked for again on the first tick, but it may be acted on before that.
-    if got.focus == .Station && (got.map != MILL || got.focus_i >= mill().stations.len()) || got.focus == .Friend || got.focus == .Piano || got.focus == .Door && got.focus_i >= 4 || got.focus == .Trap && !(got.rig is .Some(_)) || got.focus == .Works && got.focus_i >= 1 || got.focus == .Sluice && got.focus_i >= 2 || got.focus == .Dig && got.focus_i >= HEAPS { return false }
+    if got.focus == .Station && (got.map != MILL || got.focus_i >= mill().stations.len()) || got.focus == .Friend || got.focus == .Piano || got.focus == .Door && got.focus_i >= (if got.map == MILL { GATE_ALL } else { 4 }) || got.focus == .Trap && !(got.rig is .Some(_)) || got.focus == .Works && got.focus_i >= 1 || got.focus == .Sluice && got.focus_i >= 2 || got.focus == .Dig && got.focus_i >= HEAPS { return false }
     let map = if got.map == LAB || got.map == MILL { 0u32 } else { got.map }
+    // The mill has more gates than any island has doors, and no save to keep them in.
+    if got.map == MILL && got.doors >> GATE_ALL.to_u32() != 0 { return false }
     sound(SaveBody { pro: got.pro.clone(), raid: [RaidSave {
         map, seed: got.seed, t: got.t, hour: got.hour, rng: got.rng, me: got.me.clone(), mobs: got.mobs.clone(), caches: got.caches.clone(),
-        boat: got.boat, paid: got.paid, tally: got.tally.clone(), visited: got.visited.clone(), doors: got.doors, rig: got.rig.clone(), left: got.left.clone(),
+        boat: got.boat, paid: got.paid, tally: got.tally.clone(), visited: got.visited.clone(), doors: if got.map == MILL { 0u32 } else { got.doors }, rig: got.rig.clone(), left: got.left.clone(),
     }] })
 }
 

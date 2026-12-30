@@ -8,9 +8,7 @@ priv const STAVE: u32 = 0x6d4a33
 priv const BAND: u32 = 0x3d454c
 
 /// Where the lamp on the workbench is, in the mill.
-pub const BULB: (f32, f32, f32) = (-1.5, 2.3, 12.0)
-/// And the middle of the Rum Still.
-const STILL_AT: (f32, f32) = (-0.95, 1.05)
+pub const BULB: (f32, f32, f32) = (14.5, 2.3, -0.5)
 
 /// A copper pot still, front towards +z: brick hearth, onion head, a swan's neck over into a barrel of cold water, and a spout over a bottle.
 pub fn Pen.rum_still(mut p: Pen) {
@@ -113,7 +111,7 @@ fn Scene.at_bench(mut c: Scene, s: sim.Sim) {
         // Held in the vice, and rattled about until it is done.
         let busy = q.t > 0.0
         let shake = if busy && !c.calm { (c.time * 31.0).sin() * 0.02 } else { 0.0 }
-        let at = M.at(-1.1, (if busy { 1.08 } else { 1.32 + (c.time * 2.4).sin() * 0.04 }), 12.0 + shake)
+        let at = M.at(sim.BENCH_AT.x + 0.1, (if busy { 1.08 } else { 1.32 + (c.time * 2.4).sin() * 0.04 }), sim.BENCH_AT.z + shake)
         c.draw(gun_model(sim.gun_no(q.gun.id)), (if busy { at.roll(1.45) } else { at.yaw(c.time * 0.9) }).size(1.5), rummed(PLAIN, q.gun), true)
     }
 }
@@ -121,11 +119,11 @@ fn Scene.at_bench(mut c: Scene, s: sim.Sim) {
 fn Scene.at_still(mut c: Scene, s: sim.Sim) {
     let busy = if s.craft(sim.S_STILL) is .Some(q) { q.t > 0.0 } else { false }
     let k = if busy && !c.calm { 1.0 } else { 0.0 }
-    let at = M.at(STILL_AT.0, k * (c.time * 40.0).sin().abs() * 0.02, STILL_AT.1).yaw(sim.PI * 0.25).size(1.2).roll(k * (c.time * 27.0).sin() * 0.018)
+    let at = M.at(sim.STILL_AT.x, k * (c.time * 40.0).sin().abs() * 0.02, sim.STILL_AT.z).yaw(sim.PI * 0.25).size(1.2).roll(k * (c.time * 27.0).sin() * 0.018)
     c.draw(M_RUM_STILL, at, PLAIN, true)
     if !s.lit() { return }
     c.draw(M_STILL_FIRE, at, PLAIN, false)
-    if c.visible(STILL_AT.0, STILL_AT.1, 3.0) {
+    if c.visible(sim.STILL_AT.x, sim.STILL_AT.z, 3.0) {
         c.steam(at.go(0.62, 1.3, 0.0))
         if busy { for _i in 0..3u32 { c.steam(at.go(-0.2, 2.2, 0.3)) } }
     }

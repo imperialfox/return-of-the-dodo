@@ -67,7 +67,7 @@ const pick = (a) => a[Math.floor(rnd() * a.length)];
           else if (s.screen === 12) { if (fingers.length) { fingers = []; await send('touchEnd'); } say('another night'); if (await press(rnd() < 0.7 ? 3462 : 3463)) nights++; }
           else {
             if (await real() !== own) await fail('a night changed the player\'s own game');
-            const at = pick([[-3.2, 7], [-14, -13.7], [9.4, -12.1], [17.2, -13.7], [1.4, -13.7], [-0.2, 12.6], [12, 1], [-3, -8], [9, 3]]), gift = [Math.floor(rnd() * 13), 5000, rnd() < 0.5 ? 1 : 0, Math.floor(rnd() * 4)];
+            const at = pick([[-24.5, -8.8], [-21.2, -8.9], [0.5, -19.7], [-2.9, 10.5], [7, -28.9], [15.8, -0.5], [23.5, 9.2], [-25.6, 14], [-5.55, -7.1], [2, 26]]), gift = [Math.floor(rnd() * 13), 5000, rnd() < 0.5 ? 1 : 0, Math.floor(rnd() * 4)];
             say(`warp ${at}, night ${gift}`); await page.evaluate(([at, a]) => { dodo.g.x.dodo_debug_warp(dodo.g.h, at[0], at[1], 2, 30); dodo.g.x.dodo_debug_night(dodo.g.h, ...a); }, [at, gift]);
           }
           await step(20);

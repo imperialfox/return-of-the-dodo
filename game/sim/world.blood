@@ -50,6 +50,15 @@ pub struct Span {
     pub kind: u32
 }
 
+/// Does it run along neither axis? Only the mill has such walls.
+pub fn Span.slants(q: Span) -> bool { q.x0 != q.x1 && q.z0 != q.z1 }
+
+/// How far a spot is from the middle line of a wall.
+pub fn Span.off(q: Span, x: f32, z: f32) -> f32 { seg_dist(Road { ax: q.x0, az: q.z0, bx: q.x1, bz: q.z1, w: 0.0 }, x, z) }
+
+/// A slanted wall stands in the rules as a row of posts this thick, near enough together to be smooth.
+pub const SLANT_R: f32 = 0.2
+
 /// `style`: 0 plank shack, 1 mill stone, 2 Company warehouse, 3 plaster house, 4 cellar, 5 the hull of a ship.
 pub struct Building {
     pub x0: f32
@@ -185,6 +194,8 @@ pub fn World.crag(w: World, x: f32, z: f32) -> f32 { if w.map == REEF || w.map =
 pub fn World.lip(w: World, x: f32, z: f32) -> f32 { if w.map == HIGH { brink(x, z) } else { 99.0 } }
 
 pub fn World.walkable(w: World, x: f32, z: f32) -> bool {
+    // The mill is the largest place under a roof.
+    if w.map == MILL { return x.abs() < 36.0 && z.abs() < 36.0 }
     if !w.outdoors() { return x.abs() < 30.0 && z.abs() < 30.0 }
     if w.on_jetty(x, z) { return true }
     w.bank(x, z) > -0.9 && w.crag(x, z) > 0.6 && w.lip(x, z) > 0.8 && x.abs() < 63.0 && z < 63.0 && (w.map != SWAMP || z > -63.0) || w.sluice != FULL && x.abs() < 62.0 && z.abs() < 62.0 && w.drained(x, z)
@@ -251,6 +262,8 @@ pub fn World.on_field(w: World, x: f32, z: f32) -> bool {
 
 /// Index of the building whose floor is underfoot, or -1.
 pub fn World.inside(w: World, x: f32, z: f32) -> i32 {
+    // One building to a room there, and none of them square: see plan.blood.
+    if w.map == MILL { return mill_room(x, z) }
     for i in 0..w.buildings.len() {
         if x > w.buildings[i].x0 && x < w.buildings[i].x1 && z > w.buildings[i].z0 && z < w.buildings[i].z1 { return i.to_i32() }
     }
@@ -258,10 +271,11 @@ pub fn World.inside(w: World, x: f32, z: f32) -> i32 {
 }
 
 /// Would a shot fired here ring off walls and a ceiling?
-pub fn World.roofed(w: World, x: f32, z: f32) -> bool { !w.outdoors() || w.inside(x, z) >= 0 }
+pub fn World.roofed(w: World, x: f32, z: f32) -> bool { if w.map == MILL { return mill_room(x, z) != YARD.to_i32() }; !w.outdoors() || w.inside(x, z) >= 0 }
 
 /// 0 grass, 1 dirt, 2 sand, 3 stone, 4 cane litter, 5 shallow water, 6 planks, 7 dry leaves, 8 moss. What a foot finds can also be 9, mud: see `Sim.underfoot`.
 pub fn World.surface(w: World, x: f32, z: f32) -> u32 {
+    if w.map == MILL && mill_room(x, z) == YARD.to_i32() { return 1 }
     if !w.outdoors() { return 3 }
     if w.on_jetty(x, z) { return 6 }
     let s = w.bank(x, z)
@@ -282,6 +296,7 @@ pub fn Building.flagged(b: Building) -> bool { b.style == 1 || b.style == 4 }
 pub fn World.going(w: World, x: f32, z: f32) -> f32 { match w.surface(x, z) { 5 => 0.72, 2 => 0.95, _ => 1.0 } }
 
 pub fn World.zone(w: World, x: f32, z: f32) -> i32 {
+    if w.map == MILL { return mill_room(x, z) }
     for i in 0..w.zones.len() { if w.zones[i].area.has(x, z) { return i.to_i32() } }
     -1
 }
@@ -506,7 +521,16 @@ pub fn World.face(w: World, x: f32, z: f32, dx: f32, dz: f32) -> Face {
     for b in w.buildings {
         for q in b.spans {
             // What fills a doorway is a door, and a door is not always there.
-            if q.kind == 2 || at.x < q.x0 - 0.01 || at.x > q.x1 + 0.01 || at.z < q.z0 - 0.01 || at.z > q.z1 + 0.01 { continue }
+            if q.kind == 2 { continue }
+            if q.slants() {
+                // Built as a row of posts, and drawn as the flat wall they stand in.
+                if !f.round || q.off(at.x, at.z) > 0.01 { continue }
+                let l = dist(q.x0, q.z0, q.x1, q.z1)
+                let (nx, nz) = ((q.z1 - q.z0) / l, (q.x0 - q.x1) / l)
+                let k: f32 = if nx * dx + nz * dz > 0.0 { -1.0 } else { 1.0 }
+                return Face { nx: nx * k, nz: nz * k, h: f.h, stuff: .Stone, round: false, keeps: true, deep: SLANT_R - 0.15 }
+            }
+            if f.round || at.x < q.x0 - 0.01 || at.x > q.x1 + 0.01 || at.z < q.z0 - 0.01 || at.z > q.z1 + 0.01 { continue }
             f.stuff = if b.style == 0 || b.style == 5 { .Wood } else if b.style == 2 { .Iron } else if b.style == 3 { .Plaster } else { .Stone }
             // A ship's side bulges, so a mark on it would hang in the air.
             f.keeps = b.style != 5
@@ -597,18 +621,26 @@ pub fn World.walled(w: World, ax: f32, az: f32, bx: f32, bz: f32, but: i32) -> b
         let d = w.doors[i]
         // An open door's solid has been moved far away: see `World.swing`.
         if i.to_i32() == but || w.solids[d.solid].x > HALF { continue }
-        let (lx, lz): (f32, f32) = if d.along_x { (1.0, 0.0) } else { (0.0, 1.0) }
+        // A finger wider than it is, so that nothing slips between it and the wall.
+        let half = maxf(w.solids[d.solid].hx, w.solids[d.solid].hz) + 0.02
+        let (lx, lz): (f32, f32) = if d.along_x { (half, 0.0) } else { (0.0, half) }
         if crosses(ax, az, bx, bz, d.x - lx, d.z - lz, d.x + lx, d.z + lz) { return true }
     }
     false
 }
 
-/// Does the way from `a` to `b` cross a wall that runs along one axis?
+/// Does the way from `a` to `b` cross a wall?
 priv fn crosses(ax: f32, az: f32, bx: f32, bz: f32, x0: f32, z0: f32, x1: f32, z1: f32) -> bool {
     if x0 == x1 {
         if (ax < x0) == (bx < x0) { return false }
         let z = mix(az, bz, (x0 - ax) / (bx - ax))
         return z >= z0 && z <= z1
+    }
+    if z0 != z1 {
+        // A slanted one: each of the two lines has to part the other's ends.
+        let (ux, uz) = (x1 - x0, z1 - z0)
+        let (vx, vz) = (bx - ax, bz - az)
+        return (ux * (az - z0) - uz * (ax - x0) > 0.0) != (ux * (bz - z0) - uz * (bx - x0) > 0.0) && (vx * (z0 - az) - vz * (x0 - ax) > 0.0) != (vx * (z1 - az) - vz * (x1 - ax) > 0.0)
     }
     if (az < z0) == (bz < z0) { return false }
     let x = mix(ax, bx, (z0 - az) / (bz - az))

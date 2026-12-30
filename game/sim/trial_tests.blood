@@ -16,7 +16,7 @@ test "everything that can be tried makes a sound game" {
 
 test "the still can be paid for and the engine only wants lighting" {
     let .Some(s) = Sim.trial("rum-still", 5, 1) else { assert false; return }
-    assert s.lit() && s.pro.cash >= RUM_PRICE && dist(s.me.x, s.me.z, 0.45, 1.9) < 2.5
+    assert s.lit() && s.pro.cash >= RUM_PRICE && s.is_open(GATE_HALL) && dist(s.me.x, s.me.z, STILL_AT.x + 1.4, STILL_AT.z + 0.85) < 2.5
     let .Some(e) = Sim.trial("engine", 5, 1) else { assert false; return }
     assert !e.lit() && e.gears_left() == 0 && e.motor_ask().can
     let .Some(l) = Sim.trial("lights", 5, 1) else { assert false; return }
