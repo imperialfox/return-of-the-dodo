@@ -14,7 +14,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  tune $
   const load = () => page.evaluate(() => JSON.parse(dodo.take(4)).worn[0].load), spare = async () => { const { c } = await h.controls(); return Object.entries(c).filter(([id, q]) => +id >= 4000 && +id < 4100 && (q[3] < 25 || q[2] < 30)).map(([id, q]) => [id, q]); };
   await step(20); if (touch) await g.tap(5, 5);
   check(await state() === 0 && await said('The tuning area'), 'the address opens it', (await words(page)).map((w) => w.s));
-  if (!mouse) { if (touch) await h.hit(2512); else await h.press(9); await step(4); await h.hit(DOOR); await step(4); check(await state() === 36, 'the pause menu leads to the sliders', await state()); }
+  if (!mouse) { if (touch) await h.hit(2512); else await h.press(9); await step(4); await h.hit(DOOR); await step(4); check(await state() === 37, 'the pause menu leads to the sliders', await state()); }
   await shot('crosshair');
   for (let i = 0; i < 4; i++) { await h.hit(TAB + i); await step(3); check((await spare()).length === 0, `page ${i + 1} is all there and big enough to press`, await spare()); await shot(`page${i + 1}`); }
   if (mouse) {
