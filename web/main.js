@@ -26,8 +26,8 @@ const pause = () => new Promise((r) => { const c = new MessageChannel(); c.port1
 // Picture settings from best to plainest: [effects, share of the pixel budget]. Pixels go first, because they cost far more than ambient occlusion does.
 const LADDER = [[3, 1], [3, 0.86], [3, 0.74], [3, 0.62], [3, 0.5], [2, 0.5], [1, 0.45], [0, 0.3]]; // which of LEVELS, and its share of the dots
 const EASE = [1, 0.86, 0.74, 0.62, 0.5]; // on a level somebody chose, only the dots give way in a busy moment, never an effect
-const CHOSEN = [, 3, 1, 0, 2, 4, 5, 2]; // the level each setting stands for; High and Low were there first
-const DECK = 7, DECK_DOTS = 1.1e6; // the Steam Deck's own level: Balanced, dot for dot on its screen of 1280 by 800
+const CHOSEN = [, 3, 1, 0, 2, 4, 5, 3]; // the level each setting stands for; High and Low were there first
+const DECK = 7, DECK_DOTS = 1.1e6; // the Steam Deck's own level: High, dot for dot on its screen of 1280 by 800
 const ASLEEP = 5000; // no picture for this long means the machine slept or the page was covered
 const SIXTY = 1000 / 60, FAST = 1000 / 120, FAST_FLOOR = 4; // the last rung worth stepping down to for more than 60 a second
 const GENTLE = 2; // down to here the softening is hard to see, so a few late pictures are reason enough

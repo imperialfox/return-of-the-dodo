@@ -134,6 +134,32 @@ export function sheet(game, r, code, ready) {
   return r.maps[code];
 }
 
+// Which way the camera looks (Scene.lens): only photo mode turns it.
+const LOOK = [-0.368, -0.758, -0.538], DOWN = [0, -1, 0];
+
+/**
+ * The same triangles, the nearest to the camera first. A card skips a dot that something already drawn hides, so what lies underneath (a floor under its
+ * boards, the bottom of a treetop) is never painted. `step` metres count as equally near and keep their order, which lets corners be shared.
+ * A triangle is as near as its farthest corner, or a floor all in one piece would come before the boards on it.
+ */
+export function nearest(v, i, way, step) {
+  const n = i.length / 3, far = new Int32Array(n); let lo = 1e9, hi = -1e9;
+  for (let t = 0; t < n; t++) {
+    let m = -1e9;
+    for (let k = t * 3; k < t * 3 + 3; k++) { const a = i[k] * 14; m = Math.max(m, v[a] * way[0] + v[a + 1] * way[1] + v[a + 2] * way[2]); }
+    far[t] = Math.floor(m / step); if (far[t] < lo) lo = far[t]; if (far[t] > hi) hi = far[t];
+  }
+  // Counted out, not compared, so that it is quick and equals stay in order.
+  const at = new Uint32Array(hi - lo + 2), out = new Uint32Array(i.length);
+  for (let t = 0; t < n; t++) at[far[t] - lo + 1]++;
+  for (let k = 1; k < at.length; k++) at[k] += at[k - 1];
+  for (let t = 0; t < n; t++) { const o = at[far[t] - lo]++ * 3; out[o] = i[t * 3]; out[o + 1] = i[t * 3 + 1]; out[o + 2] = i[t * 3 + 2]; }
+  return out;
+}
+
+/** Whether a model is worth putting in order, and how: buildings stand as they were made, plants are turned every way, so for them only the height counts. Land hides nothing of itself. */
+const ordered = (id, v, i) => id > WORLD && id < LOCAL && (id - WORLD) % 50 && i.length > 6000 ? nearest(v, i, LOOK, 0.05) : (id < 60 || id >= 700 && id < 770) && i.length > 600 ? nearest(v, i, DOWN, 0.2) : i;
+
 /** Squeeze a model for the graphics card: 14 floats a vertex into 24 bytes (32 for the sea, which carries depth). */
 export function pack(v, i, sea) {
   const n = v.length / 14, stride = sea ? 32 : 24, small = n < 65536;
@@ -153,7 +179,9 @@ export function pack(v, i, sea) {
 export function make(game, job) {
   if (job[0] === 'p') return game.paint(+job.slice(1));
   const id = +job, m = game.mesh(id);
-  return m && pack(m.v, m.i, id === WORLD + 1 || id === WORLD + 151 || id === WORLD + 251 || id === WORLD + 301);
+  if (!m) return m;
+  const sea = id === WORLD + 1 || id === WORLD + 151 || id === WORLD + 251 || id === WORLD + 301;
+  return pack(m.v, sea ? m.i : ordered(id, m.v, m.i), sea);
 }
 
 /** Call for helpers (crew.js). They take a moment to arrive, so call early: `furnish` tells them what to do. */
