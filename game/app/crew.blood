@@ -83,8 +83,10 @@ pub fn App.keep_company(mut a: App, dt: f32) {
     let me = if known { a.lobby.me.to_u64() } else { 0u64 }
     a.scene.seat = me
     a.scene.ship = if me > 0 && a.lobby.seats[0].at.len() >= sim.LOOKS { a.lobby.seats[0].at[8] } else { -1 }
-    if home && !a.sim.world.seats_all(n, me) {
-        a.sim.world = sim.nest_for(n, me)
+    // In a friend's Nest it is their piano, or none.
+    let grand = if a.scene.ship >= 0 { a.scene.ship & sim.HAS_PIANO != 0 } else { a.sim.pro.has_piano() }
+    if home && !a.sim.world.seats_all(n, me, grand) {
+        a.sim.world = sim.nest_for(n, me, grand)
         a.sim.focus = .None
         a.scene.undress()
     }

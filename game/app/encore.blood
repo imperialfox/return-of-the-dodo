@@ -1,0 +1,106 @@
+/// The piano in the Nest. Every press is the next note of Swan Lake, in whatever time the player keeps, and whoever stands at the
+/// low end plays what goes under it. A dodo has no fingers, so it is done with the beak. No rule reads any of it.
+namespace app
+
+/// Seconds without a note after which it starts from the beginning.
+const INTERVAL: f32 = 6.0
+/// Added to the place in the tune for a note of the low part.
+const UNDER: u32 = 32
+/// The number of the piano among the sounds, as in `number`.
+const KEY: f32 = 78.0
+
+@derive(Copy)
+pub struct Keys {
+    /// The next note of the tune, whoever plays it, how many have come one after another, and seconds since the last.
+    pub next: u64, pub run: u32, pub still: f32
+    /// The last of this player's own, and how many there have been: what the others in the Nest are told.
+    pub what: u32, pub count: u32
+    /// Seconds since that.
+    pub mine: f32
+    /// In the try: seconds until Griff comes in, or below nothing.
+    cue: f32
+}
+
+pub fn no_keys() -> Keys { Keys { next: 0, run: 0, still: 99.0, what: 0, count: 0, mine: 99.0, cue: -1.0 } }
+
+/// The place in the tune that is sounding.
+priv fn Keys.now(k: Keys) -> u64 { let n = sim.THEME.len(); (k.next + n - 1) % n }
+
+/// The button, at the keys.
+fn App.key_down(mut a: App, low: bool) {
+    let k = a.keys
+    let what = if low { UNDER + (if k.run == 0 { 0u64 } else { k.now() }).to_u32() } else { k.next.to_u32() }
+    a.keys.what = what
+    a.keys.count = k.count % 9999 + 1
+    a.sim.me.peck = 0.5
+    a.keys.mine = 0.0
+    a.strike_key(what, a.sim.me.z)
+    if a.has_partner() && !low { a.keys.cue = 0.16 }
+}
+
+/// Whoever plays looks at the keys and not at the pointer, until they walk off.
+fn App.at_keys(a: App, want: sim.Intent) -> sim.Intent {
+    if a.keys.mine > 1.5 || a.sim.phase != .Base || want.mx * want.mx + want.mz * want.mz > 0.02 { return want }
+    let w = want
+    w.ax = a.sim.me.x + 4.0
+    w.az = a.sim.me.z
+    w
+}
+
+/// A friend's, as their copy told it. It comes from another machine, so nothing else is a note.
+fn App.key_from(mut a: App, seat: u64, what: u32) {
+    if a.sim.phase != .Base || (what % UNDER).to_u64() >= sim.THEME.len() || what >= UNDER * 2 { return }
+    for i in 0..a.scene.guests.len() { if a.scene.guests[i].seat == seat { a.scene.guests[i].me.peck = 0.5; let z = a.scene.guests[i].me.z; a.strike_key(what, z); return } }
+}
+
+priv fn App.strike_key(mut a: App, what: u32, z: f32) {
+    let i = (what % UNDER).to_u64()
+    let low = what >= UNDER
+    // Root and fifth by turns.
+    let note = if !low { sim.THEME[i].0 } else { sim.BASS[i] + (if i % 2 == 1 { 7 } else { 0 }) }
+    let h = a.listen(sim.PARLOUR.0 - 0.8, z, 16.0)
+    a.cue_at(KEY, h, note.to_f32(), 0.0)
+    a.keys.still = 0.0
+    if low { return }
+    a.keys.run = if i == 0 { 1 } else if i == a.keys.next { a.keys.run + 1 } else { 0 }
+    a.keys.next = (i + 1) % sim.THEME.len()
+    if a.keys.next == 0 && a.keys.run.to_u64() == sim.THEME.len() { a.toasts.push(Toast { text: "That was Swan Lake. Nobody asked you to stop.", t: 0.0 }) }
+}
+
+fn App.keys_tick(mut a: App, dt: f32) {
+    if a.paused() { return }
+    a.keys.still += dt
+    a.keys.mine += dt
+    if a.keys.still > INTERVAL { a.keys.next = 0; a.keys.run = 0 }
+    if a.keys.cue < 0.0 { return }
+    a.keys.cue -= dt
+    if a.keys.cue >= 0.0 || !a.has_partner() || a.scene.guests.len() == 0 { return }
+    a.scene.guests[0].me.peck = 0.5
+    let z = a.scene.guests[0].me.z
+    a.strike_key(UNDER + a.keys.now().to_u32(), z)
+}
+
+/// In the try Griff has the low end, and comes in under every note.
+pub fn App.has_partner(a: App) -> bool { a.pal.on && a.trial == "home-piano" }
+
+/// Where Griff stands for it.
+fn App.partner_tick(mut a: App, dt: f32) {
+    let me = a.sim.me
+    let (gx, gz) = (sim.PARLOUR.0 - 1.28, sim.PARLOUR.1 - 0.42)
+    if a.scene.guests.len() == 0 {
+        let g = sim.new_guest(PAL)
+        g.fresh = false
+        g.me.x = gx
+        g.me.z = gz
+        g.me.px = gx
+        g.me.pz = gz
+        g.me.yaw = sim.PI * 0.5
+        a.scene.guests.push(g)
+    }
+    let g = a.scene.guests[0].clone()
+    // It looks round at whoever ought to be playing.
+    let yaw = if a.keys.still < INTERVAL { sim.PI * 0.5 } else { sim.yaw_of(me.x - gx, me.z - gz) }
+    g.me.yaw = sim.wrap_pi(g.me.yaw + sim.wrap_pi(yaw - g.me.yaw) * sim.ease(8.0, dt))
+    g.me.peck = sim.maxf(g.me.peck - dt, 0.0)
+    a.scene.guests[0] = g
+}

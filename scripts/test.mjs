@@ -15,7 +15,7 @@ const suite = (names, s, ways = ALL, more = {}) => { for (const n of names.split
 suite('about again chores compare find jobs keep loan loot marks roam sight vitals graphics ferry log', 15); suite('deck', 30, ['']); suite('hatch', 20); suite('paths', 60); suite('photo colour tune dev', 25); suite('line', 35); suite('home', 40); suite('zoom', 32);
 suite('doors food glass fidget over parts tracker', 60); suite('bar blood bosses cartographer chief factor highlands proofs reef swamp throw wiki', 82);
 suite('raid', 160); suite('shelf traps tape', 165); suite('horde', 190); suite('melee lab ship', 250);
-suite('ropes sneak', 60); suite('scraps', 20); suite('breakables', 40); suite('trial', 110, ['mouse', 'touch']); suite('wear', 25); suite('walls footing effort', 25, ['']); suite('emotes', 60); suite('drag piano', 20); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
+suite('ropes sneak', 60); suite('scraps', 20); suite('breakables', 40); suite('trial', 110, ['mouse', 'touch']); suite('wear', 25); suite('walls footing effort', 25, ['']); suite('emotes', 60); suite('drag piano encore', 20); suite('keys', 21, ['mouse', 'pad']); suite('weather', 80, ['mouse', 'touch'], { looks: true }); suite('coast', 42, ['boat', 'cyclone', 'boss']);
 suite('pace speed pointer shots ears', 18, ['']); suite('feel flee gauge stick', 35, ['']); suite('saves foe', 83, ['']); suite('guns', 130, ['']); suite('music', 170, ['']); suite('design', 200, ['']);
 suite('faults', 290, ['']); suite('edge', 160, ['coast wide', 'coast phone', 'highlands wide', 'highlands phone', 'reef wide', 'reef phone', 'swamp wide', 'swamp phone']); suite('monkey', 27, ['touch 3 500']); suite('together', 70, ['', 'highlands', 'crossing']);
 suite('smooth', 16, [''], { alone: true }); suite('duel lobby nest', 50, [''], { alone: true }); suite('nightcrew', 45, ['']);
@@ -29,7 +29,7 @@ const RULES = [
   [/^game\/(sim|app)\/paths\.blood$/, 'screen', 'paths'], [/^game\/sim\/paths\.blood$/, 'rule', 'together saves shelf'],
   [/^game\/app\/asks\.blood$/, 'screen', 'trial'], [/^game\/sim\/aim(_tests)?\.blood$/, 'rule', 'tune shots raid'],
   [/^game\/(app|art)\/scraps(_tests)?\.blood$/, 'screen', 'scraps'],
-  [/^game\/((sim|app)\/heavy(_tests)?|art\/piano)\.blood$/, 'screen', 'piano'],
+  [/^game\/((sim|app)\/heavy(_tests)?|art\/piano)\.blood$/, 'screen', 'piano encore'], [/^game\/app\/encore(_tests)?\.blood$/, 'screen', 'encore nest'],
   [/^game\/app\/(kit|input|bind)\.blood$|^web\/input\.js$/, 'screen', 'raid keys bar pointer stick feel design monkey zoom roam throw'],
   [/^game\/(sim\/salvo(_tests)?|art\/gulls)\.blood$/, 'screen', 'reef'],
   [/^game\/app\/panels\.blood$/, 'screen', 'raid compare keep loot roam find design saves'], [/^game\/app\/hud\.blood$/, 'screen', 'raid bar compare marks design'], [/^game\/app\/vitals\.blood$/, 'screen', 'vitals compare'],
