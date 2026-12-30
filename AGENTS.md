@@ -6,7 +6,7 @@
 - Nothing is "done" because its code exists. Run it, then update the status in `DESIGN_COVERAGE_MATRIX.md` and `BUG_TRACKER.md` with what was seen.
 - Original assets only. Nothing from Escape from Duckov or any other game: no models, names, maps, sounds or text.
 - Recordings are the one exception, for gunfire and music only. `recordings/` is ignored by git, and the game must build and run without it.
-  - Gunfire (`recordings/guns/`) is bought: licensed for playing, not for passing on. Never commit it while this repository is public.
+  - Gunfire (`recordings/guns/`) is bought: licensed for playing, not for passing on. Never commit it while this repository is public. The six in `site/guns/` are others, free for any use (CC0), for the public copy.
   - Music (`recordings/music/`, cut by `scripts/cut-music.sh`) is from www.classicals.de under CC BY-NC 4.0: free to pass on with credit, never for money. The credit in the game (`App.credits_panel`, and the line on the title) is a condition of the licence. `recordings/music/` is ignored by git; the same pieces are in `site/music/` for the public copy.
 - Saves already in players' browsers must keep loading. See `SAVE_SYSTEM.md` before changing anything stored.
 - Say why in every pull request: the reason, what was ruled out, who decided. `DEVELOPMENT_LOG.md` is built from that by one thread; do not edit it alongside code.
