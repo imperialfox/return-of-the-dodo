@@ -296,6 +296,10 @@ priv fn App.lead(mut a: App, at: sim.P2, ink: u32, say: str, what: str, share: f
     let (px, py, off) = a.rim(x, y)
     let wide = sim.maxf(a.ui.width(BODY, 13.0, what), if off { 84.0 } else { 42.0 })
     py = a.below_messages(px - wide * 0.5, wide, if off { 42.0 } else { 22.0 }, py)
+    // Never on one of the thumb's buttons: it steps towards the middle until it is clear, and when that is far from the thing its arrow says the way.
+    let clear = if a.ui.dev == .Touch { a.off_buttons(px, py, wide) } else { px }
+    if (clear - px).abs() > 40.0 { off = true }
+    px = clear
     if off {
         let l = sim.maxf(((x - px) * (x - px) + (y - py) * (y - py)).sqrt(), 1.0)
         a.ui.dart(px + (x - px) / l * 29.0, py + (y - py) / l * 29.0, 10.0, sim.PI - ((x - px) / l).atan2((y - py) / l), ink, al)
@@ -305,6 +309,17 @@ priv fn App.lead(mut a: App, at: sim.P2, ink: u32, say: str, what: str, share: f
     if share < 1.0 { a.ui.arc(px, py, 19.0, 3.0, 0.0, share, ink, al) }
     a.ui.label(HEAD, if say.len() > 3 { 12.0 } else { 15.0 }, px, py, say, CREAM, al, .Mid)
     a.ui.label(BODY, 13.0, px, py + 30.0, what, CREAM, 0.9 * al, .Mid)
+}
+
+/// Where a round sign with a word under it can stand at this height without touching a thumb's button, from `x` towards the middle.
+priv fn App.off_buttons(a: App, x: f32, y: f32, wide: f32) -> f32 {
+    let (at, step): (f32, f32) = (x, if x > a.ui.w * 0.5 { -4.0 } else { 4.0 })
+    for _k in 0..60u32 {
+        let l = at - wide * 0.5
+        if !a.on_button(l, y - 13.0, wide) && !a.on_button(l, y + 13.0, wide) && !a.on_button(l, y + 30.0, wide) { return at }
+        at += step
+    }
+    x
 }
 
 /// The cups drunk, under the wind, where the load would be: nothing weighs anything here.
