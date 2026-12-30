@@ -252,7 +252,7 @@ export class Sound {
     this.hiss(o, 'bandpass', 5200 * j, 1500 * j, 5, 0.12, 1.5, 0.002, 0.006); this.tone(o, 'sine', 3300 * j, 1250 * j, 0.11, 0.13, 0.002, 0.005);
     this.hiss(air, 'bandpass', 1700 * j, 420 * j, 1.1, 0.2, 0.9, 0.012, 0.045); this.hiss(gone, 'bandpass', 900 * j, 260 * j, 0.9, 0.24, 0.85, 0.07, 0.05);
   }
-  impact(v, p, a) { if (a) { this.thock(v, p, a - 1); return; } const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
+  impact(v, p, a) { if (a < 0) { this.hiss(this.out(v * 0.4, p, 0.12), 'lowpass', 700, 260, 0.8, 0.09, 0.9); return; } if (a) { this.thock(v, p, a - 1); return; } const o = this.out(v * 0.5, p, 0.1); this.hiss(o, 'bandpass', rnd(900, 2200), 500, 1.2, 0.08, 0.8); this.tone(o, 'triangle', rnd(300, 520), 120, 0.05, 0.4); }
   hit(v, p) { const o = this.out(v * 0.7, p); this.hiss(o, 'lowpass', 1400, 300, 0.8, 0.07, 0.8); this.tone(o, 'sine', 230, 80, 0.08, 0.8); }
   /** Your shot landed: a thin, bright tick, sharp at the front and gone at once. A critical hit ticks twice, the second one higher. */
   marker(v, p, a) {

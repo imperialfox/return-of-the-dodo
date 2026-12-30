@@ -163,7 +163,7 @@ pub fn Reel.write(mut r: Reel, w: Intent, orders: [Order], mut out: Vec<u32>) {
         | flag(w.heal, 8) | flag(w.ammo, 9) | flag(w.pot, 10) | flag(w.toss, 11) | (w.slot + 1).to_u32() << 12
     for i in 0..5u64 { if now[i].to_bits() != was[i].to_bits() { head |= 1u32 << (14 + i.to_u32()) } }
     let n = if orders.len() < 255 { orders.len() } else { 255u64 }
-    out.push(head | n.to_u32() << 19)
+    out.push(head | n.to_u32() << 19 | flag(w.open, 31))
     for i in 0..5u64 { if now[i].to_bits() != was[i].to_bits() { out.push(now[i].to_bits()) } }
     for k in 0..n { out.push(orders[k].word()) }
     r.last = w
@@ -173,7 +173,7 @@ pub fn Reel.write(mut r: Reel, w: Intent, orders: [Order], mut out: Vec<u32>) {
 pub fn Reel.read(mut r: Reel, words: [u32], mut at: u64) -> Option<Turn> {
     if at >= words.len() { return .None }
     let f = words[at]
-    let n = (f >> 19).to_u64()
+    let n = ((f >> 19) & 4095).to_u64()
     let more = n
     for i in 0..5u32 { if (f >> (14 + i)) & 1 == 1 { more += 1 } }
     if n > 255 || at + 1 + more > words.len() { return .None }
@@ -186,6 +186,7 @@ pub fn Reel.read(mut r: Reel, words: [u32], mut at: u64) -> Option<Turn> {
     w.ax = v[2]
     w.az = v[3]
     w.assist = v[4]
+    w.open = f >> 31 != 0
     w.aim = f & 1 != 0
     w.fire = f & 2 != 0
     w.sprint = f & 4 != 0

@@ -17,14 +17,33 @@ pub struct Aim {
     /// Up to this many metres the ring of a shot grows in step with the distance. Beyond, by this power of it: 1 is still in step, 0 is no further growth.
     pub near: f32
     pub curve: f32
+    /// Whether a shot goes only about as far as it was aimed. Nothing: it flies as far as the gun can send it, wherever the crosshair is.
+    pub depth: Option<Depth>
 }
 
-pub const AIM: Aim = Aim { hip: 0.8, ads: 0.8, walk: 1.0, drift: 1.0, jump: 1.0, settle: 1.0, near: 6.0, curve: 0.6 }
+/// How far a shot goes for where it was aimed. Too short and it is in the ground before it gets there; about far enough is enough.
+@derive(Copy, Eq, std.Json)
+pub struct Depth {
+    /// It carries on this many metres past the aim, and this share of the distance besides, as far things are harder to judge.
+    pub past: f32
+    pub more: f32
+    /// It always goes this far, so that whoever is right in front of the dodo is not missed for want of looking up.
+    pub least: f32
+}
+
+/// What the tuning area begins with.
+pub const DEPTH: Depth = Depth { past: 1.0, more: 0.1, least: 3.0 }
+
+/// How far a shot aimed `d` metres off goes.
+pub fn Depth.reach(q: Depth, d: f32) -> f32 { maxf(d * (1.0 + q.more) + q.past, q.least) }
+
+pub const AIM: Aim = Aim { hip: 0.8, ads: 0.8, walk: 1.0, drift: 1.0, jump: 1.0, settle: 1.0, near: 6.0, curve: 0.6, depth: .None }
 
 /// What is left of the angle of a shot aimed `d` metres off, so that its ring grows as above.
 pub fn Aim.far(q: Aim, d: f32) -> f32 { if d <= q.near { 1.0 } else { ((q.curve - 1.0) * (d / q.near).ln()).exp() } }
 
 /// Every number inside what the sliders can ask for.
 pub fn Aim.sound(q: Aim) -> Aim {
-    Aim { hip: clampf(q.hip, 0.0, 3.0), ads: clampf(q.ads, 0.0, 3.0), walk: clampf(q.walk, 0.0, 3.0), drift: clampf(q.drift, 0.0, 3.0), jump: clampf(q.jump, 0.0, 3.0), settle: clampf(q.settle, 0.2, 3.0), near: clampf(q.near, 1.0, 40.0), curve: clampf(q.curve, 0.0, 1.5) }
+    Aim { hip: clampf(q.hip, 0.0, 3.0), ads: clampf(q.ads, 0.0, 3.0), walk: clampf(q.walk, 0.0, 3.0), drift: clampf(q.drift, 0.0, 3.0), jump: clampf(q.jump, 0.0, 3.0), settle: clampf(q.settle, 0.2, 3.0), near: clampf(q.near, 1.0, 40.0), curve: clampf(q.curve, 0.0, 1.5),
+        depth: match q.depth { .Some(k) => .Some(Depth { past: clampf(k.past, 0.0, 20.0), more: clampf(k.more, 0.0, 2.0), least: clampf(k.least, 0.6, 30.0) }), .None => .None } }
 }

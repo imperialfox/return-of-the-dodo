@@ -585,3 +585,42 @@ test "a clerk whose eye is caught on the way back is still wary at its post, not
     while k < 1800 && !s.mobs[0].on_edge() { s.tick(idle_intent()); k += 1 }
     assert s.mobs[0].on_edge() && dist(s.mobs[0].x, s.mobs[0].z, s.mobs[0].hx, s.mobs[0].hz) < 1.6
 }
+
+test "a clerk in a fight loses a dodo that goes into tall cane, and only finds it from close by" {
+    let .Some(s) = Sim.trial("tall-grass", 7919, 1) else { assert false; return }
+    assert s.mobs.len() == 2 && !s.in_thick() && s.world.in_cane(15.0, 8.0)
+    for _i in 0..12u32 { s.tick(idle_intent()) }
+    assert s.outlook(0).0 > 10.0
+    s.me.x = 15.0
+    s.me.z = 8.0
+    s.me.vx = 0.0
+    s.me.vz = 0.0
+    s.me.loud = 0.0
+    s.mobs[0].sees = false
+    assert s.in_thick() && s.outlook(0).0 <= THICK_STILL
+    // Moving is worse, running worst, and a shot gives it all away.
+    s.me.vz = 3.0
+    assert s.outlook(0).0 > THICK_STILL && s.outlook(0).0 <= THICK_WALK
+    s.me.sprint = true
+    assert s.thicket() == THICK_RUN
+    s.me.loud = 40.0
+    assert !s.in_thick() && s.outlook(0).0 > THICK_RUN
+}
+
+test "whoever runs into the cane and turns off is lost, and whoever stands outside is not" {
+    let (hid, open) = (0u32, 0u32)
+    for seed in 1..9u64 {
+        for cane in [true, false] {
+            let .Some(s) = Sim.trial("tall-grass", seed * 7919, 1) else { assert false; return }
+            for _t in 0..1500u32 {
+                let w = idle_intent()
+                if cane && s.me.z < 5.0 { w.mz = 1.0; w.sprint = true } else if cane && s.me.x > 9.0 { w.mx = -1.0; w.sneak = true; if s.me.z < 14.0 { w.mz = 1.0 } }
+                s.tick(w)
+            }
+            let lost = true
+            for m in s.mobs { if m.mood == .Combat { lost = false } }
+            if lost { if cane { hid += 1 } else { open += 1 } }
+        }
+    }
+    assert hid >= 5 && open <= 2
+}
