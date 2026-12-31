@@ -17,8 +17,10 @@
 - `clang` and `wasm-ld` 18 for the web target. Node 22 and Playwright for browser tests.
 
 ## Which tests
-Tests cost everyone time, so run what the change needs and no more. Every game change: `scripts/build.sh` and `blood test`, then `node scripts/test.mjs`, which runs only the browser suites that cover the files touched (`--plan` shows them first, `--also horde` adds one).
-- With a pull request open, GitHub's machines run that same choice. Leave it to them and don't repeat it here.
+Tests cost everyone time, so run what the change needs and no more. Every game change: `scripts/build.sh` and the rule tests of what you are working on (`blood test game/sim -k sneak`), then open the pull request.
+- With a pull request open, GitHub's machines run every rule test and browser suite the change can reach. Leave it to them: don't run the whole of `blood test` or the same suites here as well. Without a pull request, `node scripts/test.mjs --rules` and `node scripts/test.mjs` make the same choice here (`--plan` shows it first, `--also horde` adds a suite).
+- Only colours changed in `game/app` or `game/art` (Ivan, 2026-12-31): the script sees that by itself and runs the screens' rule tests, one trip and any suite that measures colours. No test can say whether a colour looks right, so take one picture of where it shows, look at it and put it in the pull request. Moving or resizing something is not a colour change and gets the usual tests.
+- A change to the screens, the models, the page or the Ship's Log skips the rule tests of `game/sim`, which cannot use any of them. A change to `game/words` does not: the rules read it
 - After a failure, `node scripts/test.mjs --failed`. Don't rerun what passed when nothing it covers has changed.
 - The full set runs once, on the joined game, before a page update: put the label `full` on that pull request. Nowhere else. Once that run has started, later features wait for the next update.
 - A pull request taken into a joining one gets the label `joined`: its own run stops, because the joined game's run covers it. GitHub lends 20 machines in all, so every run that isn't needed holds up the update.

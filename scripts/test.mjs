@@ -4,7 +4,9 @@
 //   --since REF   compare with something else            --failed      only what failed last time
 //   --files a,b   as if these files had changed          --pictures    draw every picture, not two a page
 //   --also a,b    add suites by name                     --runs 'a;b'  exactly these, as --matrix shares them out over several machines
-// Needs scripts/build.sh first. It starts its own server if none answers on 8099. Rule tests are separate: blood test
+//   --rules       the rule tests (blood test) the change needs; with --plan, says which; --lots shares them out over machines, --lot 2/3 runs one share
+//   --colours     says yes if only colours changed on screens and models
+// Needs scripts/build.sh first, except --rules. It starts its own server if none answers on 8099.
 import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url';
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..'); process.chdir(root);
 const argv = process.argv.slice(2), has = (n) => argv.includes(`--${n}`), opt = (n) => { const i = argv.indexOf(`--${n}`); return i < 0 ? null : argv[i + 1]; };
@@ -69,6 +71,28 @@ const RULES = [
 /** Nothing on the page comes from these, or the rule tests cover them. */
 const IDLE = /\.md$|^research\/|^game\/bots\/|_tests\.blood$|^scripts\/(robots|cut-music|wiki)|^tests\/(spots|look|cost|site)|^\.gitignore$|^wiki\/(facts\.json|words\.txt)$|^(web|game)\/[^/]*\.(png|webmanifest)$|^web\/(icons\/|manifest)|^site\/|^wrangler\.jsonc$|^workspace\.blood$/;
 
+/**
+ * Whether nothing but colours changed: numbers such as 0xf0b13e, or the names of the shared ones in kit.blood. Read from the text itself, so that nobody has to judge what is small.
+ * A number used as a mask or shifted is no colour, and stays as it is. Anything else that differs, a new file or one that went, means no.
+ */
+const NAMED = [...fs.readFileSync('game/app/kit.blood', 'utf8').matchAll(/^pub const (\w+): u32 = 0x[0-9a-f]{6}$/gmi)].map((m) => m[1]);
+const bare = (text) => text.replace(/(?<![&|^]\s*)\b0x[0-9a-f]{6}\b(?!\s*(?:[&|^]|<<|>>))/gi, 'COLOUR').replace(new RegExp(`(?<![.\\w]|const )(?:${NAMED.join('|')})\\b`, 'g'), 'COLOUR');
+const coloursOnly = (files, base) => {
+  const real = files.filter((f) => !IDLE.test(f)); if (!base || !real.length) return false;
+  return real.every((f) => { if (!/^game\/(app|art)\/\w+\.blood$/.test(f) || !fs.existsSync(f)) return false; try { return bare(execFileSync('git', ['show', `${base}:${f}`], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 1e8 })) === bare(fs.readFileSync(f, 'utf8')); } catch { return false; } });
+};
+/** Suites that measure the colours of a picture: a change of colours still needs those that cover it. */
+const SEES = ['colour', 'edge', 'faults', 'graphics', 'paint', 'weather'];
+
+/** The rule tests, by file, and roughly how many seconds the long ones take. A file not named here takes about one. */
+const SLOW = { shift: 80, fault: 30, robots: 14, party: 18, sim: 18, gentle: 14, brain: 18, ways: 9, chores: 9, trial: 9, ship: 8, rising: 8, bots: 14, horde: 6, paths: 6, finds: 6, cartographer: 6, line: 9, paint: 6 };
+const ruleFiles = (files) => {
+  // app uses art and everything under it; sim, words and pilot use neither. So a change to the screens or the models cannot reach the rules of the game.
+  const near = files.every((f) => IDLE.test(f) && !/^game\/(sim|words|pilot|bots)\/|^workspace/.test(f) || /^(wiki|tests|web)\//.test(f) || /^game\/(app|art)\//.test(f)), art = files.some((f) => /^game\/art\//.test(f));
+  const dirs = !near ? ['sim', 'words', 'pilot', 'bots', 'art', 'app'] : art ? ['art', 'app'] : ['app'];
+  return dirs.flatMap((d) => fs.readdirSync(`game/${d}`).filter((f) => f.endsWith('.blood')).map((f) => `game/${d}/${f}`)).map((f) => ({ f, tests: (fs.readFileSync(f, 'utf8').match(/^\s*test "/gm) || []).length })).filter((q) => q.tests);
+};
+
 /** What to run: { 'raid mouse': why }. */
 const choose = (files) => {
   const picked = new Map(), add = (name, ways, why) => { for (const w of ways) { const k = `${name} ${w}`.trim(); if (!picked.has(k)) picked.set(k, why); } };
@@ -88,16 +112,40 @@ const choose = (files) => {
   return picked;
 };
 const git = (...a) => execFileSync('git', a, { encoding: 'utf8' }).split('\n').filter(Boolean);
-const changed = (since) => { const base = git('merge-base', since, 'HEAD')[0]; return [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])]; };
+const fork = () => git('merge-base', opt('since') || 'origin/main', 'HEAD')[0];
+const changed = (base) => [...new Set([...git('diff', '--name-only', base), ...git('ls-files', '--others', '--exclude-standard')])];
 
 const lost = Object.keys(S).filter((n) => !fs.existsSync(`tests/${n}.${S[n].ext || 'cjs'}`)), stray = fs.readdirSync('tests').filter((f) => /\.[cm]js$/.test(f) && !['driver.cjs', 'spots.cjs', 'cost.cjs', 'site.cjs'].includes(f) && !S[f.split('.')[0]]);
 if (lost.length || stray.length) { console.error(`The list of suites in scripts/test.mjs is out of step with tests/: ${[...lost.map((n) => `${n} is gone`), ...stray.map((f) => `${f} is not listed`)].join(', ')}`); process.exit(2); }
 
+const base = opt('files') || opt('runs') || has('failed') || has('full') ? null : fork(), files = opt('files') ? opt('files').split(',') : base ? changed(base) : [], tint = coloursOnly(files, base);
+if (has('colours')) { console.log(tint ? 'yes' : 'no'); process.exit(0); }
+if (has('rules')) {
+  const all = ruleFiles(has('full') ? ['game/sim'] : files), dirs = [...new Set(all.map((q) => q.f.split('/')[1]))].join(', '), n = all.reduce((a, q) => a + q.tests, 0);
+  if (!has('lots')) console.log(`${n} rule tests: ${dirs}`); if (has('plan')) process.exit(0);
+  const weight = (q) => SLOW[path.basename(q.f, '.blood').replace(/_tests$/, '')] || 0.8, load = all.reduce((a, q) => a + weight(q), 0), [mine, of] = (opt('lot') || '0/0').split('/').map(Number);
+  // One run of blood test keeps a whole machine busy, so more of them on one machine gain nothing: GitHub gets one lot a machine.
+  const lots = Array.from({ length: of || Math.max(1, Math.min(3, Math.ceil(load / 120))) }, () => ({ s: 0, qs: [] }));
+  for (const q of all.sort((a, b) => weight(b) - weight(a))) { const l = lots.reduce((a, c) => (c.s < a.s ? c : a)); l.qs.push(q); l.s += weight(q); }
+  if (has('lots')) { console.log(JSON.stringify(lots.map((_, i) => `${i + 1}/${lots.length}`))); process.exit(0); }
+  if (mine > lots.length || of && !mine) { console.error('No such lot.'); process.exit(2); }
+  const began = Date.now(), ok = await Promise.all(lots.filter((l, i) => l.qs.length && (!mine || i === mine - 1)).map((l) => new Promise((done) => {
+    const c = spawn('blood', ['test', ...l.qs.map((q) => q.f)]); let said = ''; c.stdout.on('data', (d) => { said += d; }); c.stderr.on('data', (d) => { said += d; });
+    c.on('error', (e) => { console.log(`FAIL  ${e.message}`); done(false); });
+    c.on('close', (code) => {
+      // Every test in these files must have passed, now or in an earlier run of the same code: a lot that quietly ran fewer has not.
+      const want = l.qs.reduce((a, q) => a + q.tests, 0), ran = +(/ passed=(\d+)/.exec(said) || [0, 0])[1], good = code === 0 && ran >= want;
+      console.log(`${good ? 'ok  ' : 'FAIL'}  ${ran} of ${want} rule tests in ${l.qs.length} files  ${Math.round((Date.now() - began) / 1000)} s`); if (!good) console.log(said.split('\n').slice(-60).join('\n')); done(good);
+    });
+  })));
+  process.exit(ok.every(Boolean) ? 0 : 1);
+}
 const memo = 'tests/out/failed.txt'; let picked;
 if (has('failed')) picked = new Map((fs.existsSync(memo) ? fs.readFileSync(memo, 'utf8').split('\n').filter(Boolean) : []).map((k) => [k, 'failed last time']));
 else if (opt('runs')) picked = new Map(opt('runs').split(';').map((k) => [k, 'asked for']));
 else if (has('full')) picked = new Map(Object.entries(S).flatMap(([n, q]) => q.ways.map((w) => [`${n} ${w}`.trim(), 'full set'])));
-else picked = choose(opt('files') ? opt('files').split(',') : changed(opt('since') || 'origin/main'));
+else picked = choose(files);
+if (tint) { for (const k of [...picked.keys()]) if (k !== 'raid mouse' && !SEES.includes(k.split(' ')[0])) picked.delete(k); picked.set('raid mouse', 'only colours changed: one trip, and look at a picture of it yourself'); }
 for (const n of (opt('also') || '').split(',').filter(Boolean)) { const [a, ...w] = n.trim().split(' '); if (!S[a]) { console.error(`There is no suite called ${a}.`); process.exit(2); } for (const v of w.length ? [w.join(' ')] : S[a].ways) picked.set(`${a} ${v}`.trim(), 'asked for'); }
 
 // GitHub lends 20 machines in all, so a pull request takes a few and leaves room for the full set, which holds up a page update.

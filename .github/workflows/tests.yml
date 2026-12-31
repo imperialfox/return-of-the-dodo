@@ -29,6 +29,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       looks: ${{ steps.plan.outputs.looks }}
+      lots: ${{ steps.plan.outputs.lots }}
     steps:
       - uses: actions/checkout@v4
         with: { fetch-depth: 0 }
@@ -47,7 +48,11 @@ jobs:
           # In a step of its own, or a list that cannot be made would go unnoticed and no browser suite would start.
           matrix=$(node scripts/test.mjs $args --matrix)
           echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "looks=$(git diff --name-only origin/main...HEAD -- game/art web/gl.js web/shaders.js tests/cost.cjs | grep -v _tests | head -1)" >> "$GITHUB_OUTPUT"
+          node scripts/test.mjs $args --rules --plan | tee -a "$GITHUB_STEP_SUMMARY"
+          lots=$(node scripts/test.mjs $args --rules --lots)
+          echo "lots=$lots" >> "$GITHUB_OUTPUT"
+          # New colours on the same shapes cost nothing to draw.
+          [ "$(node scripts/test.mjs $args --colours)" = yes ] || echo "looks=$(git diff --name-only origin/main...HEAD -- game/art web/gl.js web/shaders.js tests/cost.cjs | grep -v _tests | head -1)" >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v4
         id: blood
         with: { path: ~/.local/blood, key: 'blood-${{ env.BLOOD }}' }
@@ -64,14 +69,26 @@ jobs:
         with: { name: dist, path: dist, retention-days: 3 }
   rules:
     needs: build
+    strategy:
+      fail-fast: false
+      matrix:
+        lot: ${{ fromJson(needs.build.outputs.lots) }}
+    name: rules ${{ matrix.lot }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    env:
+      FULL: ${{ contains(github.event.pull_request.labels.*.name, 'full') || inputs.full }}
     steps:
       - uses: actions/checkout@v4
+        with: { fetch-depth: 0 }
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
       - uses: actions/cache/restore@v4
         with: { path: ~/.local/blood, key: 'blood-${{ env.BLOOD }}', fail-on-cache-miss: true }
-      - run: PATH="$HOME/.local/blood:$PATH" blood test | tail -40
-        shell: bash
+      # Only the rule tests the change can reach, on up to three machines (scripts/test.mjs).
+      - run: |
+          if [ "$FULL" = true ]; then args=--full; else args="--since origin/main"; fi
+          PATH="$HOME/.local/blood:$PATH" node scripts/test.mjs $args --rules --lot ${{ matrix.lot }}
   browser:
     needs: build
     if: ${{ needs.build.outputs.matrix != '[]' }}
