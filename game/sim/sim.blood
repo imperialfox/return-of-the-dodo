@@ -487,9 +487,13 @@ pub fn Sim.search_tick(mut s: Sim, dt: f32) {
 
 /// How far a dodo reaches for something to open, in metres.
 priv const NEAR_HAND: f32 = 1.75
+/// How much nearer the one it faces counts, and how much further one behind its back, when there are several.
+priv const FACED: f32 = 0.3
+/// How much further one counts that was gone through and left as it is, as long as it is shut.
+priv const LEFT_BE: f32 = 0.8
 
 /// Searched to the last place, with nothing in any of them?
-priv fn Cache.stripped(c: Cache) -> bool { c.known.to_u64() >= c.items.len() && c.items.all({ it => it.id == 0 }) }
+pub fn Cache.stripped(c: Cache) -> bool { c.known.to_u64() >= c.items.len() && c.items.all({ it => it.id == 0 }) }
 
 pub fn Sim.find_focus(mut s: Sim) {
     s.focus = .None
@@ -500,10 +504,12 @@ pub fn Sim.find_focus(mut s: Sim) {
     for i in 0..s.caches.len() {
         let dx = s.caches[i].x - s.me.x
         let dz = s.caches[i].z - s.me.z
-        let d = (dx * dx + dz * dz).sqrt() - (if d_front(look, dx, dz) { 0.25 } else { 0.0 })
+        let l = (dx * dx + dz * dz).sqrt()
+        let d = l - (if d_front(look, dx, dz) { 0.25 } else { 0.0 })
         if d >= NEAR_HAND { continue }
-        // What was gone through to the last and is empty gives way to any other in reach.
-        let turn = d + (if s.caches[i].stripped() { NEAR_HAND } else { 0.0 })
+        // Of several in reach it is the one the dodo looks at, unless another is a good deal nearer. One right underfoot is on no side.
+        // What was gone through to the last and is empty gives way to any other, and what was left with something in it to one not much further off.
+        let turn = l - (look.x * dx + look.z * dz) / maxf(l, 0.5) * FACED + (if s.caches[i].stripped() { NEAR_HAND * 2.0 } else if s.caches[i].known.to_u64() >= s.caches[i].items.len() && s.open != i.to_i32() { LEFT_BE } else { 0.0 })
         if turn < first && s.world.reaches(s.me.x, s.me.z, s.caches[i].x, s.caches[i].z) { first = turn; best = d; s.focus = .Cache; s.focus_i = i }
     }
     for i in 0..s.world.stations.len() {

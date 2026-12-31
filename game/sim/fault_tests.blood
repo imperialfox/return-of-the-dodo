@@ -1105,8 +1105,9 @@ test "a body with nothing left on it does not hide the strongbox behind it" {
     s.me.z = 5.0
     s.find_focus()
     assert s.focus == .Cache && s.focus_i.to_i64() == box
-    // With something still on it, whichever is nearer comes first, as ever.
+    // Not gone through yet, whichever is nearer comes first, as ever.
     s.caches[last].items[0] = item(A_HEAVY, 3)
+    s.caches[last].known = 0
     s.find_focus()
     assert s.focus == .Cache && s.focus_i == last
     // And alone it can still be opened, to put things in.
@@ -1114,4 +1115,46 @@ test "a body with nothing left on it does not hide the strongbox behind it" {
     s.caches[box.to_u64()].x = 90.0
     s.find_focus()
     assert s.focus == .Cache && s.focus_i == last
+}
+
+/// A strongbox and a body beside the dodo, each this far from it, and which of the two the button is for.
+priv fn button_for(box: P2, body: P2, yaw: f32, known: u32, open: bool) -> u64 {
+    let s = Sim.new(7)
+    s.deploy(7)
+    s.mobs.clear()
+    s.world = lab()
+    s.world.solids.clear()
+    s.world.buildings.clear()
+    s.world.stations.clear()
+    s.world.index()
+    s.caches.clear()
+    s.me.x = 0.0
+    s.me.z = 0.0
+    s.me.yaw = yaw
+    s.caches.push(Cache { kind: 3, x: box.x, z: box.z, yaw: 0.0, items: bag(8), known: 0, search: 0.0, breed: 0 })
+    s.caches.push(Cache { kind: 7, x: body.x, z: body.z, yaw: 0.0, items: bag(8), known, search: 0.0, breed: PUT_DOWN })
+    for i in 0..2u64 { s.caches[i].items[0] = item(A_HEAVY, 3) }
+    if open { s.open = 1 }
+    s.find_focus()
+    assert s.focus == .Cache
+    s.focus_i
+}
+
+test "the button is for the strongbox the dodo faces, not for a body behind it" {
+    // As a robot stood in the Sawmill and in the Treasure Hold: looking at the box, with the body nearer behind it and to its side.
+    let (box, behind) = (p2(0.81, -0.92), p2(-0.79, 0.18))
+    assert button_for(box, behind, box.x.atan2(box.z), 0, false) == 0
+    assert button_for(p2(0.33, -1.17), p2(0.93, 0.25), (0.33f32).atan2(-1.17), 0, false) == 0
+    // Turned to the body, it is for the body.
+    assert button_for(box, behind, behind.x.atan2(behind.z), 0, false) == 1
+}
+
+test "a body that was gone through and left gives way to a strongbox nobody has opened" {
+    // The body lies between the two.
+    let (box, body) = (p2(0.03, -1.52), p2(0.33, -0.81))
+    let yaw = box.x.atan2(box.z)
+    assert button_for(box, body, yaw, 0, false) == 1
+    assert button_for(box, body, yaw, 8, false) == 0
+    // While it is open the button still shuts it.
+    assert button_for(box, body, yaw, 8, true) == 1
 }

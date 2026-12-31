@@ -775,6 +775,8 @@ priv fn Brain.pursue(mut b: Brain, mut s: sim.Sim, mut w: sim.Intent, go: Goal, 
         }
         return
     }
+    // Scrap and change are picked up by walking over them, so a pile can be empty by the time it is reached.
+    if go.what == .Cache && s.caches[go.i].stripped() { b.drop_goal(); return }
     let mine = go.what == .Cache && s.focus == .Cache && s.focus_i == go.i || go.what == .Door && s.focus == .Door && s.focus_i == go.i
     if mine {
         b.wait += 1
@@ -798,6 +800,14 @@ priv fn Brain.pursue(mut b: Brain, mut s: sim.Sim, mut w: sim.Intent, go: Goal, 
         w.ax = go.x
         w.az = go.z
         if d > 0.12 { b.steer(s, mut w, go.x, go.z) }
+        // A body nobody has been through lies nearer: like a person, take what the button offers first and come back.
+        if b.wait == 60 && go.what == .Cache && s.focus == .Cache && !b.done[s.focus_i] {
+            let c = s.caches[s.focus_i]
+            b.goal = .Some(Goal { what: .Cache, i: s.focus_i, x: c.x, z: c.z })
+            b.path.clear()
+            b.wait = 0
+            return
+        }
         if b.wait > 120 { b.snag(if s.focus == .None { "out of reach" } else { "hidden by another" }, s, go.x, go.z); b.drop_goal() }
         return
     }
