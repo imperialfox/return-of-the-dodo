@@ -1,13 +1,21 @@
 /// Finding a page by asking for it in ordinary words. No model and no network: words are cut to their stems, other words
-/// for the same thing come from wiki/words.txt, near misses in spelling are forgiven, and rare words count for more.
+/// and phrases for the same thing come from wiki/words.txt, and rare words count for more than common ones.
+/// People also type in a hurry, on glass, and by ear. So a word nobody here knows is taken for the nearest one that looks
+/// or sounds like it, words run together are taken apart, and words torn apart are put together.
 namespace app
 
 /// Something the search can answer with: a page, a heading on it, or one row of a table.
-pub struct Entry { pub line: u64, pub page: u64, pub title: str, pub item: u32 }
+pub struct Entry { pub line: u64, pub page: u64, pub title: str, pub item: u32, named: Vec<u32> }
 
 /// A word in an entry, and how much finding it there is worth.
 @derive(Copy)
 priv struct Mark { word: u32, entry: u32, worth: f32 }
+
+/// A word as it is written, and the stem it stands for: what a misspelt word is held against.
+priv struct Form { raw: str, sound: str, letters: u32, word: u32, worth: f32 }
+
+/// Some words side by side that mean one thing, such as "speed cola".
+priv struct Phrase { said: str, words: u64, word: u32 }
 
 pub struct Index {
     pub entries: Vec<Entry>
@@ -16,16 +24,23 @@ pub struct Index {
     words: Vec<str>
     /// How many entries hold each word.
     spread: Vec<u32>
+    /// The most any entry makes of each word. Under 2 it is only ever said in passing.
+    best: Vec<f32>
     marks: Vec<Mark>
     /// Somebody else's word, and the page's own word for it.
     other: Vec<str>
     means: Vec<u32>
+    phrases: Vec<Phrase>
+    forms: Vec<Form>
 }
 
-pub fn blank_index() -> Index { Index { entries: [], pages: [], words: [], spread: [], marks: [], other: [], means: [] } }
+pub fn blank_index() -> Index { Index { entries: [], pages: [], words: [], spread: [], best: [], marks: [], other: [], means: [], phrases: [], forms: [] } }
 
-/// Words that say a question is being asked, not what it is about.
-priv const SMALL: str = " how do does did i im ive me my you your we the a an to of in on at is are was be been can could should would will what whats where wheres when which who why with for from it its this that these those and or if there some any about tell show please get more need want use don doesn t s m re ve ll "
+/// Words that say a question is being asked, not what it is about, and the ways they come out in a hurry.
+priv const SMALL: str = " how du doo do does did i im ive id me my you your youre u ur we us our the a an to of in on at is are am was were be been being can could cud should would will shall may might must what whats where wheres when whens which who whos whose why whys with for from it its this that thats these those and or but if so then than there theres here some any about as by has have had having tell show say please pls plz hey hi ok okay um uh just really very also too get got getting gets need needs want wants wanna gonna gotta use using don doesn didn isn aren t s m d re ve ll hw hwo hwat hoe wat waht wht whta whre wehre whare teh hte thsi dis dat da wut wats wots si fo ot adn nad cna yuo "
+
+/// Words that say a little. They help to choose between two answers and must not outvote the word that matters.
+priv const SLIGHT: str = " find go going goes back up over out off down long many much more most way ways thing things stuff someone something somebody anything everything everyone every all always keep keeps kind sort happen happens happened make made know now new again only even still inside outside other another one two first last big little good great lot cant cannot wont dont doesnt didnt isnt arent no not nothing game dodo play playing take put turn change look looks like let lets work works working mean means meant called call supposed idea possible able allowed time times after before while during people person guy guys left right near around through into onto screen "
 
 /// A letter without its accent and in lower case, or 0 when it is not part of a word.
 priv fn letter_of(c: u32) -> u8 {
@@ -60,6 +75,15 @@ priv fn stem(mut w: Vec<u8>) {
 /// The words of a text, cut to their stems. `small` keeps the small ones too.
 pub fn words_of(s: str, small: bool) -> Vec<str> {
     let out: Vec<str> = []
+    for w in whole_words(s, small) { out.push(stem_of(w)) }
+    move out
+}
+
+pub fn stem_of(w: str) -> str { let v: Vec<u8> = []; for i in 0..w.len() { v.push(w.byte(i)) }; stem(mut v); std.text.from_utf8_lossy(v) }
+
+/// The words of a text as they stand, in small letters without accents.
+priv fn whole_words(s: str, small: bool) -> Vec<str> {
+    let out: Vec<str> = []
     let w: Vec<u8> = []
     for i in 0..=s.len() {
         let c = if i < s.len() { code_at(s, i) } else { 32 }
@@ -69,14 +93,52 @@ pub fn words_of(s: str, small: bool) -> Vec<str> {
         if l != 0 { w.push(l); continue }
         if w.len() == 0 { continue }
         let whole: str = std.text.from_utf8_lossy(w)
-        if small || !SMALL.contains(" $whole ") {
-            stem(mut w)
-            out.push(std.text.from_utf8_lossy(w))
-        }
+        if small || !SMALL.contains(" $whole ") { out.push(whole.clone()) }
         w.clear()
     }
     move out
 }
+
+/// Roughly how a word sounds, so that siclone is cyclone and heel is heal: one sign for each sound, and vowels all alike.
+pub fn sound(s: str) -> str {
+    let out: Vec<u8> = []
+    let n = s.len()
+    let i: u64 = 0
+    while i < n {
+        let c = s.byte(i)
+        let next: u8 = if i + 1 < n { s.byte(i + 1) } else { 0 }
+        let step: u64 = 1
+        let l: u8 = c
+        if vowel(c) { l = 'a' }
+        else if c == 'p' && next == 'h' { l = 'f'; step = 2 }
+        else if c == 'g' && next == 'h' { l = 0; step = 2 }
+        else if c == 'c' && (next == 'e' || next == 'i' || next == 'y') { l = 's' }
+        else if (c == 'c' || c == 's') && next == 'h' { l = 'j'; step = 2 }
+        // The end of vibration.
+        else if (c == 't' || c == 's' || c == 'c') && next == 'i' && i + 2 < n && s.byte(i + 2) == 'o' { l = 'j' }
+        else if c == 'd' && next == 'g' || c == 't' && next == 'c' { l = 0 }
+        else if c == 'g' && (next == 'e' || next == 'i' || next == 'y') { l = 'j' }
+        else if c == 'c' || c == 'q' { l = 'k'; if next == 'u' && c == 'q' { step = 2 } }
+        else if c == 'z' || c == 'x' { l = 's' }
+        else if c == 'k' && next == 'n' && i == 0 { l = 0 }
+        else if c == 'w' && next == 'r' && i == 0 { l = 0 }
+        else if c == 'h' && i > 0 || c == 'w' && i > 0 { l = 0 }
+        if l != 0 && (out.len() == 0 || out[out.len() - 1] != l) { out.push(l) }
+        i += step
+    }
+    // A vowel at the end is mostly silent.
+    if out.len() > 2 && out[out.len() - 1] == 'a' { out.truncate(out.len() - 1) }
+    std.text.from_utf8_lossy(out)
+}
+
+/// Which letters a word has, one bit each. Two words far apart here are far apart, and that is quick to see.
+priv fn letters_in(s: str) -> u32 {
+    let m: u32 = 0
+    for i in 0..s.len() { let c = s.byte(i); m |= if c >= 'a' && c <= 'z' { 1u32 << (c - 'a').to_u32() } else { 1u32 << 26 } }
+    m
+}
+
+priv fn bits(m: u32) -> u32 { let n: u32 = 0; let k = m; while k != 0 { k &= k - 1; n += 1 }; n }
 
 /// Spelling mistakes between two words: letters missing, added, changed or swapped. Stops counting at 3.
 pub fn slips(a: str, b: str) -> u32 {
@@ -102,8 +164,8 @@ pub fn slips(a: str, b: str) -> u32 {
     if one[m] > 3 { 3 } else { one[m] }
 }
 
-/// How many slips a word of this length may have and still be itself.
-priv fn mercy(n: u64) -> u32 { if n < 4 { 0 } else if n < 7 { 1 } else { 2 } }
+/// How many slips a word of this length may have and still be itself. Half a slip is one that nobody would hear.
+priv fn mercy(n: u64) -> f32 { if n < 3 { 0.0 } else if n < 4 { 0.5 } else if n < 6 { 1.0 } else { 2.0 } }
 
 priv fn starts(s: str, with: str) -> bool {
     if with.len() > s.len() { return false }
@@ -131,13 +193,19 @@ priv fn Index.word(mut x: Index, mut at: std.Map<str, u32>, w: str) -> u32 {
     at.insert(w.clone(), k)
     x.words.push(w.clone())
     x.spread.push(0)
+    x.best.push(0.0)
     k
 }
 
+priv fn form_of(raw: str, word: u32, worth: f32) -> Form { Form { sound: sound(raw), letters: letters_in(raw), raw: raw.clone(), word, worth } }
+
 priv fn Index.add(mut x: Index, mut at: std.Map<str, u32>, text: str, worth: f32) {
     let e = x.entries.len().to_u32() - 1
-    for w in words_of(text, false) {
+    for raw in whole_words(text, false) {
+        let w = stem_of(raw)
         let k = x.word(mut at, w)
+        if worth > x.best[k.to_u64()] { x.best[k.to_u64()] = worth }
+        if raw.len() > 2 && at.lookup_str("=$raw") is .None { at.insert("=$raw", k); x.forms.push(form_of(raw, k, 1.0)) }
         // Once an entry is enough: saying a thing twice does not make it twice as true.
         let had = false
         let i = x.marks.len()
@@ -169,19 +237,19 @@ pub fn read_pages() -> Index {
         if c == '#' {
             x.pages.push(i)
             on = part(l, 1, 1)
-            x.entries.push(Entry { line: i, page: x.pages.len() - 1, title: on.clone(), item: 0 })
+            x.entries.push(Entry { line: i, page: x.pages.len() - 1, title: on.clone(), item: 0, named: [] })
             x.add(mut at, on, title_worth(on) - 0.5)
             x.add(mut at, part(l, 1, 2), 2.0)
             x.add(mut at, part(l, 1, 3), 3.5)
         } else if c == '=' {
             let t = part(l, 1, 0)
-            x.entries.push(Entry { line: i, page: x.pages.len() - 1, title: t.clone(), item: 0 })
+            x.entries.push(Entry { line: i, page: x.pages.len() - 1, title: t.clone(), item: 0, named: [] })
             x.add(mut at, t, title_worth(t))
             x.add(mut at, part(l, 1, 1), 5.0)
             x.add(mut at, on, 1.2)
         } else if c == '|' {
             let t = part(l, 1, 1)
-            x.entries.push(Entry { line: i, page: x.pages.len() - 1, title: t.clone(), item: number_in(part(l, 1, 0)) })
+            x.entries.push(Entry { line: i, page: x.pages.len() - 1, title: t.clone(), item: number_in(part(l, 1, 0)), named: [] })
             x.add(mut at, t, title_worth(t))
             x.add(mut at, part(l, 1, 2), 5.0)
             x.add(mut at, on, 1.2)
@@ -197,74 +265,243 @@ pub fn read_pages() -> Index {
             x.add(mut at, t, 1.0)
         }
     }
+    for i in 0..x.entries.len() { for w in words_of(x.entries[i].title, false) { if at.lookup_str(w) is .Some(k) { x.entries[i].named.push(k) } } }
     for i in 0..WORD_LINES {
         let l = WORDS[i]
+        let said = part(l, 0, 1)
         for to in words_of(part(l, 0, 0), true) {
             let .Some(k) = at.lookup_str(to) else { continue }
-            for from in words_of(part(l, 0, 1), true) { x.other.push(from.clone()); x.means.push(k) }
+            for one in said.split(" ") {
+                let from = words_of(one, true)
+                if from.len() == 0 { continue }
+                // Words_joined_like_this only mean something together.
+                if from.len() > 1 {
+                    x.phrases.push(Phrase { said: side_by_side(from), words: from.len(), word: k })
+                    // Its words can be misspelt too, but by themselves they are worth nothing.
+                    for w in one.split("_") { if w.len() > 3 && at.lookup_str("=$w") is .None { at.insert("=$w", 0); x.forms.push(form_of(w, 0, 0.0)) } }
+                    continue
+                }
+                x.other.push(from[0].clone())
+                x.means.push(k)
+                if one.len() > 2 { x.forms.push(form_of(one, k, 0.9)) }
+            }
         }
     }
     move x
 }
 
+/// How far a misspelt word is from one that exists: slips, less when the two sound alike, more when the word is only ever said in passing.
+priv fn Index.far(x: Index, q: Form, f: Form, most: f32) -> f32 {
+    let (a, b) = (q.raw.len(), f.raw.len())
+    if a > b + 2 || b > a + 2 { return 9.0 }
+    let alike = q.sound == f.sound
+    if !alike && bits(q.letters ^ f.letters) > 4 { return 9.0 }
+    let d = slips(q.raw, f.raw).to_f32()
+    if d >= 3.0 && !alike { return 9.0 }
+    if alike { d = if a > 4 && b > 4 { sim.minf(d * 0.5, 1.0) } else { d * 0.5 } }
+    if d > most { return 9.0 }
+    if q.raw.byte(0) != f.raw.byte(0) && !alike { d += 0.4 }
+    if f.worth > 0.0 && x.best[f.word.to_u64()] < 2.0 { d += 0.3 }
+    d
+}
+
+priv fn side_by_side(v: Vec<str>) -> str { let out: str = ""; for w in v { out = if out.len() == 0 { w.clone() } else { "$out $w" } }; move out }
+
+
+/// Whether some page has this stem in it.
+pub fn Index.on_a_page(x: Index, q: str) -> bool { for w in x.words { if w == q { return true } }; false }
+
+/// Whether anybody here uses this word.
+priv fn Index.knows(x: Index, q: str) -> bool {
+    for w in x.words { if w == q { return true } }
+    for w in x.other { if w == q { return true } }
+    false
+}
+
+/// Whether some phrase has this word in it.
+priv fn Index.phrased(x: Index, q: str) -> bool { for p in x.phrases { if " ${p.said} ".contains(" $q ") { return true } }; false }
+
+/// Whether this is a word, letter for letter. Three letters have to be worth something to somebody.
+priv fn Index.spelled(x: Index, w: str) -> bool {
+    for f in x.forms { if f.raw == w && f.worth > 0.0 { return w.len() > 3 || x.best[f.word.to_u64()] >= 2.0 } }
+    false
+}
+
+/// The nearest word to one that nobody here knows, and how far away it is.
+priv fn Index.nearest(x: Index, w: str) -> (str, f32) {
+    let me = form_of(w, 0, 1.0)
+    let best: f32 = 9.0
+    let most = mercy(w.len())
+    let who: i64 = -1
+    for i in 0..x.forms.len() { let d = x.far(me, x.forms[i], most); if d < best { best = d; who = i.to_i64() } }
+    (if who < 0 { w.clone() } else { x.forms[who.to_u64()].raw.clone() }, best)
+}
+
 /// What one asked word might mean: page words, each with how sure that is.
-priv fn Index.meanings(x: Index, q: str, last: bool) -> Vec<f32> {
+priv fn Index.meanings(x: Index, raw: str, last: bool) -> Vec<f32> {
     let out = Vec.filled<f32>(x.words.len(), 0.0)
+    let q = stem_of(raw)
     let exact = false
+    // Said here, but only in passing: digging in your heels. Whoever asks about it may well mean something else.
+    let passing = false
     for i in 0..x.words.len() {
-        if x.words[i] == q { out[i] = 1.0; exact = true }
+        if x.words[i] == q { out[i] = 1.0; exact = true; passing = x.best[i] < 2.0 }
         // Part of a longer word, such as quiet in quieter. While it is being typed the last word is always unfinished.
         else if q.len() >= (if last { 2u64 } else { 4 }) && starts(x.words[i], q) { out[i] = 0.45 + 0.4 * q.len().to_f32() / x.words[i].len().to_f32() }
     }
     for i in 0..x.other.len() {
         let k = x.means[i].to_u64()
-        if x.other[i] == q { exact = true; if out[k] < 0.75 { out[k] = 0.75 } }
+        if x.other[i] == q { exact = true; passing = false; if out[k] < 0.75 { out[k] = 0.75 } }
         else if last && q.len() >= 3 && starts(x.other[i], q) && out[k] < 0.4 { out[k] = 0.4 }
     }
-    for v in out { if v > 0.0 { exact = true } }
-    if exact { return move out }
-    // Nobody here has heard of it, so perhaps it was spelled in a hurry.
-    let best = mercy(q.len())
-    if best == 0 { return move out }
-    for w in x.words { let d = slips(q, w); if d < best && w.len() > 2 { best = d } }
-    for w in x.other { let d = slips(q, w); if d < best && w.len() > 2 { best = d } }
-    let sure = 0.8 - 0.2 * best.to_f32()
-    for i in 0..x.words.len() { if x.words[i].len() > 2 && slips(q, x.words[i]) == best { out[i] = sure } }
-    for i in 0..x.other.len() { let k = x.means[i].to_u64(); if x.other[i].len() > 2 && slips(q, x.other[i]) == best && out[k] < sure * 0.8 { out[k] = sure * 0.8 } }
+    if exact && !passing { return move out }
+    // The beginning of a word is only half an answer: sel may be selfie, and may be sell.
+    let half = false
+    for v in out { if v > 0.0 { half = true } }
+    // Nobody here has heard of it, so perhaps it was spelled in a hurry, or by ear.
+    let most = if passing || half { 0.5 } else { mercy(raw.len()) }
+    if most == 0.0 { return move out }
+    let me = form_of(raw, 0, 1.0)
+    let best: f32 = 9.0
+    let near: Vec<f32> = []
+    for f in x.forms { let d = if f.worth > 0.0 { x.far(me, f, most) } else { 9.0 }; near.push(d); if d < best { best = d } }
+    if best >= 9.0 { return move out }
+    let sure = 0.8 - 0.17 * best
+    for i in 0..x.forms.len() {
+        if near[i] > best + 0.05 { continue }
+        let k = x.forms[i].word.to_u64()
+        let v = sure * x.forms[i].worth
+        if out[k] < v { out[k] = v }
+    }
     move out
 }
 
-/// The entries that answer a question, best first.
-pub fn Index.ask(x: Index, question: str, most: u64) -> Vec<u64> {
-    let hits: Vec<u64> = []
-    let asked = words_of(question, false)
-    // Whoever asks where to find a thing is asking about the thing, so finding counts for half.
-    let where = question.lower().contains("where")
-    let all: f32 = 0.0
-    for w in asked { all += if where && w == "find" { 0.5 } else { 1.0 } }
-    if asked.len() == 0 { asked = words_of(question, true) }
-    if asked.len() == 0 { return move hits }
+/// Take apart words that were run together, such as howdoiheal. Empty when they cannot be.
+priv fn Index.apart(x: Index, w: str) -> Vec<str> {
+    let n = w.len()
+    let none: Vec<str> = []
+    if n < 6 || n > 40 { return move none }
+    // Where the piece that ends here began, or -1.
+    let from = Vec.filled<i64>(n + 1, -1)
+    from[0] = 0
+    for end in 1..=n {
+        for a in 0..end {
+            if from[a] < 0 || from[end] >= 0 { continue }
+            let p: str = w[a..end]
+            let small = SMALL.contains(" $p ")
+            if small && (p.len() > 1 || p == "i" || p == "a") || p.len() > 2 && x.spelled(p) { from[end] = a.to_i64() }
+        }
+    }
+    if from[n] < 0 { return move none }
+    let back: Vec<str> = []
+    let at = n
+    while at > 0 { let a = from[at].to_u64(); let p: str = w[a..at]; back.push(p.clone()); at = a }
+    let out: Vec<str> = []
+    for i in 0..back.len() { out.push(back[back.len() - 1 - i].clone()) }
+    move out
+}
+
+/// One thing asked about: what it might mean, and how much it counts.
+priv struct Asked { mean: Vec<f32>, counts: f32 }
+
+/// The question, a piece at a time.
+priv fn Index.pieces(x: Index, question: str) -> Vec<Asked> {
+    let out: Vec<Asked> = []
+    let said: Vec<str> = []
+    // The same with its spelling mended, to know a phrase by.
+    let heard: Vec<str> = []
+    let told = whole_words(question, true)
+    // Wear is the trader?
+    if told.len() > 1 && told[0] == "wear" && " is are do does can did was ".contains(" ${told[1]} ") { told[0] = "where" }
+    for w in told {
+        let q = stem_of(w)
+        let known = SMALL.contains(" $w ") || x.knows(q) || x.phrased(q)
+        if known { said.push(w.clone()); heard.push(q); continue }
+        let (near, far) = x.nearest(w)
+        let split = if far <= 1.0 { [] } else { x.apart(w) }
+        if split.len() > 1 { for p in split { said.push(p.clone()); heard.push(stem_of(p)) } } else { said.push(w.clone()); heard.push(stem_of(near)) }
+    }
+    if said.len() == 0 { return move out }
     let ends = question.byte(question.len() - 1) != ' '
+    let any = false
+    for w in said { if !SMALL.contains(" $w ") { any = true } }
+    let i: u64 = 0
+    while i < said.len() {
+        // The longest phrase that starts here.
+        let long: u64 = 0
+        let mean = Vec.filled<f32>(x.words.len(), 0.0)
+        for p in x.phrases {
+            if p.words < long || i + p.words > said.len() { continue }
+            let here: Vec<str> = []
+            for k in i..i + p.words { here.push(heard[k].clone()) }
+            if side_by_side(here) != p.said { continue }
+            if p.words > long { long = p.words; for k in 0..mean.len() { mean[k] = 0.0 } }
+            mean[p.word.to_u64()] = 0.9
+        }
+        if long > 0 { out.push(Asked { mean: move mean, counts: 1.0 }); i += long; continue }
+        // One word torn in two, such as back pack.
+        if i + 1 < said.len() && said[i].len() + said[i + 1].len() > 5 && said[i + 1].len() > 2 {
+            let both = "${said[i]}${said[i + 1]}"
+            if x.knows(stem_of(both)) { out.push(Asked { mean: x.meanings(both, false), counts: 1.0 }); i += 2; continue }
+        }
+        let w = said[i].clone()
+        i += 1
+        if any && SMALL.contains(" $w ") { continue }
+        out.push(Asked { mean: x.meanings(w, ends && i == said.len()), counts: if SLIGHT.contains(" $w ") { 0.35 } else { 1.0 } })
+    }
+    move out
+}
+
+/// Whether every word of an entry's title was asked for.
+priv fn Index.named(x: Index, asked: Vec<Asked>, e: u64) -> bool {
+    let any = false
+    for k in x.entries[e].named {
+        let said = false
+        for a in asked { if a.mean[k.to_u64()] > 0.6 { said = true } }
+        if !said { return false }
+        any = true
+    }
+    any
+}
+
+/// The entries that answer a question, best first.
+pub fn Index.ask(x: Index, question: str, most: u64) -> Vec<u64> { let (hits, _) = x.answer(question, most); move hits }
+
+/// Below this much of a question answered, the wiki says that it is guessing.
+pub const SURE_ENOUGH: f32 = 0.5
+
+/// The same, and how much of the question the best of them speaks to, from 0 to 1.
+pub fn Index.answer(x: Index, question: str, most: u64) -> (Vec<u64>, f32) {
+    let hits: Vec<u64> = []
+    let asked = x.pieces(question)
+    if asked.len() == 0 { return (move hits, 0.0) }
+    let all: f32 = 0.0
+    for a in asked { all += a.counts }
     let total = Vec.filled<f32>(x.entries.len(), 0.0)
     let met = Vec.filled<f32>(x.entries.len(), 0.0)
-    for k in 0..asked.len() {
-        let mean = x.meanings(asked[k], ends && k + 1 == asked.len())
+    for a in asked {
         let here = Vec.filled<f32>(x.entries.len(), 0.0)
         let sure = Vec.filled<f32>(x.entries.len(), 0.0)
         for m in x.marks {
-            let v = mean[m.word.to_u64()]
+            let v = a.mean[m.word.to_u64()]
             if v == 0.0 { continue }
             let e = m.entry.to_u64()
             let worth = v * m.worth * (1.0 + 5.0 / (1.0 + x.spread[m.word.to_u64()].to_f32()).sqrt())
             if worth > here[e] { here[e] = worth }
             if v > sure[e] { sure[e] = v }
         }
-        let part = if where && asked[k] == "find" { 0.5 } else { 1.0 }
-        for e in 0..here.len() { total[e] += here[e] * part; met[e] += sure[e] * part }
+        for e in 0..here.len() { total[e] += here[e] * a.counts; met[e] += sure[e] * a.counts }
     }
     // Answering the whole question beats answering half of it very well.
     let top: f32 = 0.0
-    for e in 0..total.len() { let k = met[e] / all; total[e] *= 0.15 + k * k; if total[e] > top { top = total[e] } }
+    for e in 0..total.len() {
+        if total[e] == 0.0 { continue }
+        let k = met[e] / all
+        total[e] *= 0.15 + k * k
+        // Somebody who says a whole title means that.
+        if x.named(asked, e) { total[e] *= 1.3 }
+        if total[e] > top { top = total[e] }
+    }
     while hits.len() < most {
         let best: f32 = top * 0.3
         let who: i64 = -1
@@ -276,7 +513,8 @@ pub fn Index.ask(x: Index, question: str, most: u64) -> Vec<u64> {
         for h in hits { if x.entries[h].title == x.entries[who.to_u64()].title { again = true } }
         if !again { hits.push(who.to_u64()) }
     }
-    move hits
+    let sure = if hits.len() > 0 { met[hits[0]] / all } else { 0.0 }
+    (move hits, sure)
 }
 
 /// The table row about an item, or -1.

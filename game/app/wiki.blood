@@ -10,6 +10,8 @@ pub struct Wiki {
     pub query: str
     pub rev: u32
     pub hits: Vec<u64>
+    /// Whether the answers speak to most of what was asked. Otherwise the list says that it is guessing.
+    pub sure: bool
     /// The page being read, or -1 for the list.
     pub page: i64
     scroll: f32
@@ -35,7 +37,7 @@ pub struct Wiki {
 
 pub fn Wiki.new() -> Wiki {
     Wiki {
-        index: blank_index(), ready: false, from: .Title, query: "", rev: 0, hits: [], page: -1, scroll: 0.0, speed: 0.0, drag: false, last_y: 0.0, tall: 0.0, jump: -1, jump_y: 0.0, lit: 0.0,
+        index: blank_index(), ready: false, from: .Title, query: "", rev: 0, hits: [], sure: true, page: -1, scroll: 0.0, speed: 0.0, drag: false, last_y: 0.0, tall: 0.0, jump: -1, jump_y: 0.0, lit: 0.0,
         typing: false, was_x: 0.0, was_y: 0.0, letters: false, hold: 0.0, field: [],
     }
 }
@@ -68,7 +70,9 @@ pub fn App.open_wiki(mut a: App) {
 pub fn App.ask(mut a: App, q: str) {
     a.wiki.load()
     a.wiki.query = q.clone()
-    a.wiki.hits = a.wiki.index.ask(q, HITS)
+    let (hits, known) = a.wiki.index.answer(q, HITS)
+    a.wiki.hits = move hits
+    a.wiki.sure = known >= SURE_ENOUGH || a.wiki.hits.len() == 0
     // Keys and buttons have a table each. Whoever holds a controller means the second.
     if a.ui.dev == .Pad {
         for i in 0..a.wiki.hits.len() {
@@ -278,6 +282,10 @@ priv fn App.wiki_list(mut a: App) {
         a.ui.text(BODY, 16.0, left.x + 4.0, left.y + 38.0, "Fewer words might do it, or one of these pages.", CREAM, 0.9, .Left)
         a.shelves(rect(left.x, left.y + 58.0, left.w, left.h - 58.0), pad && a.wiki.letters)
         return
+    }
+    if !a.wiki.sure {
+        a.ui.text(BODY, if small { 14.0 } else { 16.0 }, left.x + 4.0, left.y + 8.0, "Not sure about that one. These come nearest:", GOLD, 1.0, .Left)
+        left = rect(left.x, left.y + 26.0, left.w, left.h - 26.0)
     }
     let rh: f32 = if small { 50.0 } else { 64.0 }
     let room = ((left.h + 6.0) / (rh + 6.0)).floor().to_u64()

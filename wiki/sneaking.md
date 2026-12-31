@@ -99,7 +99,7 @@ When you carry nothing else to throw, Throw throws a pebble. There is always ano
 A trip starts in the morning, in the afternoon or at dusk, and stays there: only the sun creeps on a little. Dusk is [dark](#the-dark), except near a lantern. After six minutes the cyclone darkens the sky at any hour. How dark the island looks to you is a setting, under [Easier to see](settings.md).
 
 ## When you are noticed
-<!-- also: alert spotted chase lose escape exclamation question mark what is the eye over their heads -->
+<!-- also: eye icon symbol above enemies alert spotted chase lose escape exclamation question mark what is the eye over their heads -->
 
 An eye opens and fills over the head of anyone who is starting to notice you, gold at first and red when they are nearly sure. Get out of sight before it is full. The eye in your health corner shows the surest of them, even one you cannot see yourself. It is shut while you are hidden. If they do lose you, they [search](#when-they-lose-you). A [Tracker](company.md) is the exception: hiding does not lose it, but water does.
 

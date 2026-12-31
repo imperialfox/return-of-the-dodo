@@ -1,10 +1,10 @@
 # First trip
-<!-- also: start begin beginner new tutorial basics help goal how to play tips -->
+<!-- also: start begin beginner new tutorial basics help goal how to play tips who am i what is this game story noob confused lost clueless -->
 
 You are a dodo. Officially you are extinct, and the Company would like to keep it that way. Go up the hatch, find things, and come home alive. Some of what you find goes into [mending the ship](nest.md) that brought you here.
 
 ## The idea
-<!-- also: goal loop point objective win -->
+<!-- also: goal loop point objective win purpose aim about ending end beat complete finish -->
 
 Each trip goes the same way. Leave the Nest by the hatch, search houses and crates, then reach one of the [ways out](ways-out.md) before the cyclone does. What you carry home is yours. Die, and you drop everything except what is in your gizzard and what you [insured](nest.md).
 
@@ -50,5 +50,21 @@ The first three trips start gently: the staff keep 30 metres away from where you
 <!-- also: poor no money no gun lost everything stuck nothing left restart over -->
 
 "Lost property" at the hatch lets you go out in [borrowed gear](nest.md) that costs nothing to lose. The trader also gives a dodo with no gun and hardly any money a pistol, 27 light rounds and a bandage. It costs nothing, and you can ask again the next time you lose everything.
+
+## No such thing
+<!-- also: missing xp experience levels level up skill skills points tree class horse ride riding mount car drive vehicle fishing fish pet tame sleep skip time bed house base building battle pass season skins shop pay real money microtransactions ads free cost price buy download offline voice microphone split screen local steam console headshot swim fly prestige poison poisoned bank language languages translate spanish french german -->
+
+Some things people look for, so that you can stop looking:
+
+- **Levels, experience and skills.** The dodo never gets better at anything. You do, and so do your gear and [the Nest](nest.md).
+- **Horses, cars and pets.** You walk. The tortoise is a colleague.
+- **Fishing, farming and building houses.** There is a shore and a cane field, and both are for hiding on.
+- **Sleeping, or skipping to morning.** The hour is part of the trip. Another trip has another one.
+- **Headshots.** Where a shot lands on somebody matters, but not how high: see [Shooting straight](fighting.md#shooting-straight).
+- **Swimming and flying.** Officially you never could. [Bridges and fords](highlands.md#crossing-the-river) are the way over.
+- **Anything to buy with real money.** Rupees are the only money here, and you find them in drawers.
+- **Other languages.** The game speaks English, with some Creole in the names.
+- **Poison, or a bank.** Nothing here poisons you, though the gravy boat has a record. Rupees are safe in your purse once you are home.
+- **Voice chat, or two players on one screen.** Friends each need [a device of their own](settings.md#playing-with-friends), and can write to each other.
 
 See also: [Ways out](ways-out.md), [Fighting](fighting.md), [Errands](errands.md)

@@ -21,9 +21,11 @@ You choose at the hatch, and can change your mind before every trip.
 - [Horde mode](horde.md) uses the level but not the tweaks, so that its records can be compared.
 
 ## Saving
-<!-- also: save saves progress copy backup transfer phone load lost browser -->
+<!-- also: save saves progress copy backup transfer phone load lost browser start over new dodo begin again fresh restart reset wipe delete erase from scratch -->
 
 The game saves itself in this browser: after everything you do in the Nest, every few seconds on a trip, and when you close the page. Your nest can write a copy to a file and load it back, which keeps you safe before clearing your browser.
+
+To start all over, choose "New dodo" on the title screen. It asks first, because the new dodo takes the place of the one you have, stash and all. Keep a copy if you might want the old one back.
 
 ## Moving to another device
 <!-- also: qr code scan phone iphone ipad mac steam deck transfer move save carry over switch device type code sync -->
@@ -265,7 +267,7 @@ Press / on a keyboard, choose "Commands" in the pause menu, or tap the / button 
 - Cheats work only in the test room, and nothing they make leaves it. On a real trip you can still use the harmless ones, such as `pos`, `fps`, `zoom` and `screenshot`. A solo trip waits while you type.
 
 ## Silly commands
-<!-- also: ally possess become into boar play as fight each other party disco dance honk parade bighead big heads tinyrats moonwalk lowgravity low gravity bouncy rainrupees upsidedown upside down silly -->
+<!-- also: different animal character enemy rat ally possess become into boar play as fight each other party disco dance honk parade bighead big heads tinyrats moonwalk lowgravity low gravity bouncy rainrupees upsidedown upside down silly -->
 
 More of the command line, for the test room only.
 

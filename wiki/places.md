@@ -4,7 +4,7 @@
 The hatch leads to four places. This page is the Cane Coast; the others are [the Ebony Highlands](highlands.md), [the Mangrove Swamp](swamp.md) and, once you have earned it, [the Wrecked Ship](wreck.md). You can also [walk from one to the next](#walking-to-the-next-place) in the middle of a trip. The sea is to the west and south, and cliffs close off the rest. What lies in the crates changes on every trip. The buildings do not.
 
 ## What changes between trips
-<!-- also: different same random seed new layout moved move cane cut stubble harvest field camp tent cart powder logs boat ashore crates patrols shuffle again replay -->
+<!-- also: respawn respawns refill loot items crates come back different same random seed new layout moved move cane cut stubble harvest field camp tent cart powder logs boat ashore crates patrols shuffle again replay -->
 
 Buildings, ways out and the guards of the big places are always where you learned them. From your fourth trip on, some of the patrols and some of the crates are somewhere else each time, and [one road is closed](ways-out.md#a-closed-road). Some of the cane has been cut to stubble, which hides nobody; the map still draws it as a field. Along the way there are three things that were not there before: a Company camp, a lost cart, old nests, a powder store, felled trees or a boat washed ashore. Each has a crate beside it. The camp and the powder store are usually guarded, and the nests and barrels are good for hiding in. Nobody starts within 30 metres of you, and the best strongboxes are never beside the start. Friends on one trip all have the same island, and if one of you is new, it is the usual one.
 
@@ -95,12 +95,12 @@ Small buildings with no windows and one door each, three on the coast and one in
 The map marks a door while you have its key. Once you leave the island, the doors lock again.
 
 ## Where to find keys
-<!-- also: key get keys shed paymaster curator -->
+<!-- also: come from key get keys shed paymaster curator -->
 
 The trader sells the shed key after one escape. Auditors sometimes carry the paymaster's key, the Chief Bailiff always does, the Cartographer always has the cartographer's, and the Factor often has the curator's. Any of them can turn up in a container, and better places have better ones.
 
 ## Containers
-<!-- also: search loot crate locker drawer cabinet strongbox chest box -->
+<!-- also: crates have in them inside contents what is in crates search loot crate locker drawer cabinet strongbox chest box -->
 
 You uncover what is in a container one thing at a time, so searching takes a moment. Bodies can be searched too. Strongboxes hold the best finds, and the ones in the depot, the mill and the Overseer's House are never empty.
 
