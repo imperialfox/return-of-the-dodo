@@ -4,7 +4,7 @@
 //   --since REF   compare with something else            --failed      only what failed last time
 //   --files a,b   as if these files had changed          --pictures    draw every picture, not two a page
 //   --also a,b    add suites by name                     --runs 'a;b'  exactly these, as --matrix shares them out over several machines
-//   --rules       the rule tests (blood test) the change needs, four lots side by side; with --plan, says which
+//   --rules       the rule tests (blood test) the change needs; with --plan, says which; --lots shares them out over machines, --lot 2/3 runs one share
 //   --colours     says yes if only colours changed on screens and models
 // Needs scripts/build.sh first, except --rules. It starts its own server if none answers on 8099.
 import { execFileSync, spawn } from 'node:child_process'; import fs from 'node:fs'; import path from 'node:path'; import http from 'node:http'; import { fileURLToPath } from 'node:url';
@@ -84,7 +84,7 @@ const coloursOnly = (files, base) => {
 /** Suites that measure the colours of a picture: a change of colours still needs those that cover it. */
 const SEES = ['colour', 'edge', 'faults', 'graphics', 'paint', 'weather'];
 
-/** The rule tests, by file, and roughly how many seconds the long ones take. A file not named here takes a second or two. */
+/** The rule tests, by file, and roughly how many seconds the long ones take. A file not named here takes about one. */
 const SLOW = { shift: 80, fault: 30, robots: 14, party: 18, sim: 18, gentle: 14, brain: 18, ways: 9, chores: 9, trial: 9, ship: 8, rising: 8, bots: 14, horde: 6, paths: 6, finds: 6, cartographer: 6, line: 9, paint: 6 };
 const ruleFiles = (files) => {
   // app uses art and everything under it; sim, words and pilot use neither. So a change to the screens or the models cannot reach the rules of the game.
@@ -122,10 +122,14 @@ const base = opt('files') || opt('runs') || has('failed') || has('full') ? null 
 if (has('colours')) { console.log(tint ? 'yes' : 'no'); process.exit(0); }
 if (has('rules')) {
   const all = ruleFiles(has('full') ? ['game/sim'] : files), dirs = [...new Set(all.map((q) => q.f.split('/')[1]))].join(', '), n = all.reduce((a, q) => a + q.tests, 0);
-  console.log(`${n} rule tests: ${dirs}`); if (has('plan')) process.exit(0);
-  const weight = (q) => SLOW[path.basename(q.f, '.blood').replace(/_tests$/, '')] || 2, lots = Array.from({ length: 4 }, () => ({ s: 0, qs: [] }));
+  if (!has('lots')) console.log(`${n} rule tests: ${dirs}`); if (has('plan')) process.exit(0);
+  const weight = (q) => SLOW[path.basename(q.f, '.blood').replace(/_tests$/, '')] || 0.8, load = all.reduce((a, q) => a + weight(q), 0), [mine, of] = (opt('lot') || '0/0').split('/').map(Number);
+  // One run of blood test keeps a whole machine busy, so more of them on one machine gain nothing: GitHub gets one lot a machine.
+  const lots = Array.from({ length: of || Math.max(1, Math.min(3, Math.ceil(load / 120))) }, () => ({ s: 0, qs: [] }));
   for (const q of all.sort((a, b) => weight(b) - weight(a))) { const l = lots.reduce((a, c) => (c.s < a.s ? c : a)); l.qs.push(q); l.s += weight(q); }
-  const began = Date.now(), ok = await Promise.all(lots.filter((l) => l.qs.length).map((l) => new Promise((done) => {
+  if (has('lots')) { console.log(JSON.stringify(lots.map((_, i) => `${i + 1}/${lots.length}`))); process.exit(0); }
+  if (mine > lots.length || of && !mine) { console.error('No such lot.'); process.exit(2); }
+  const began = Date.now(), ok = await Promise.all(lots.filter((l, i) => l.qs.length && (!mine || i === mine - 1)).map((l) => new Promise((done) => {
     const c = spawn('blood', ['test', ...l.qs.map((q) => q.f)]); let said = ''; c.stdout.on('data', (d) => { said += d; }); c.stderr.on('data', (d) => { said += d; });
     c.on('error', (e) => { console.log(`FAIL  ${e.message}`); done(false); });
     c.on('close', (code) => {
