@@ -1,10 +1,10 @@
 # The Ebony Highlands
-<!-- also: second map second region new area highland mountain forest cloud where zone upland -->
+<!-- also: unlock get to reach second map second region new area highland mountain forest cloud where zone upland -->
 
 The second place the hatch can lead. A cloud forest, cut in two by a river, with cliffs behind it and a long drop in front. It is open from your first day, but it is rougher than the Cane Coast: more staff, more auditors and better loot. The [Cartographer](company.md) commands the Signal Station, and one [locked room](places.md) stands south of it. Tall wild cane hides you here too, and it hides macaques and bailiffs. [Trackers](company.md) live here, and follow where you have walked.
 
 ## Choosing where to go
-<!-- also: change map pick place region hatch select travel switch coast highlands wrecked wreck shipwreck new area padlock -->
+<!-- also: unlock how many maps which map spawn surface appear come up start point change map pick place region hatch select travel switch coast highlands wrecked wreck shipwreck new area padlock -->
 
 Pick the Cane Coast, the Ebony Highlands, [the Mangrove Swamp](swamp.md) or [the Wrecked Ship](wreck.md) at the hatch before you go up. In the Nest, the Map control shows whichever you picked. You surface in the south in all of them.
 

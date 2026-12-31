@@ -4,13 +4,13 @@
 You are one bird against a company. Pick your moment, use cover, and remember that leaving is also a result.
 
 ## Shooting straight
-<!-- also: accuracy aim miss recoil spread steady hit hitmarker marker tick crosshair reticle red flash critical -->
+<!-- also: accuracy aim miss recoil spread steady hit hitmarker marker tick crosshair reticle red flash critical crit headshot head middle body weak spot more damage dont hit anything -->
 
 Steady your aim and stand still: both make your shots much tighter. Each shot kicks the reticle, so fire short bursts and let it settle. The reticle shows how wide a shot can go: it opens as you aim further off, quickly up close and more slowly after that. A gun in poor condition shoots wider.
 
 A shot that kills throws the body back, a little further from a shotgun, rifle or revolver. What it carried lands with it.
 
-When a shot of yours lands you hear a short tick, however far off it was, and whoever you hit glints white. A critical hit glints red and ticks twice.
+When a shot of yours lands you hear a short tick, however far off it was, and whoever you hit glints white. A critical hit glints red and ticks twice: hold your aim and put a shot through the middle of somebody, and it does three quarters more. Pecking somebody who has not noticed you counts as one too. High or low makes no difference.
 
 ## What a shot leaves behind
 <!-- also: blood splatter pool gore marks holes hole stain bodies disappear birds bird flew fly tree pigeons echo -->

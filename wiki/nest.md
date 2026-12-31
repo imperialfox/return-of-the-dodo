@@ -83,7 +83,7 @@ The other two pages are the dodo itself. "Colour" has eight coats of feathers. "
 <!-- end -->
 
 ## The trader
-<!-- also: shop buy sell stuff merchant vendor store tortoise cylindraspis prices best price demand short of pays more when to sell -->
+<!-- also: spend money loot price different today haggle shop buy sell stuff merchant vendor store tortoise cylindraspis prices best price demand short of pays more when to sell -->
 
 Old Cylindraspis is a tortoise, and has seen worse customers. More goods appear each time you come home alive. The trader pays 55 % of an item's price, and less when it is worn. He is always short of three things, though, and pays 80 % for those until your next trip. Under "Sell and mend" a coin marks them, and "What is it for?" says so too. "Same again" buys everything you bought on your last visit in one press.
 

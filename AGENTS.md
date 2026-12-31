@@ -144,7 +144,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 `wiki/` is the wiki, for GitHub and for the game: `scripts/wiki.mjs` turns it into `game/app/pages.blood`, so never edit that file.
 - Tables come from the rules. A new item, enemy, ware, recipe, upgrade, errand or key appears in them by itself; the script says so when it needs a name or a word.
 - Prose is by hand. `wiki/facts.json` ties a sentence to the line of code it depends on, and the script complains when that line changes.
-- New things need a line of prose where they belong, other words for them in `wiki/words.txt` or an `also:` comment, and a question in `game/app/wiki_tests.blood`.
+- New things need a line of prose where they belong, other words for them in `wiki/words.txt` or an `also:` comment, and a question in `game/app/wiki_tests.blood`. Misspellings, slang and half-remembered names go in `game/app/wiki_hurry_tests.blood`.
 - A row ending in the comment `wiki: skip` is left out.
 
 ## The words
@@ -157,7 +157,7 @@ Everything the game says is in `game/words/lines.txt`: speech, notes, signs, the
 - Nothing said is ever saved or read by a rule.
 - Surprises put in for the player to find get no plain label: say `clue:`, so that the tab hides them.
 - A thing with a name and a text (items, errands, small jobs, medals, clothes) has two groups, `[item.rope]` and `[item-text.rope]`, which the hub shows as one. In a browser suite `word('item.rope')` is the name as it stands.
-- Before a name changes, look for it in the other lines, in `wiki/` and in `game/app/wiki_tests.blood`: they do not follow by themselves.
+- Before a name changes, look for it in the other lines, in `wiki/` and in `game/app/wiki_tests.blood` and `wiki_hurry_tests.blood`: they do not follow by themselves.
 - Menus, buttons and settings stay in the code. `scripts/words-menus.mjs` finds them for the hub by what draws them, and puts Ivan's wording back there; a new screen needs a row in its `PLACES`, and a new helper that draws words one in `DRAWN`. After a batch, look at each changed screen at iPhone size.
 
 ## The Ship's Log
