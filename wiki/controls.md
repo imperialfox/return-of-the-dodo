@@ -98,7 +98,7 @@ You see more ground from further out, but no more enemies: the dodo's eyes stay 
 ## Controller
 <!-- also: gamepad xbox playstation joystick pad rumble vibration vibrate vibrates shake shakes shaking right stick sensitive sensitivity drift drifts jitter dead zone deadzone aiming speed -->
 
-Move with the left stick and aim with the right. If the aim is too quick or drifts by itself, change "Aiming speed" and "Dead zone" under Settings, then Controller. Menu opens the pause menu; keep holding it and the wiki opens.
+Move with the left stick and aim with the right. If the aim is too quick or drifts by itself, change "Aiming speed" and "Dead zone" in Settings, under Controls. Menu opens the pause menu; keep holding it and the wiki opens.
 
 The controller shakes for what happens to you: every gun has its own kick, a kill beats twice, a hit is felt on the side it came from if the triggers can shake, blasts are weaker from afar, and heavy feet are felt before they arrive. When little life is left you feel your heart. "Rumble" on the same page has Off, Low, Medium and High, and shakes once so that you can feel your choice. Low leaves out heartbeat, footsteps and thunder. Safari on an iPhone cannot shake a controller at all.
 
@@ -125,12 +125,14 @@ The controller shakes for what happens to you: every gun has its own kick, a kil
 ## Touch
 <!-- also: phone iphone ipad tablet mobile thumb finger -->
 
-Turn the phone sideways. Your left thumb moves the dodo, and pushing further makes it run. Your right thumb aims, and pushing past the red ring fires. The other buttons sit around your right thumb. Left-handed players can swap the sides in Settings.
+Turn the phone sideways. Your left thumb moves the dodo, and pushing further makes it run. Your right thumb aims, and pushing past the red ring fires. The other buttons sit around your right thumb. Left-handed players can swap the sides in Settings, under Controls.
 
 ## Pausing
 <!-- also: pause stop break menu esc escape wait time walk move while inventory open -->
 
 Esc, Menu on a controller, or the pause button at the top right of a touch screen opens the pause menu, and the trip stands still. It does not wait while you are in your pockets, searching a crate or looking at the map.
+
+In the menu, Settings and Photograph are at the top left, with Help under them. Progress and Tools are on the right. "Carry on" is the gold button at the bottom, and what ends or leaves the trip is alone in the bottom left corner. A grey button cannot be used where you are, such as Trips and saves in the test room.
 
 You can keep walking while any of those three is open. On a keyboard, walk with the usual keys and choose with the mouse or the arrows. On a controller the left stick walks, and the right stick or the D-pad chooses. On a touch screen, walk with your left thumb in the clear strip on the left and tap with the other. You cannot shoot until you close them, and walking away from a crate closes it. In the pockets RB on a controller goes straight to the buttons for the chosen thing and LB goes back to it.
 
@@ -149,6 +151,6 @@ Click once on the game: another part of the page may have taken the keyboard. A 
 ## Changing keys and buttons
 <!-- also: rebind remap change bind customise -->
 
-Open Settings, then Keys (or Controller with one in hand, where aiming speed, dead zone and aim assist are too). Pick a row and press what you want there. If something else already uses it, the two trade places.
+Open Settings, then Controls, then "Change the keys" ("Change the buttons" with a controller in hand). They are sorted by what they are for. Pick a row and press what you want there. If something else already uses it, the two trade places.
 
 See also: [First trip](first-trip.md), [Settings and saves](settings.md)

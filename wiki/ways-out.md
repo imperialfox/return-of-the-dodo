@@ -40,7 +40,7 @@ Press L, tap the clock on a touch screen, or hold LT and press View on a control
 ## Flags and signs
 <!-- also: compass mark marker pin ping waypoint flag direction north point out way arrow lost find friend show where -->
 
-Small signs round the edge of the picture point to the ways out and to your remains. They can be turned off in Settings.
+Small signs round the edge of the picture point to the ways out and to your remains. They can be turned off in Settings, under On screen.
 
 Put down a flag of your own by pressing the map, or with N where you aim. On a controller hold LT and press right on the D-pad, or press A on the map to mark where you stand. The flag shows how far it is. Press the same place again to take it away. Friends on your trip see and hear it, in your colour, and each of you has one.
 

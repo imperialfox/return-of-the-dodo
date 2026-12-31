@@ -69,7 +69,8 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Lost property, the trip that risks nothing | `blood test game/sim`, `node tests/loan.cjs mouse`, `touch`, `pad` |
 | What a thing is for, Fill guns, cases for the stash | `blood test game/sim`, `node tests/about.cjs mouse`, `touch`, `pad` |
 | The three health bars and the switch between them | `node tests/vitals.cjs mouse`, `touch`, `pad` |
-| Make it easier: colours, small print, soft flashes, sounds in words, press instead of hold, pace | `node tests/sight.cjs mouse`, `touch`, `pad` |
+| Settings: the groups, what each kind of row does, the ways in and out (`game/app/settings.blood`) | `node tests/settings.cjs mouse`, `touch`, `pad` |
+| Easier to see, hear and control: colours, small print, soft flashes, sounds in words, press instead of hold, pace | `node tests/sight.cjs mouse`, `touch`, `pad` |
 | Photo mode | `blood test game/app`, `node tests/photo.cjs mouse`, `touch`, `pad` |
 | Dev mode: flying, pinning and sending (a new screen needs its name in `screen_name`, a new kind of prop its row in `prop_words`) | `blood test game/app/dev_tests.blood`, `node tests/dev.cjs mouse`, `touch`, `pad`, and `node tests/markup.cjs` the same for areas, arrows, distances, eyes and the heat map |
 | Dev mode's builder: drafts, stamps, versions (`game/app/build.blood`; the list of changes and how it is laid over a map is `game/sim/draft.blood`; a new `PropKind` needs its place in `KINDS`, at the end, and in `group_of`) | `blood test game/sim/draft_tests.blood game/app/build_tests.blood`, `node tests/build.cjs mouse`, `touch`, `pad` |
@@ -128,6 +129,7 @@ Tests cost everyone time, so run what the change needs and no more. Every game c
 | Logic speed | `node tests/speed.cjs` |
 | Quality ladder | `node tests/pace.cjs` |
 | Measuring play | `node tests/gauge.cjs` |
+| The pause menu in every place it opens, on three devices and at both interface sizes | `node tests/pause.cjs mouse`, `touch`, `pad` |
 | The Ship's Log, what is new | `blood test game/app/log_tests.blood`, `node tests/log.cjs mouse`, `touch`, `pad` |
 | Moving a save to another device | `blood test game/app`, `node tests/ferry.cjs mouse`, `touch`, `pad` |
 | Whole trips, kept moments and what they add up to | `node tests/shelf.cjs mouse`, `touch`, `pad` |

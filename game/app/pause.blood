@@ -1,0 +1,141 @@
+/// The pause menu: panes down both sides, the way on at the foot, and the dodo in sight between them. What belongs together
+/// stands together and keeps its place wherever the game is paused: what cannot be done there is greyed, not taken away.
+namespace app
+
+/// The sizes one picture of the menu is drawn with.
+priv struct Pane { w: f32, bh: f32, gap: f32, pad: f32, head: f32, apart: f32, rows: f32 }
+
+/// A pane for `n` buttons under a name, or under none. Answers where the first of them goes.
+priv fn App.group(mut a: App, p: Pane, x: f32, y: f32, title: str, n: f32) -> Box {
+    let head = if title.len() == 0 { p.pad } else { p.head }
+    a.ui.pane(rect(x, y, p.w, head + n * (p.bh + p.gap) - p.gap + p.pad), LESSER)
+    if title.len() > 0 { a.ui.text(HEAD, if a.ui.small { 14.0 } else { 17.0 }, x + p.pad + 3.0, y + p.head * 0.52, title, DIM, 1.0, .Left) }
+    rect(x + p.pad, y + head, p.w - p.pad * 2.0, p.bh)
+}
+
+/// The button `i` places below `b`.
+priv fn Pane.below(p: Pane, b: Box, i: f32) -> Box { rect(b.x, b.y + i * (p.bh + p.gap), b.w, b.h) }
+
+/// Of `n` ways out, the one numbered `i`, at the foot of the left side in as many rows as there is height for. Where rows are short, the first ones share.
+priv fn Pane.way(p: Pane, x: f32, foot: f32, i: f32, n: f32) -> Box {
+    // How many stand in the first row, and whether this is one of them.
+    let share = n - p.rows + 1.0
+    let y = foot - p.rows * (p.bh + p.gap) + p.gap
+    if i >= share { return rect(x, y + (i - share + 1.0) * (p.bh + p.gap), p.w, p.bh) }
+    let w = (p.w - p.gap * (share - 1.0)) / share
+    rect(x + i * (w + p.gap), y, w, p.bh)
+}
+
+pub fn App.pause_panel(mut a: App) {
+    let small = a.ui.small
+    let raid = a.sim.phase == .Raid
+    // Apart from the real game there is nothing to prove, keep or move.
+    let real = !a.testing() && !a.milling() && !a.ropes.again
+    let taught = a.learning() && !a.ropes.again
+    let tune = a.testing() && a.trying() && a.tuning()
+    let ways: f32 = if tune { 3.0 } else if a.testing() || a.milling() && a.trying() { 2.0 } else if real { (if raid { 1.0 } else { 2.0 }) + (if taught { 1.0 } else { 0.0 }) } else { 1.0 }
+    let edge: f32 = if small { 10.0 } else { 20.0 }
+    let (left, right) = (a.ui.l + edge, a.ui.w - a.ui.r - edge)
+    let top = a.ui.t + (if small { 52.0 } else { 70.0 })
+    let foot = a.ui.h - a.ui.b - (if small { 6.0 } else { 20.0 })
+    let p = if small { Pane { w: 204.0, bh: 40.0, gap: 3.0, pad: 6.0, head: 22.0, apart: 6.0, rows: ways } } else { Pane { w: 236.0, bh: 48.0, gap: 6.0, pad: 10.0, head: 34.0, apart: 12.0, rows: ways } }
+    // Two buttons, three under a name, and the ways out; on the other side twice three under a name.
+    let two = p.pad * 2.0 + p.gap
+    let three = p.head + p.pad + p.gap * 2.0
+    let room = foot - top - two - three - p.apart * 2.0
+    while p.rows > 1.0 && (room - (p.rows - 1.0) * p.gap) / (5.0 + p.rows) < 36.0 { p.rows -= 1.0 }
+    let tall = (room - (p.rows - 1.0) * p.gap) / (5.0 + p.rows)
+    p.bh = sim.minf(p.bh, sim.minf(tall, (foot - top - three * 2.0 - p.apart) / 6.0))
+    // A message goes in the heading, between the name and the buttons in the corner.
+    let q: f32 = if small { 38.0 } else { 42.0 }
+    let corner = rect(right - q * 2.0 - 8.0, a.ui.t + (if small { 8.0 } else { 13.0 }), q, q)
+    a.top = a.ui.t
+    a.foot = a.ui.h
+    a.shut = corner.x
+    a.ui.label(HEAD, if small { 22.0 } else { 30.0 }, left + 2.0, corner.y + q * 0.5, "Paused", CREAM, 1.0, .Left)
+
+    // First, so that a controller starts on it.
+    let mw = sim.minf(if small { 300.0 } else { 320.0 }, right - left - p.w * 2.0 - 16.0)
+    let mh: f32 = if small { 58.0 } else { 72.0 }
+    if a.ui.entry(600, rect((left + right - mw) * 0.5, foot - mh, mw, mh), S_PLAY, INK, "Carry on", GOLD, true) { a.open(.Play); return }
+
+    let b = a.group(p, left, top, "", 2.0)
+    if a.ui.entry(601, b, S_GEAR, CREAM, "Settings", INK2, true) { a.from = .Pause; a.open(.Settings); return }
+    if a.ui.entry(PHOTO_DOOR, p.below(b, 1.0), S_CAMERA, CREAM, "Photograph", INK2, a.may_pose()) { a.open_photo(); return }
+
+    let b = a.group(p, left, top + two + p.bh * 2.0 + p.apart, "Help", 3.0)
+    if a.ui.entry(602, b, S_HELP, CREAM, "How to play", INK2, true) { a.from = .Pause; a.open(.Help); return }
+    if a.ui.entry(608, p.below(b, 1.0), S_BOOK, CREAM, "Wiki", INK2, true) { a.open_wiki(); return }
+    let l = p.below(b, 2.0)
+    if a.ui.entry(LOG_DOOR, l, S_LOG, CREAM, LOG_NAME, INK2, true) { a.open_log(); return }
+    if a.unread() {
+        let (w, h): (f32, f32) = if small { (38.0, 18.0) } else { (44.0, 21.0) }
+        a.ui.fill(rect(l.x + l.w - w - 8.0, l.y + (l.h - h) * 0.5, w, h), GOLD, 1.0, h * 0.5)
+        a.ui.text(HEAD, if small { 12.0 } else { 14.0 }, l.x + l.w - w * 0.5 - 8.0, l.y + l.h * 0.5, "New", INK, 1.0, .Mid)
+    }
+
+    // A copy of the game for friends keeps no trips and takes no reports.
+    let own = a.wrong.can
+    let b = a.group(p, right - p.w, top, "Progress", if own { 3.0 } else { 1.0 })
+    if a.ui.entry(611, b, S_MEDAL, CREAM, "Proof of life", INK2, real) { a.from = .Pause; a.open(.Proofs); return }
+    if own {
+        if a.ui.entry(610, p.below(b, 1.0), S_SAVES, CREAM, "Trips and saves", INK2, real && !a.together()) { a.open_shelf(); return }
+        if a.ui.entry(3824, p.below(b, 2.0), S_MOVE, CREAM, "Move this save", INK2, real && !a.together()) { a.open_ferry(true); return }
+    }
+    let y = b.y + (p.bh + p.gap) * (if own { 3.0 } else { 1.0 }) - p.gap + p.pad + p.apart
+    let b = a.group(p, right - p.w, y, "Tools", if own { 3.0 } else { 2.0 })
+    if a.ui.entry(606, b, S_TARGET, CREAM, "Test room", INK2, real && !a.together()) { a.enter_lab(); return }
+    if a.ui.entry(3520, p.below(b, 1.0), S_PROMPT, CREAM, "Commands", INK2, true) { a.open_line(); return }
+    if own { if a.ui.entry(609, p.below(b, 2.0), S_WRONG, CREAM, "That felt wrong", INK2, true) { a.open_wrong(); return } }
+
+    a.pause_ways(p, left, foot, ways)
+    if a.screen != .Pause { return }
+
+    let hit = a.ui.nub(603, corner)
+    a.ui.frame(corner, INK, 0.6, 12.0, CREAM, if hit.hot { 0.9 } else { 0.2 }, 1.3)
+    a.ui.sym(q * 0.46, corner.x + q * 0.5, corner.y + q * 0.5, S_FULL, CREAM, 0.95)
+    // The one button here without a name says it when it is pointed at.
+    if hit.hot { a.ui.label(BODY, if small { 15.0 } else { 18.0 }, corner.x - 10.0, corner.y + q * 0.5, "Full screen", CREAM, 1.0, .Right) }
+    if hit.click { a.asks |= 16 }
+    let c = rect(corner.x + q + 8.0, corner.y, q, q)
+    let hit = a.ui.nub(1, c)
+    a.ui.frame(c, INK, 0.6, 12.0, CREAM, if hit.hot { 0.9 } else { 0.2 }, 1.3)
+    a.ui.sym(q * 0.5, c.x + q * 0.5, c.y + q * 0.5, S_CLOSE, CREAM, 0.95)
+    if hit.click { a.close() }
+}
+
+/// What takes you somewhere else, apart from the rest. Where something would be lost it asks once more.
+priv fn App.pause_ways(mut a: App, p: Pane, x: f32, foot: f32, n: f32) {
+    let sure = a.confirm == 1
+    let last = p.way(x, foot, n - 1.0, n)
+    if a.testing() {
+        if a.trying() {
+            if a.ui.entry(3415, p.way(x, foot, 0.0, n), S_RELOAD, CREAM, "Try again", INK2, true) { a.try_again(); return }
+            // With a mouse they stand beside the game already.
+            if n > 2.0 { if a.ui.entry(SLIDERS_DOOR, p.way(x, foot, 1.0, n), S_SLIDERS, CREAM, "Sliders", INK2, true) { a.tuner.hidden = false; a.open(if a.ui.dev == .Mouse { .Play } else { .Tune }); return } }
+            if a.ui.entry(607, last, S_EXIT, RED, "Stop trying", INK2, true) { a.leave_lab() }
+            return
+        }
+        if a.ui.entry(3415, p.way(x, foot, 0.0, n), S_RELOAD, CREAM, "Start again", INK2, true) { a.lab_again(); return }
+        if a.ui.entry(607, last, S_EXIT, RED, if a.make.on { "Back to building" } else { "Leave the test room" }, INK2, true) { if a.make.on { a.build_on() } else { a.leave_lab() } }
+        return
+    }
+    if a.milling() {
+        if n > 1.0 { if a.ui.entry(3415, p.way(x, foot, 0.0, n), S_RELOAD, CREAM, "Try again", INK2, true) { a.try_again(); return } }
+        if a.ui.entry(612, last, S_EXIT, RED, if sure { if a.together() { "Leave the others to it?" } else { "End this night?" } } else { "Leave the mill" }, if sure { RED } else { INK2 }, true) { if !sure { a.confirm = 1 } else if a.together() { a.tell(sim.simply(.Abandon)); a.open(.Play) } else { a.leave_lab() } }
+        return
+    }
+    if a.ropes.again {
+        if a.ui.entry(3883, last, S_EXIT, RED, "Leave the lesson", INK2, true) { a.stop_learning() }
+        return
+    }
+    // The lesson begins at home, so it can be skipped there as well.
+    let taught = a.learning()
+    if taught { if a.ui.entry(3883, p.way(x, foot, 0.0, n), S_DODGE, CREAM, "Skip the lesson", INK2, true) { a.stop_learning(); a.open(.Play); return } }
+    if a.sim.phase == .Raid {
+        if a.ui.entry(604, last, S_EXIT, RED, if sure { if a.sim.is_first() { "Nothing is lost. Go back?" } else { "Lose what you carry?" } } else { "Give up this trip" }, if sure { RED } else { INK2 }, true) { if sure { a.tell(sim.simply(.Abandon)); a.open(.Play) } else { a.confirm = 1 } }
+        return
+    }
+    if a.ui.entry(613, p.way(x, foot, n - 2.0, n), S_SKULL, CREAM, "Horde mode", INK2, !a.together()) { a.from = .Pause; a.open(.Shift); return }
+    if a.ui.entry(605, last, S_EXIT, RED, "Title screen", INK2, true) { a.asks |= 1; a.open(.Title) }
+}

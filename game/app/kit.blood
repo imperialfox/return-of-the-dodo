@@ -441,18 +441,47 @@ pub fn Ui.nub(mut u: Ui, id: u32, b: Box) -> Hit {
     u.spot(id, rect(b.x + (b.w - w) * 0.5, b.y + (b.h - h) * 0.5, w, h))
 }
 
-pub fn Ui.button(mut u: Ui, id: u32, b: Box, label: str, hex: u32, on: bool) -> bool {
+/// The body of a button: was it pressed, and where does what is written on it go?
+priv fn Ui.slab(mut u: Ui, id: u32, b: Box, hex: u32, on: bool) -> (bool, Box) {
     let h = if on { u.nub(id, b) } else { Hit { hot: false, click: false, alt: false, held: false } }
     let sink: f32 = if h.held { 1.5 } else { 0.0 }
-    let lit = hex == GOLD || hex == LEAF
     let q = rect(b.x, b.y + sink, b.w, b.h)
     u.fill(rect(b.x, b.y + 3.0, b.w, b.h), 0x000000, 0.4, 9.0)
     u.frame(q, if on { hex } else { INK2 }, if on { if h.hot { 1.0 } else { 0.92 } } else { 0.6 }, 9.0, if h.hot { 0xffffff } else { CREAM }, if h.hot { 0.95 } else { 0.18 }, if h.hot { 2.0 } else { 1.2 })
+    if h.click { u.clicks.push(2) }
+    (h.click, q)
+}
+
+pub fn Ui.button(mut u: Ui, id: u32, b: Box, label: str, hex: u32, on: bool) -> bool {
+    let (click, q) = u.slab(id, b, hex, on)
+    let lit = hex == GOLD || hex == LEAF || hex == CREAM
     let size = sim.minf(b.h * 0.46, 19.0)
     if u.width(HEAD, size, label) > b.w - 12.0 { size *= (b.w - 12.0) / u.width(HEAD, size, label) }
     u.text(HEAD, size, q.x + q.w * 0.5, q.y + q.h * 0.5, label, if !on { DIM } else if lit { INK } else { CREAM }, if on { 1.0 } else { 0.55 }, .Mid)
-    if h.click { u.clicks.push(2) }
-    h.click
+    click
+}
+
+/// A button in a list, with its symbol in front. The names stand under one another; a coloured button is alone and has its own in the middle.
+/// A cream one is the chosen one of its list.
+/// So has a narrow one, which has no room for a symbol.
+pub fn Ui.entry(mut u: Ui, id: u32, b: Box, code: u32, tint: u32, label: str, hex: u32, on: bool) -> bool {
+    let (click, q) = u.slab(id, b, hex, on)
+    let bare = b.w < 110.0
+    let picked = hex == CREAM
+    let alone = bare || hex != INK2 && !picked
+    let size = if hex == GOLD { b.h * 0.36 } else { sim.minf(b.h * 0.4, 19.0) }
+    let sym = if bare { 0.0 } else { size * 1.12 }
+    let edge = sim.minf(b.w * 0.055, 14.0)
+    let gap = if bare { 0.0 } else { size * 0.55 }
+    let room = b.w - edge * 2.0 - sym - gap
+    let w = u.width(HEAD, size, label)
+    if w > room { size *= room / w; w = room }
+    let x = if alone { q.x + (q.w - sym - gap - w) * 0.5 } else { q.x + edge }
+    let ink = if !on { DIM } else if hex == GOLD || picked { INK } else { CREAM }
+    let a: f32 = if on { 1.0 } else { 0.55 }
+    if !bare { u.sym(sym, x + sym * 0.5, q.y + q.h * 0.5, code, if on && !alone && !picked { tint } else { ink }, a) }
+    u.text(HEAD, size, x + sym + gap, q.y + q.h * 0.5, label, ink, a, .Left)
+    click
 }
 
 /// A horizontal slider over 0..1. Returns the new value.

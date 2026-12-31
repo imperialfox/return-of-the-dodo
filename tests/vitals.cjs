@@ -30,9 +30,9 @@ const sum = (s) => { let h = 0xcbf29ce484222325n; for (const b of Buffer.from(s)
   await raid({ hp: 100 }, 0);
   // Through Settings, in the middle of the trip, all the way round.
   if (touch) await h.hit(2512); else if (pad) await h.press(9); else await g.key('Escape'); await step(4); await h.hit(601); await step(3);
-  const { c } = await h.controls(); check(c[PULSE] && c[PULSE][3] >= 38 && c[PULSE][0] + c[PULSE][2] <= W, 'the switch is in Settings and big enough for a thumb', c[PULSE]); await shot('settings');
+  await h.seek(PULSE); const { c } = await h.controls(); check(c[PULSE] && c[PULSE][3] >= 38 && c[PULSE][0] + c[PULSE][2] <= W, 'the switch is in Settings and big enough for a thumb', c[PULSE]); await shot('settings');
   for (const n of [1, 2, 0]) { await h.hit(PULSE); await step(2); s = await settings(); check(s.pulse === n && (await words(page)).some((w) => w.s === NAMES[n]), `it turns to the ${NAMES[n]}`, s.pulse); }
-  if (!touch) check((await corner()).some((w) => w.s === '100'), 'the chosen one shows in its corner behind the page', await corner());
+  if (!touch) check((await words(page)).some((w) => w.s === '100' && w.x < W * 0.2 && w.y > 400), 'the chosen one shows at the left, to judge by', await corner());
   await h.hit(PULSE); await h.hit(1); await step(3); await h.hit(600); await step(5); check(await screen() === 0 && (await drawn()).many > 5, 'and is there when the trip goes on');
 
   const cases = [['well', { hp: 100 }, 0, [/^100$/, /kg, light/], /Bleeding|Easy wind/], ['hurt', { hp: 58, bleed: 9 }, 3, [/^5\d$/, /kg, (steady|heavy)/, /Bleeding/], null], ['dying', { hp: 17, bleed: 9, brisk: 30 }, 8, [/^1\d$/, /kg, overloaded/, /Bleeding/, /Easy wind/], null],

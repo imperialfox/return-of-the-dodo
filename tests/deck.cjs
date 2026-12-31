@@ -29,10 +29,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  deck: 
   await h.press(8); await step(20); check((await look('pockets')).some((t) => /\b(L1|R1|L2)\b/.test(t)), 'the pockets name L1, R1 or L2'); await h.press(1);
   await step(20); if (await screenNo() !== 0) await h.press(1);
   await h.press(9); await step(4); await look('pause');
-  await h.hit(601); await step(3); await look('settings');
+  await h.hit(601); await step(3); for (let i = 0; i < 6; i++) { await h.hit(4210 + i); await look(`settings ${i + 1}`); }
   await h.hit(706); await step(3); await look('graphics');
   await h.hit(3624); await step(2); s = await settings(); check(s.quality === 1, 'another level can be chosen', s.quality);
-  await h.press(1); await step(2); await h.hit(708); await step(3); check((await look('controller')).some((t) => t === 'L2'), 'the list of buttons says L2'); await h.press(1); await step(2);
+  await h.press(1); await step(2); await h.hit(708); await step(3); check((await look('buttons')).some((t) => t === 'L2'), 'the list of buttons says L2'); await h.press(1); await step(2);
   await h.press(1); await step(3); await h.hit(601); await step(1); await h.press(1); await step(3);
   // Nothing needs the Deck's own keyboard: the wiki spells with the controller.
   if (await screenNo() === 0) await h.press(9); await step(3); await h.hit(608); await step(3); check(await screenNo() === 16, 'the wiki opens from the pause panel', await screenNo());

@@ -171,10 +171,17 @@ priv fn App.bleeding(mut a: App, x: f32, y: f32, q: f32) {
 /// The health corner, as the player chose it.
 pub fn App.vitals(mut a: App) {
     let small = a.ui.small
-    let q: f32 = if small { 0.86 } else { 1.0 }
-    let tall = [84.0f32, 100.0, 66.0][a.set.pulse.to_u64()]
-    let x = a.ui.l + (if small { 16.0 } else { 26.0 })
-    let y = if a.ui.dev == .Touch || small { a.ui.t + 10.0 } else { a.ui.h - a.ui.b - 12.0 - tall }
+    let tall = a.vitals_tall()
+    a.vitals_at(a.ui.l + (if small { 16.0 } else { 26.0 }), if a.ui.dev == .Touch || small { a.ui.t + 10.0 } else { a.ui.h - a.ui.b - 12.0 - tall })
+}
+
+/// How high the chosen one stands.
+pub fn App.vitals_tall(a: App) -> f32 { [84.0f32, 100.0, 66.0][a.set.pulse.to_u64()] }
+
+/// The same anywhere, for Settings, where it is chosen.
+pub fn App.vitals_at(mut a: App, x: f32, y: f32) {
+    let q: f32 = if a.ui.small { 0.86 } else { 1.0 }
+    let tall = a.vitals_tall()
     let hp = sim.sat(a.sim.me.hp / a.sim.max_hp())
     let low = hp < LOW
     // More health is a longer bar, up to where the hotbar begins.
