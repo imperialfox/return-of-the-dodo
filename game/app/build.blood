@@ -908,7 +908,11 @@ priv fn App.build_bar(mut a: App) -> Box {
     x += bw + 6.0
     if a.ui.button(B_SEND, rect(x, y, bw, bh), if many > 0 { "Send $many" } else { "Send" }, GOLD, many > 0) {
         // A painted place is looked over once before it goes, unless it was already.
-        if a.added() >= 12 && !a.make.paint.looked { a.let_go(); a.dev.tool = 0; a.blend(); a.dev.said = "Yours and a blended one. Send whichever you like."; a.dev_fresh(); return b }
+        if a.added() >= 12 && !a.make.paint.looked { a.let_go(); a.dev.tool = 0; a.blend()
+            // Only when there is something to choose between is anybody asked.
+            if a.make.paint.mixed != 0 { a.make.paint.sending = true; a.dev.said = "Yours and a blended one. Send whichever you like."; a.dev_fresh(); return b }
+            a.make.panel = 0
+        }
         a.dev.said = "Sending the draft..."
         a.dev_ask("plan")
     }

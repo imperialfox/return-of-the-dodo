@@ -233,6 +233,8 @@ pub fn App.land(mut a: App) { if a.dev.up { a.scene.leave_studio(); a.scene.adri
 /// The key that opens it over anything, menus included. A text box has it as a letter, so there `/dev` or a tap has to do.
 pub fn App.dev_keys(mut a: App) -> bool {
     let asked = (a.pad.raw_hits >> K_DEV) & 1 == 1 && !a.set.keys.contains(K_DEV)
+    // The key that began the draft's trial ends it as well.
+    if a.make.on && a.make.play && a.screen == .Play && a.pad.hit(letter('P')) { a.build_on(); return true }
     if a.screen != .Dev {
         if !asked || a.screen == .Photo || a.catching != 0 || a.no_dev().len() > 0 { return false }
         a.open_dev(a.screen != .Play)
