@@ -454,7 +454,7 @@ priv fn Ui.slab(mut u: Ui, id: u32, b: Box, hex: u32, on: bool) -> (bool, Box) {
 
 pub fn Ui.button(mut u: Ui, id: u32, b: Box, label: str, hex: u32, on: bool) -> bool {
     let (click, q) = u.slab(id, b, hex, on)
-    let lit = hex == GOLD || hex == LEAF
+    let lit = hex == GOLD || hex == LEAF || hex == CREAM
     let size = sim.minf(b.h * 0.46, 19.0)
     if u.width(HEAD, size, label) > b.w - 12.0 { size *= (b.w - 12.0) / u.width(HEAD, size, label) }
     u.text(HEAD, size, q.x + q.w * 0.5, q.y + q.h * 0.5, label, if !on { DIM } else if lit { INK } else { CREAM }, if on { 1.0 } else { 0.55 }, .Mid)
@@ -462,11 +462,13 @@ pub fn Ui.button(mut u: Ui, id: u32, b: Box, label: str, hex: u32, on: bool) -> 
 }
 
 /// A button in a list, with its symbol in front. The names stand under one another; a coloured button is alone and has its own in the middle.
+/// A cream one is the chosen one of its list.
 /// So has a narrow one, which has no room for a symbol.
 pub fn Ui.entry(mut u: Ui, id: u32, b: Box, code: u32, tint: u32, label: str, hex: u32, on: bool) -> bool {
     let (click, q) = u.slab(id, b, hex, on)
     let bare = b.w < 110.0
-    let alone = bare || hex != INK2
+    let picked = hex == CREAM
+    let alone = bare || hex != INK2 && !picked
     let size = if hex == GOLD { b.h * 0.36 } else { sim.minf(b.h * 0.4, 19.0) }
     let sym = if bare { 0.0 } else { size * 1.12 }
     let edge = sim.minf(b.w * 0.055, 14.0)
@@ -475,9 +477,9 @@ pub fn Ui.entry(mut u: Ui, id: u32, b: Box, code: u32, tint: u32, label: str, he
     let w = u.width(HEAD, size, label)
     if w > room { size *= room / w; w = room }
     let x = if alone { q.x + (q.w - sym - gap - w) * 0.5 } else { q.x + edge }
-    let ink = if !on { DIM } else if hex == GOLD { INK } else { CREAM }
+    let ink = if !on { DIM } else if hex == GOLD || picked { INK } else { CREAM }
     let a: f32 = if on { 1.0 } else { 0.55 }
-    if !bare { u.sym(sym, x + sym * 0.5, q.y + q.h * 0.5, code, if on && !alone { tint } else { ink }, a) }
+    if !bare { u.sym(sym, x + sym * 0.5, q.y + q.h * 0.5, code, if on && !alone && !picked { tint } else { ink }, a) }
     u.text(HEAD, size, x + sym + gap, q.y + q.h * 0.5, label, ink, a, .Left)
     click
 }

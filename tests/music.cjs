@@ -2,7 +2,7 @@
 // node tests/music.cjs [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099
 // The recordings are not in the repository, so the page is handed made-up ones.
 const { chromium } = require('playwright');
-const { open } = require('./driver.cjs');
+const { open, part } = require('./driver.cjs');
 const out = process.argv[2] || '/tmp';
 let bad = 0;
 const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  music: ${name}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 300)}`); if (!ok) bad++; };
@@ -33,7 +33,9 @@ const parts = [0, 1, 2].map(wav);
     const g = await open({ browser, ctx }), { page } = g;
     await page.waitForTimeout(200); await g.step(5);
     g.controls = () => page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 1024), d = Array.from(v.data.slice(0, v.n)), c = []; for (let i = 1; i < d.length; i += 5) c.push({ id: d[i], x: d[i + 1], y: d[i + 2], w: d[i + 3], h: d[i + 4] }); return c; });
-    g.hit = async (id) => { const c = (await g.controls()).find((q) => q.id === id); if (!c) throw new Error(`no control ${id}`); const x = c.x + c.w / 2, y = c.y + c.h / 2; if (ctx.touch) await g.tap(x, y); else await g.click(x, y); await g.step(4); };
+    /** In Settings, the group with this row in it first. */
+    g.seek = async (id) => { if (!(await g.controls()).some((q) => q.id === id) && (await g.controls()).some((q) => q.id === part(id))) await g.hit(part(id)); };
+    g.hit = async (id) => { if (part(id)) await g.seek(id); const c = (await g.controls()).find((q) => q.id === id); if (!c) throw new Error(`no control ${id}`); const x = c.x + c.w / 2, y = c.y + c.h / 2; if (ctx.touch) await g.tap(x, y); else await g.click(x, y); await g.step(4); };
     g.set = () => page.evaluate(() => JSON.parse(dodo.take(1)));
     g.asked = () => page.evaluate(() => dodo.g.floats('air', 8, 16).data[13]);
     g.warp = async (x, z, t) => { await page.evaluate(([x, z, t]) => dodo.g.x.dodo_debug_warp(dodo.g.h, x, z, 0, t), [x, z, t]); await g.step(5); };
@@ -135,7 +137,7 @@ const parts = [0, 1, 2].map(wav);
   for (const [w, h2] of [[874, 402], [667, 375]]) {
     const c = await place({ width: w, height: h2 }, true, true);
     g = await enter(c); await g.tap(5, 5); await g.shot(`${out}/music_title_${w}.jpg`); await g.hit(902); await g.shot(`${out}/music_${w}.jpg`);
-    const all = await g.controls(), small = all.filter((q) => Math.min(q.w, q.h) < 38), off = all.filter((q) => q.x < -1 || q.y < -1 || q.x + q.w > w + 1 || q.y + q.h > h2 + 1);
+    const all = []; for (let k = 0; k < 6; k++) { await g.hit(4210 + k); all.push(...await g.controls()); } const small = all.filter((q) => Math.min(q.w, q.h) < 38), off = all.filter((q) => q.x < -1 || q.y < -1 || q.x + q.w > w + 1 || q.y + q.h > h2 + 1);
     check(all.some((q) => q.id === 710) && all.some((q) => q.id === 707) && (w < 874 || !small.length) && !off.length, `every setting fits a ${w} by ${h2} phone`, { small, off });
     await g.hit(710); check((await g.set()).tunes === 1, 'a thumb can switch it'); await g.hit(1);
     await g.hit(901); await g.warp(-0.6, 3.4, 0); await g.step(20); await g.hit(2064); await g.hit(410); await g.step(5); await g.hit(2512); await g.hit(602); await g.shot(`${out}/music_help_${w}.jpg`); await g.hit(801); await g.shot(`${out}/music_credits_${w}.jpg`); await g.hit(802);

@@ -2,7 +2,7 @@
 namespace app
 
 @derive(Copy, Eq)
-pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, Sight, About, Shift, Glass, Line, Graphics, Ferry, Ropes, Log, Photo, Colour, Dev, Tune }
+pub enum Screen { Play, Title, Bag, Trade, Bench, Board, Hatch, Nest, Map, Pause, Settings, Help, Over, Lab, Keys, Credits, Wiki, Crew, Wrong, Shelf, Ship, Story, Proofs, About, Shift, Glass, Line, Graphics, Ferry, Ropes, Log, Photo, Colour, Dev, Tune }
 
 /// Preferences, stored apart from the save so a new game keeps them.
 @derive(std.Json)
@@ -166,6 +166,10 @@ pub struct App {
     pub tweaking: bool
     /// The row of the keys panel waiting for a press, counted from 1, and whether it wants a button.
     pub catching: u32
+    /// Settings: the group on show, the row whose explanation is, and the interface size being chosen by hand, below 0 when none is.
+    pub part: u32
+    pub asked: u32
+    pub sizing: f32
     pub catch_pad: bool
     pub over_t: f32
     pub toasts: Vec<Toast>
@@ -326,7 +330,7 @@ pub struct App {
 pub fn App.new(seed: u64) -> App {
     App {
         sim: sim.Sim.new(seed), scene: art.Scene.new(), mesh: art.Mesh { v: [], i: [] }, bytes: [], mirror: new_mirror(), atlas: [], acc: 0.0, ui: Ui.new(), pad: Pad.new(),
-        set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], loot: new_loot(), grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
+        set: default_settings(), bar: new_bar(), taped: false, scored: false, screen: .Title, from: .Title, has_save: false, sel: NOTHING, drag: NOTHING, peek: Peek.new(), shop: Visit { last: [], now: [] }, wish: [], loot: new_loot(), grip: Grip { id: 0, t: 0.0 }, tab: 0, row: 0, line: 0, catching: 0, part: 0, asked: 0, sizing: -1.0, catch_pad: false, confirm: 0, loan: false, tweaking: false,
         over_t: 0.0, toasts: [], top: 0.0, foot: 0.0, shut: 0.0, mid: 0.0, pings: [], heard: [], marks: [], hurts: [], struck: [], fidget: new_fidget(), hit_t: 0.0, hit_kind: 0, slip_t: 9.0, near_t: 9.0, hp_lag: 1.0, gun_t: 9.0, far_t: 6.0, far_in: 0.0, sounds: [], air: [], ears: new_ears(), scraps: no_scraps(), asks: 0, buzz: 0, rumble: new_rumble(), hands: [], save_t: 0.0, zoom_t: 0.0,
         log_from: .Title, log_read: 0, danger: 0.0, alarm: 0.0, fight: false, lull: 0.0, next_seed: seed, ticks: 0, kept: [], trial: "", tries: no_tries(), wheel: no_wheel(), keys: no_keys(), pal: no_pal(), tug: no_tug(), record_shift: false, night: no_night(), cried: 0, cried_t: 9.0, gloom: 0.0, egg: 0, egg_t: 9.0, lab_from: .Title, lab_pick: 1, lab_places: [], lab_map: 0, lab_time: 1.0, about: About { id: 1, from: .Play, tab: 0, sel: NOTHING, sift: no_sift() }, sift: no_sift(), ways: 0.0, pass: no_pass(), lab_last: (0, 0, 0), tale: 0, tale_to: .Play, brief: false, ropes: no_ropes(), advice: no_advice(), summed: false, wiki: Wiki.new(),
         cli: Cli.new(), spy: Spy.new(), lab: Lab.new(), party: [], orders: [], news: [], news_from: 0, names: [], slips: [], then: Then.new(), stood: [], hinted: [], rough: 0, linked: false, lobby: empty_lobby(), company: false, outing: 0, handle: seed % HANDLES.len(), tape: Tape.new(), wrong: Wrong.new(), shelf: Shelf.new(), ferry: Ferry.new(), photo: new_photo(), dev: new_dev(), make: new_make(), heat: new_heat(), look: new_look(), tuner: new_tuner(), old_had: false, old_up: false, show: [], chat: new_chat(),
@@ -351,7 +355,7 @@ pub fn App.together(a: App) -> bool { a.party.len() > 0 }
 pub fn App.paused(a: App) -> bool { !a.together() && a.away() }
 
 /// Is a panel open that stops a raid played alone?
-pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Line || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Ferry || a.screen == .Log || a.screen == .Photo || a.screen == .Dev || a.screen == .Colour || a.screen == .Tune || a.screen == .Proofs || a.screen == .Sight || a.screen == .Graphics || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
+pub fn App.away(a: App) -> bool { a.screen == .Pause || a.screen == .Line || a.screen == .Settings || a.screen == .Help || a.screen == .Lab || a.screen == .Keys || a.screen == .Credits || a.screen == .Wiki || a.screen == .Wrong || a.screen == .Shelf || a.screen == .Ferry || a.screen == .Log || a.screen == .Photo || a.screen == .Dev || a.screen == .Colour || a.screen == .Tune || a.screen == .Proofs || a.screen == .Graphics || a.screen == .About || a.screen == .Shift || a.screen == .Title && a.sim.phase == .Raid }
 
 /// Is a panel open that the dodo can walk behind? What it carries and what it searches, and the map on a trip.
 /// Not at home on a phone, where the stash needs the whole screen and nothing is chasing anybody.
@@ -365,6 +369,8 @@ pub fn App.open(mut a: App, s: Screen) {
     // Opening anything puts a raised tin away. Otherwise the control going dead reads as letting go.
     if a.sim.toss > 0.0 { a.tell(sim.simply(.Lower)) }
     a.catching = 0
+    a.asked = 0
+    a.sizing = -1.0
     if s == .Play {
         a.pad.resume()
     }
@@ -395,7 +401,8 @@ pub fn App.open(mut a: App, s: Screen) {
 }
 
 pub fn App.close(mut a: App) {
-    if a.screen == .Keys || a.screen == .Sight || a.screen == .Graphics || a.screen == .Colour { a.asks |= 2; a.open(.Settings); return }
+    // Back to the row that led there.
+    if a.screen == .Keys || a.screen == .Graphics || a.screen == .Colour { let door = if a.screen == .Keys { KEYS_DOOR } else if a.screen == .Graphics { GRAPHICS_DOOR } else { COLOUR_DOOR }; a.asks |= 2; a.open(.Settings); a.ui.focus = door; return }
     if a.screen == .Wiki { let back = a.wiki.from; a.open(back); return }
     if a.screen == .Photo { a.shut_photo(); return }
     if a.screen == .Tune { a.asks |= 2; a.open(.Play); return }

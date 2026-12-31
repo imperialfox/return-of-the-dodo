@@ -263,11 +263,8 @@ pub fn App.thud(mut a: App, k: f32) { a.rumble.feel(throb(R_BLAST, k, k * 0.6, 0
 /// The dodo walked into a wall: dull, short, and more in the heavy motor than anything it does by itself.
 pub fn App.nudged(mut a: App, hard: f32) { a.rumble.feel(throb(R_BODY, 0.25 + 0.45 * hard, 0.10 + 0.25 * hard, 0.0, 0.045, 0.06 + 0.08 * hard)) }
 
-/// The choice in Settings. It answers with a shot of the revolver, so that the choice is made by feel.
-pub fn App.rumble_row(mut a: App, b: Box) {
-    let was = notch(a.set.rumble)
-    let to = a.ui.choice(1094, b, "Rumble", RUMBLES, was)
-    if to == was { return }
+/// Choose how hard it shakes, and feel it at once.
+pub fn App.set_rumble(mut a: App, to: u32) {
     a.set.rumble = NOTCHES[to.to_u64()]
     a.rumble.feel(kick_of(sim.gun_no(sim.G_REVOLVER).to_f32()))
 }

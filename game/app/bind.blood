@@ -194,48 +194,57 @@ pub fn App.catch_key(mut a: App) {
     a.ui.release = false
 }
 
+/// The actions by what they are for, each by its place in `ACTION_NAMES` or `BUTTON_NAMES`.
+priv fn key_groups(pads: bool) -> Vec<(str, Vec<u64>)> {
+    if pads { return [("Moving", [2, 3, 4]), ("Fighting", [0, 1, 5, 6, 7, 8, 9]), ("Carrying", [10, 11, 12, 13, 14])] }
+    [("Moving", [0, 1, 2, 3, 4, 5, 6, 30]), ("Fighting", [19, 8, 9, 16, 17, 7, 11, 12, 10]), ("Finding", [13, 14, 15, 28, 29, 32, 31, 18, 20]), ("Hotbar", [21, 22, 23, 24, 25, 26, 27])]
+}
+
 /// The list of actions, each with its key. Shows whichever of keyboard and controller is in hand.
 pub fn App.keys_panel(mut a: App) {
     let small = a.ui.small
     let pads = a.ui.dev == .Pad
-    let b = a.sheet(if pads { "Controller" } else { "Keys" }, 860.0, 620.0, false)
-    let n = if pads { BUTTON_ACTIONS } else { ACTIONS }
-    let foot: f32 = if !small { 50.0 } else if pads { 36.0 } else { 42.0 }
-    // More keys than buttons, so they stand in three columns.
-    let cols: u64 = if pads { 2 } else { 3 }
-    let rows = (n + cols - 1) / cols
-    // A controller has sticks to tune as well.
-    let sh: f32 = if !pads { 0.0 } else if small { 24.0 } else { 40.0 }
-    if pads {
-        a.set.stick = a.ui.slider(1090, rect(b.x, b.y, b.w, sh - 3.0), "Aiming speed", a.set.stick)
-        a.set.zone = a.ui.slider(1091, rect(b.x, b.y + sh, b.w, sh - 3.0), "Dead zone (raise it if the aim drifts)", a.set.zone)
-        a.set.assist = a.ui.slider(1092, rect(b.x, b.y + sh * 2.0, b.w, sh - 3.0), "Aim assist", a.set.assist)
-        // Left and right move a slider, so nothing beside one can be reached with a controller. Choices can stand side by side.
-        let half = b.w * 0.5 - 4.0
-        a.set.seek = a.ui.choice(1093, rect(b.x, b.y + sh * 3.0, half, sh - 3.0), "${a.button_for(6)} aims at the nearest (not in PvP)", ["Off", "On"], if a.set.seek { 1 } else { 0 }) == 1
-        a.rumble_row(rect(b.x + half + 8.0, b.y + sh * 3.0, half, sh - 3.0))
-    }
-    let top = b.y + sh * 4.0
-    let rh = sim.minf((b.h - foot - 10.0 - sh * 4.0) / rows.to_f32(), 52.0)
-    let w = (b.w + 10.0) / cols.to_f32() - 10.0
-    for i in 0..n {
-        let r = rect(b.x + (i / rows).to_f32() * (w + 10.0), top + (i % rows).to_f32() * rh, w, rh - 4.0)
-        let name = if pads { BUTTON_NAMES[i].clone() } else { ACTION_NAMES[i].clone() }
-        let waiting = a.catching == i.to_u32() + 1
-        let h = a.ui.spot(1100 + i.to_u32(), r)
-        a.ui.frame(r, CREAM, if h.hot { 0.09 } else { 0.03 }, 8.0, if waiting { GOLD } else { CREAM }, if waiting { 1.0 } else if h.hot { 0.5 } else { 0.1 }, 1.4)
-        a.ui.text(BODY, if small { 15.0 } else { 17.0 }, r.x + 12.0, r.y + r.h * 0.5, name, CREAM, 1.0, .Left)
-        if waiting { a.ui.text(HEAD, 15.0, r.x + r.w - 14.0, r.y + r.h * 0.5, if pads { "Press a button" } else { "Press a key" }, GOLD, 0.6 + 0.4 * (a.ui.time * 6.0).sin().abs(), .Right) } else {
-            let s = if pads { a.ui.grips(button_name(a.set.buttons[i])) } else { key_name(a.set.keys[i]) }
-            let kw = sim.maxf(a.ui.width(HEAD, 14.0, s) + 14.0, 24.0)
-            let _ = a.key_cap(r.x + r.w - 10.0 - kw, r.y + r.h * 0.5, s)
+    let b = a.sheet(if pads { "Buttons" } else { "Keys" }, if pads { 860.0 } else { 1040.0 }, if pads { 510.0 } else { 600.0 }, false)
+    if a.screen != .Keys { return }
+    let foot: f32 = if small { 42.0 } else { 50.0 }
+    let head: f32 = if small { 22.0 } else { 32.0 }
+    let size: f32 = if small { 15.0 } else { 17.0 }
+    let groups = key_groups(pads)
+    let rows: u64 = 0
+    for (_t, list) in groups { rows = if list.len() > rows { list.len() } else { rows } }
+    let rh = sim.minf((b.h - foot - 10.0 - head) / rows.to_f32(), 48.0)
+    let w = (b.w + 10.0) / groups.len().to_f32() - 10.0
+    let x = b.x
+    for (title, list) in groups {
+        a.ui.text(HEAD, size, x + 10.0, b.y + head * 0.45, title, DIM, 1.0, .Left)
+        for k in 0..list.len() {
+            let i = list[k]
+            let r = rect(x, b.y + head + k.to_f32() * rh, w, rh - 4.0)
+            let name = if pads { BUTTON_NAMES[i].clone() } else { ACTION_NAMES[i].clone() }
+            let waiting = a.catching == i.to_u32() + 1
+            let h = a.ui.spot(1100 + i.to_u32(), r)
+            a.ui.frame(r, CREAM, if h.hot { 0.09 } else { 0.03 }, 8.0, if waiting { GOLD } else { CREAM }, if waiting { 1.0 } else if h.hot { 0.5 } else { 0.1 }, 1.4)
+            let right = r.x + r.w - 8.0
+            let taken: f32 = 0.0
+            if waiting {
+                let s = if pads { "Press a button" } else { "Press a key" }
+                taken = a.ui.width(HEAD, 14.0, s)
+                a.ui.text(HEAD, 14.0, right, r.y + r.h * 0.5, s, GOLD, 0.6 + 0.4 * (a.ui.time * 6.0).sin().abs(), .Right)
+            } else {
+                let s = if pads { a.ui.grips(button_name(a.set.buttons[i])) } else { key_name(a.set.keys[i]) }
+                taken = sim.maxf(a.ui.width(HEAD, 14.0, s) + 14.0, 24.0)
+                let _ = a.key_cap(right - taken, r.y + r.h * 0.5, s)
+            }
+            let print = a.ui.snug(BODY, size, name, r.w - taken - 26.0)
+            a.ui.text(BODY, print, r.x + 10.0, r.y + r.h * 0.5, name, CREAM, 1.0, .Left)
+            if h.click { a.catching = i.to_u32() + 1; a.catch_pad = pads; a.ui.clicks.push(2) }
         }
-        if h.click { a.catching = i.to_u32() + 1; a.catch_pad = pads; a.ui.clicks.push(2) }
+        x += w + 10.0
     }
     let y = b.y + b.h - foot
     a.ui.text(BODY, if small { 13.0 } else { 15.0 }, b.x + 4.0, y + foot * 0.5, if a.catching != 0 { if pads { "Menu leaves it as it was." } else { "Esc leaves it as it was." } } else { "Pick a row, then press what you want there. Two that clash trade places." }, DIM, 1.0, .Left)
     if a.ui.button(1099, rect(b.x + b.w - 200.0, y, 200.0, foot), "As they were", INK2, true) {
-        if pads { a.set.buttons = home_buttons(); a.set.stick = 0.5; a.set.zone = 0.4; a.set.assist = 0.7; a.set.seek = true; a.set.rumble = 0.8 } else { a.set.keys = home_keys() }
+        if pads { a.set.buttons = home_buttons() } else { a.set.keys = home_keys() }
         a.asks |= 2
     }
 }

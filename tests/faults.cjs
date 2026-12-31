@@ -146,7 +146,7 @@ const cases = {
     return g;
   },
   async 'changing hands while a row waits'() {
-    const g = await begin(); await g.key('Escape'); await hit(g, 601); await hit(g, 708); await hit(g, 1114);
+    const g = await begin(); await g.key('Escape'); await hit(g, 601); await hit(g, 4214); await hit(g, 708); await hit(g, 1114);
     const pads = async (...b) => { await g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b.includes(i), value: b.includes(i) ? 1 : 0 })) }]; }, b); await g.step(3); };
     const a = await read(g); await pads(13); await pads(); await pads(1); await pads(); const b = await read(g);
     check(a.screen === 14 && b.screen === 10, 'picking up a controller while a key is awaited does not lock its buttons out', [a.screen, b.screen]);

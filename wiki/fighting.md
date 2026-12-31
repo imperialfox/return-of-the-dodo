@@ -22,7 +22,7 @@ A shot can send the birds up out of a tree near it. Nobody hears them, so they c
 ## A quick streak
 <!-- also: combo multiplier x2 x3 x4 x5 number under dodo killstreak downsizing restructuring -->
 
-Two retired within 2.5 seconds of each other belong to one streak, and a count such as "x4" shows under you. It pays nothing. "Damage numbers" under [Easier to see](settings.md) hides it.
+Two retired within 2.5 seconds of each other belong to one streak, and a count such as "x4" shows under you. It pays nothing. "Damage numbers" in [Settings](settings.md), under On screen, hides it.
 
 ## Cover
 <!-- also: hide wall sandbag protect crouch bullets go through -->
@@ -115,7 +115,7 @@ Friends cannot trip on yours, unless PvP is on. Then anyone may, and yours are h
 
 You start with 100 health, and a better nest raises it. A hit makes the down fly and pushes you a short way, further the harder it is, but never in the middle of a dodge and never in [horde mode](horde.md).
 
-When your health runs low the edges of the picture turn red and beat, and the colours fade. Sounds go dull too, except those of whoever is after you, and your dodo limps and breathes hard. Neither slows you or spoils your aim. A hard hit can leave you bleeding for up to 14 seconds, with a faint red at the very borders of the picture until it stops ([Easier to see](settings.md) has a switch for it). Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
+When your health runs low the edges of the picture turn red and beat, and the colours fade. Sounds go dull too, except those of whoever is after you, and your dodo limps and breathes hard. Neither slows you or spoils your aim. A hard hit can leave you bleeding for up to 14 seconds, with a faint red at the very borders of the picture until it stops ([Settings](settings.md) has a switch for it, under On screen). Health does not come back by itself on a trip unless you have [eaten](items.md), so press Mend: it picks a bandage or a poultice, whichever suits. You are slow while mending, and firing or being hit hard stops it. Going home heals you completely.
 
 ## Wind
 <!-- also: stamina breath energy tired run sprint cant run stopped running exhausted pant panting out of breath walking uses stamina -->

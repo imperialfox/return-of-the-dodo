@@ -69,7 +69,7 @@ The search box is the one real HTML field in the game, laid over the drawn one b
 - Vibration is used where the browser has it. iPhone Safari has none, for the phone or for a controller. Safari on a Mac (16.4 and later) and Chrome shake a controller; Chrome (126 and later) also has the motors in an Xbox controller's triggers, where the controller and its connection offer them.
 - What a controller feels like is mixed in game/app/rumble.blood. A browser plays one effect at a time, so a second would cut off the first; everything felt is a `Throb` (a strike, then a tail), and all of them are laid together into one level for each motor. The page only passes the levels on.
 - The heavy motor is weight and slow to start, the light one and the triggers are quick. Each gun has its own kick (`KICKS`), and an automatic's is over before its next round. A kill is the only thing with two beats. A new feeling is a line in `App.felt`.
-- "Rumble" under Settings, Controller is Off, Low, Medium or High (`NOTCHES`; saved as the number the old slider used). Low also leaves out what only goes on around the dodo: heavy feet, thunder and the heartbeat.
+- "Rumble" in Settings, under Controls, is Off, Low, Medium or High (`NOTCHES`; saved as the number the old slider used). Low also leaves out what only goes on around the dodo: heavy feet, thunder and the heartbeat.
 - The push a shot gives the picture is part of `jolt`, which is taken back out of the mouse's aim, so it never moves where shots go. It follows "Camera shake".
 
 - A twirl (`App.fidgets`) shares the run click and the walking thumb, because with the stick at rest neither did anything. On a keyboard it has a key of its own: tapping Shift would do, but five taps of it bring up a Windows dialogue. It is an order (`Deed.Twirl`) that only makes an event, so friends and recordings see it and no rule does.
@@ -102,7 +102,7 @@ Floats: 0–1 size, 2–5 safe insets (top, right, bottom, left), 6–7 pointer,
 - None of this has been tried on a real Deck.
 
 ## Choosing keys and buttons
-Settings has a Keys row (Controller with a controller in hand). Pick an action, then press what it should be on. The table above is the starting point.
+Settings has "Change the keys" under Controls ("Change the buttons" with a controller in hand), sorted by what they are for (`key_groups`, where a new action needs its place). Pick an action, then press what it should be on. The table above is the starting point.
 
 - `Pad.read` turns the pressed key into the usual key of its action, so everything after it, and any new feature, asks for the usual key. `game/app/bind.blood` holds the lists. Add a new action there or it cannot be moved.
 - Two that clash trade places, so no action is ever without a key.

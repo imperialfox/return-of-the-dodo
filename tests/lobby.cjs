@@ -58,7 +58,7 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  lobby:
   check(await pvp(one) && await pvp(two), 'PvP is on unless somebody turns it off, in old settings too');
   for (const g of both) { await g.page.keyboard.press('Escape'); await pass(3); await press(g, 601); await pass(6); }
   await one.shot(`${out}/lobby_settings.jpg`); await two.shot(`${out}/lobby_settings_phone.jpg`);
-  await press(one, 712); await pass(3);
+  await press(one, 4215); await press(one, 712); await pass(3);
   check(!await pvp(one) && await pvp(two), 'and Settings turns it off');
   for (const g of both) { await g.page.keyboard.press('Escape'); await pass(3); await g.page.keyboard.press('Escape'); await pass(3); }
   for (const g of both) { await g.page.keyboard.press('Escape'); await pass(3); await press(g, 605); await pass(6); await press(g, 908); await pass(12); }

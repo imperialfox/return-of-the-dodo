@@ -40,8 +40,7 @@ pub fn App.panels(mut a: App) {
         .Ship => a.ship_panel()
         .Story => a.story_panel()
         .Proofs => a.proofs_panel()
-        .Sight => a.sight_panel()
-        .Graphics => a.graphics_panel()
+        .Graphics => a.settings_panel()
         .About => a.about_panel()
         .Glass => a.glass_panel()
         .Shift => a.shift_panel()
@@ -730,57 +729,6 @@ priv fn App.map_of(mut a: App, w: sim.World) {
     }
     if more > 0 { a.ui.text(BODY, size, x, y + 4.0, unfound(more), DIM, 1.0, .Left); y += 24.0 }
     let _ = a.walk_lines(w, x, y)
-}
-
-priv fn App.settings_panel(mut a: App) {
-    let b = a.sheet("Settings", 760.0, 600.0, false)
-    if a.screen != .Settings { return }
-    // In the heading, because below it every bit of room is taken.
-    let (tw, th): (f32, f32) = if a.ui.small { (150.0, 41.0) } else { (180.0, 44.0) }
-    if a.ui.button(3419, rect(b.x + b.w - tw - 44.0, b.y - th - (if a.ui.small { 1.0 } else { 7.0 }), tw, th), "Make it easier", GOLD, true) { a.open(.Sight); return }
-    let dw: f32 = if a.ui.small { 108.0 } else { 124.0 }
-    if a.ui.button(COLOUR_DOOR, rect(b.x + b.w - tw - dw - 52.0, b.y - th - (if a.ui.small { 1.0 } else { 7.0 }), dw, th), "Colour", INK2, true) { a.open(.Colour); return }
-    // Gunfire and music are only choices where there are recordings to choose, and share a row. On a short screen the last two rows then share one too, so that every row stays big enough for a thumb.
-    let either = a.taped || a.scored
-    let more: f32 = if either { 1.0 } else { 0.0 }
-    let tight = either && b.h / 9.0 < 44.0
-    let rh = sim.minf(b.h / (if tight { 8.0 } else { 8.0 + more }), 54.0)
-    a.set.sfx = a.ui.slider(700, rect(b.x, b.y + 0.0 * rh, b.w, rh - 3.0), "Sounds", a.set.sfx)
-    let half = b.w * 0.5 - 4.0
-    if a.scored {
-        a.set.tunes = a.ui.choice(710, if a.taped { rect(b.x + half + 8.0, b.y + 1.0 * rh, half, rh - 3.0) } else { rect(b.x, b.y + 1.0 * rh, b.w, rh - 3.0) }, "Music", ["Recorded", "Made by the game"], a.set.tunes)
-    }
-    if a.taped {
-        let guns = a.ui.choice(709, rect(b.x, b.y + 1.0 * rh, if a.scored { half } else { b.w }, rh - 3.0), "Gun sounds", ["Recorded", "Made by the game"], a.set.guns)
-        // One shot from the pistol, to hear the difference.
-        if guns != a.set.guns { a.set.guns = guns; a.cue(number(.Shot), 0.7, 0.0, sim.G_PISTOL.to_f32(), 0.0) }
-    }
-    let y = b.y + more * rh
-    a.set.music = a.ui.slider(701, rect(b.x, y + 1.0 * rh, half, rh - 3.0), "Music volume", a.set.music)
-    a.set.grade = a.ui.choice(GRADED, rect(b.x + half + 8.0, y + 1.0 * rh, half, rh - 3.0), "Colour grade", ["Off", "On"], a.set.grade)
-    a.set.ambience = a.ui.slider(702, rect(b.x, y + 2.0 * rh, half, rh - 3.0), "Wind and sea", a.set.ambience)
-    // The grain is part of the grade, so with that off there is nothing to choose.
-    if a.set.grade == 1 { let v = a.ui.choice(GRAINED, rect(b.x + half + 8.0, y + 2.0 * rh, half, rh - 3.0), "Film grain", ["On High and up", "On", "Off"], a.set.grain); if v != a.set.grain { a.want_grain(v) } }
-    else { let _ = a.ui.choice(GRAINED, rect(b.x + half + 8.0, y + 2.0 * rh, half, rh - 3.0), "Film grain", ["Off with the grade", "Off with the grade"], 0) }
-    // The health bar has half a row: beside the interface size, or beside the shaking where PvP has that place.
-    let split = a.linked && tight
-    a.set.shake = a.ui.slider(703, rect(b.x, y + 3.0 * rh, if split { half } else { b.w }, rh - 3.0), "Camera shake", a.set.shake)
-    a.set.pulse = a.ui.choice(PULSE, rect(b.x + half + 8.0, y + (if split { 3.0 } else { 5.0 }) * rh, half, rh - 3.0), "Health bar", PULSES, a.set.pulse)
-    a.set.assist = a.ui.slider(704, rect(b.x, y + 4.0 * rh, b.w, rh - 3.0), "Aim assist (controller and touch)", a.set.assist)
-    // Only where there is somebody to hurt.
-    a.set.size = a.ui.slider(705, rect(b.x, y + 5.0 * rh, half, rh - 3.0), "Interface size", a.set.size)
-    // On a short screen three share the last row.
-    let w = if tight { (b.w - 16.0) / 3.0 } else { half }
-    // It leads to a page of its own, and says here what is chosen there.
-    if a.ui.choice(706, rect(b.x, y + 6.0 * rh, w, rh - 3.0), "Graphics", [GRADE_NAMES[a.set.level()], GRADE_NAMES[a.set.level()]], 0) == 1 { a.open(.Graphics); return }
-    a.set.readout = a.ui.choice(711, rect(b.x + w + 8.0, y + 6.0 * rh, w, rh - 3.0), "Live readout", ["Off", "On"], a.set.readout)
-    // Whichever suits the device in hand: a thumb has no keys, and a keyboard has no thumbs.
-    let last = if tight { rect(b.x + (w + 8.0) * 2.0, y + 6.0 * rh, w, rh - 3.0) } else { rect(b.x, y + 7.0 * rh, if a.linked { half } else { b.w }, rh - 3.0) }
-    if a.linked { a.set.pvp = a.ui.choice(712, rect(b.x + half + 8.0, y + (if tight { 5.0 } else { 7.0 }) * rh, half, rh - 3.0), "PvP together", ["Off", "On"], if a.set.pvp { 1 } else { 0 }) == 1 }
-    if a.ui.dev != .Touch { if a.ui.choice(708, last, if a.ui.dev == .Pad { "Controller" } else { "Keys" }, ["Change", "Change "], 0) == 1 { a.open(.Keys) } }
-    else { a.set.lefty = a.ui.choice(707, last, "Touch layout", ["Right-handed", "Left-handed"], if a.set.lefty { 1 } else { 0 }) == 1 }
-    // The chosen health bar in its own corner, to judge by, where the page leaves that corner free.
-    if a.screen == .Settings && !a.ui.small && a.ui.dev != .Touch && b.x > a.ui.l + 340.0 { a.vitals() }
 }
 
 priv fn App.help_panel(mut a: App) {

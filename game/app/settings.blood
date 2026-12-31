@@ -1,0 +1,400 @@
+/// Settings: six groups down the left, what is in the chosen one down the right, and the dodo in sight between them, so
+/// that a change to the light or the colours is seen as it is made. The same shape as the pause menu.
+/// Every setting has one place, and one line that says what it does.
+namespace app
+
+/// The rows that lead further, and a level of graphics, its place in `PICTURES` added.
+pub const GRAPHICS_DOOR: u32 = 706
+pub const KEYS_DOOR: u32 = 708
+priv const GRADE_ONE: u32 = 3620
+/// The buttons of the groups, in this order.
+priv const PART: u32 = 4210
+priv const SET_PARTS: [(str, u32); 6] = [("Sound", S_SOUND), ("Picture", S_PICTURE), ("On screen", S_GLASS), ("Comfort", S_EYE), ("Controls", S_PAD), ("Game", S_BEAK)]
+priv const P_SCREEN: u32 = 2
+
+/// What a row is: a name over those that follow, an amount, on or off, one of several, or the way to a page.
+@derive(Copy, Eq)
+priv enum Kind { Head, Slide, Flick, Pick, Door }
+
+/// `at` is where it stands now: from 0 to 1 for an amount, otherwise a place in `names`.
+priv struct Row { id: u32, kind: Kind, name: str, at: f32, names: Vec<str>, says: str, off: bool }
+
+priv fn titled(name: str) -> Row { Row { id: 0, kind: .Head, name: name.clone(), at: 0.0, names: [], says: "", off: false } }
+priv fn slide(id: u32, name: str, at: f32, says: str) -> Row { Row { id, kind: .Slide, name: name.clone(), at, names: [], says: says.clone(), off: false } }
+priv fn flick(id: u32, name: str, on: bool, says: str) -> Row { Row { id, kind: .Flick, name: name.clone(), at: if on { 1.0 } else { 0.0 }, names: [], says: says.clone(), off: false } }
+priv fn pick(id: u32, name: str, names: Vec<str>, at: u32, says: str) -> Row { Row { id, kind: .Pick, name: name.clone(), at: at.to_f32(), names: names.clone(), says: says.clone(), off: false } }
+priv fn door(id: u32, name: str, now: str, says: str) -> Row { Row { id, kind: .Door, name: name.clone(), at: 0.0, names: [now.clone()], says: says.clone(), off: false } }
+
+/// What is in the chosen group, for this copy of the game and the device in hand.
+priv fn App.set_rows(a: App) -> Vec<Row> {
+    let s = a.set
+    let out: Vec<Row> = []
+    match a.part {
+        0 => {
+            out.push(titled("How loud"))
+            out.push(slide(700, "Sounds", s.sfx, "Everything you hear except music, wind and sea."))
+            out.push(slide(701, "Music", s.music, "How loud the music plays."))
+            out.push(slide(702, "Wind and sea", s.ambience, "How loud the island itself is."))
+            out.push(titled("Which sounds"))
+            // Only choices where there are recordings to choose.
+            if a.taped { out.push(pick(709, "Gun sounds", ["Recorded", "Made by the game"], s.guns, "Recordings of real guns, or the sounds the game makes itself. Changing it fires one shot.")) }
+            if a.scored { out.push(pick(710, "Music played", ["Recorded", "Made by the game"], s.tunes, "Recorded pieces, or the tunes the game makes itself.")) }
+            out.push(flick(3863, "Sounds in words", s.words == 1, "Writes footsteps, voices and shots from out of sight on the left, with a dart to where they came from."))
+        }
+        1 => {
+            out.push(titled("Quality"))
+            out.push(door(GRAPHICS_DOOR, "Graphics level", GRADE_NAMES[s.level()], "How much the picture asks of your device."))
+            out.push(slide(3628, "Scenery amount", s.scenery, "Grass, flowers and litter. Whatever can hide somebody is always drawn."))
+            let caps: Vec<str> = []
+            for n in CAP_NAMES { caps.push(n.clone()) }
+            out.push(pick(3629, "Pictures a second", caps, cap_place(s.cap), "A limit saves battery and keeps the device cool."))
+            out.push(titled("Look"))
+            out.push(pick(3630, "Motion blur", ["On High and up", "On", "Off"], s.blur, "A light smear behind whatever moves fast."))
+            out.push(flick(GRADED, "Colour grade", s.grade == 1, "Your own colours, laid over the picture."))
+            // The grain is part of the grade, so with that off there is nothing to choose.
+            let grain = pick(GRAINED, "Film grain", if s.grade == 1 { ["On High and up", "On", "Off"] } else { ["Off with the grade"] }, if s.grade == 1 { s.grain } else { 0 }, "A fine grain, part of the colour grade.")
+            grain.off = s.grade != 1
+            out.push(grain)
+            out.push(door(COLOUR_DOOR, "Edit the colours", "", "Opens the colour page, with its nodes and sliders."))
+        }
+        2 => {
+            out.push(titled("Size"))
+            out.push(slide(705, "Interface size", if a.sizing >= 0.0 { a.sizing } else { s.size }, "Makes every button and panel larger or smaller."))
+            out.push(pick(3411, "Small print", ["Usual", "Bigger"], s.print, "The smallest words grow the most."))
+            out.push(titled("What is shown"))
+            out.push(pick(PULSE, "Health bar", ["Tail plume", "Long dodo", "Quiet one"], s.pulse, "Three ways to show the same health."))
+            out.push(flick(3416, "Red edges when bleeding", s.rim == 1, "A faint red at the borders of the picture while you bleed."))
+            out.push(flick(3413, "Damage numbers", s.tally == 1, "Shows what each hit took off."))
+            out.push(flick(3414, "Signs to the ways out", s.compass == 1, "Small signs at the edge that point to the ways out and to your remains."))
+            out.push(flick(711, "Live readout", s.readout == 1, "Pictures a second and more, in the top right corner."))
+        }
+        3 => {
+            out.push(titled("Easier to see"))
+            out.push(pick(3410, "Colours", ["Usual", "Red and green alike", "Blue and yellow alike"], s.eyes, "For eyes to which two colours look alike: swaps green, gold and red for others."))
+            out.push(slide(3418, "Circle round the dodo", s.halo, "How big the circle of light around you is."))
+            out.push(slide(3417, "Darkness out of sight", s.shade, "How dark it is where the dodo cannot see."))
+            out.push(flick(3415, "Ring round enemies", s.ring == 1, "Rings everyone you can see. Red means they are after you."))
+            out.push(titled("Shakes and flashes"))
+            out.push(slide(703, "Camera shake", s.shake, "How hard the picture shakes with shots and blasts."))
+            out.push(pick(3412, "Lightning and gunfire", ["Flash", "Glow softly"], s.calm, "Let them glow instead of flashing."))
+            out.push(flick(3870, "Dark edges when aiming", s.focus == 1, "The borders darken softly while you hold your aim."))
+        }
+        4 => {
+            let aim = pick(3865, "Taking careful aim", ["Hold the button", "Press once"], s.press_aim, "Hold the button, or press once to start and once to stop. Running or opening a panel stops it too.")
+            let assist = slide(704, "Aim assist", s.assist, "Slows and leans your aim near an enemy you can see. It starts at 70.")
+            match a.ui.dev {
+                .Mouse => {
+                    out.push(titled("Hold or press"))
+                    out.push(pick(3864, "Running", ["Hold the key", "Press once"], s.press_run, "Hold the key, or press once and run until you stop."))
+                    out.push(aim)
+                    out.push(titled("Keys"))
+                    out.push(door(KEYS_DOOR, "Change the keys", "", "All $ACTIONS keys, sorted by what they are for."))
+                }
+                .Touch => {
+                    out.push(titled("Touch"))
+                    out.push(assist)
+                    out.push(pick(707, "Touch layout", ["Right-handed", "Left-handed"], if s.lefty { 1 } else { 0 }, "Swaps the sides of the sticks and buttons."))
+                }
+                .Pad => {
+                    out.push(titled("Aim"))
+                    out.push(slide(1090, "Aiming speed", s.stick, "How quickly the right stick turns the dodo. It starts at 50."))
+                    out.push(slide(1091, "Dead zone", s.zone, "Raise it if the aim drifts by itself. It starts at 40."))
+                    out.push(assist)
+                    out.push(flick(1093, "${a.button_for(6)} aims at the nearest", s.seek, "Turns to the nearest enemy you can see. Never on trips with PvP."))
+                    out.push(titled("Buttons"))
+                    out.push(aim)
+                    out.push(pick(1094, "Rumble", ["Off", "Low", "Medium", "High"], notch(s.rumble), "How hard the controller shakes."))
+                    out.push(door(KEYS_DOOR, "Change the buttons", "", "All $BUTTON_ACTIONS buttons, sorted by what they are for."))
+                }
+            }
+        }
+        _ => {
+            out.push(titled("Trips"))
+            out.push(pick(3866, "Pace of a trip", ["Usual", "A little slower", "Slower"], s.pace, "Slows everybody down together. Only when you play alone, and not at the mill."))
+            // Only where there is somebody to hurt.
+            if a.linked { out.push(flick(712, "PvP together", s.pvp, "Can dodos hurt each other on trips you start?")) }
+        }
+    }
+    move out
+}
+
+/// A row was given another value.
+priv fn App.turned(mut a: App, id: u32, v: f32) {
+    let n = v.to_u32()
+    match id {
+        700 => { a.set.sfx = v }
+        701 => { a.set.music = v }
+        702 => { a.set.ambience = v }
+        // One shot from the pistol, to hear the difference.
+        709 => { a.set.guns = n; a.cue(number(.Shot), 0.7, 0.0, sim.G_PISTOL.to_f32(), 0.0) }
+        710 => { a.set.tunes = n }
+        3863 => { a.set.words = n }
+        3628 => { a.set.scenery = v }
+        // Whether pictures come late depends on how many are asked for, so that is judged afresh.
+        3629 => { a.set.cap = CAPS[n.to_u64()]; a.asks |= 32 }
+        3630 => { a.set.blur = n }
+        GRADED => { a.set.grade = n }
+        GRAINED => { a.want_grain(n) }
+        // By hand it is taken when let go: sooner, and the slider would run away from under the thumb.
+        705 => { if a.ui.dev != .Pad && a.ui.down { a.sizing = v } else { a.set.size = v } }
+        3411 => { a.set.print = n }
+        PULSE => { a.set.pulse = n }
+        3416 => { a.set.rim = n }
+        3413 => { a.set.tally = n }
+        3414 => { a.set.compass = n }
+        711 => { a.set.readout = n }
+        3410 => { a.set.eyes = n }
+        3418 => { a.set.halo = v }
+        3417 => { a.set.shade = v }
+        3415 => { a.set.ring = n }
+        703 => { a.set.shake = v }
+        3412 => { a.set.calm = n }
+        3870 => { a.set.focus = n }
+        3864 => { a.set.press_run = n }
+        3865 => { a.set.press_aim = n }
+        704 => { a.set.assist = v }
+        707 => { a.set.lefty = n == 1 }
+        1090 => { a.set.stick = v }
+        1091 => { a.set.zone = v }
+        1093 => { a.set.seek = n == 1 }
+        1094 => { a.set_rumble(n) }
+        3866 => { a.set.pace = n }
+        712 => { a.set.pvp = n == 1 }
+        _ => {}
+    }
+}
+
+/// One row in `b`. True when it was pressed and leads further; anything else it does by itself.
+priv fn App.row(mut a: App, r: Row, b: Box, line: bool) -> bool {
+    let small = a.ui.small
+    let pad = a.ui.dev == .Pad
+    let h = a.ui.spot(r.id, b)
+    if h.hot { a.asked = r.id }
+    let cy = b.y + b.h * 0.5
+    let end = b.x + b.w - 8.0
+    if line { a.ui.fill(rect(b.x + 6.0, b.y - 0.6, b.w - 12.0, 1.2), CREAM, 0.12, 0.0) }
+    if h.hot { a.ui.frame(b, CREAM, 0.08, 8.0, CREAM, 0.5, 1.4) } else if a.asked == r.id { a.ui.fill(b, CREAM, 0.07, 8.0) }
+    let shown: f32 = if r.off { 0.5 } else { 1.0 }
+    let size: f32 = if small { 16.0 } else { 18.0 }
+    // Where what stands at the right begins.
+    let from = end
+    if r.kind == .Slide {
+        let bar = rect(b.x + b.w * 0.5, cy - 4.0, b.w * 0.36, 8.0)
+        let v = r.at
+        // Only from the bar itself, so that a touch on the name asks what it does and changes nothing.
+        if !pad && a.ui.down && a.ui.grab == r.id && a.ui.gx >= bar.x - 14.0 { v = sim.sat((a.ui.px - bar.x) / bar.w) }
+        if pad && h.hot && a.ui.nav_x != 0 { v = sim.sat(v + a.ui.nav_x.to_f32() * 0.05); a.ui.nav_x = 0 }
+        if pad && h.click { v = if v > 0.95 { 0.0 } else { sim.sat(v + 0.1) } }
+        if v != r.at { a.turned(r.id, v) }
+        a.ui.fill(bar, CREAM, 0.18, 4.0)
+        a.ui.fill(rect(bar.x, bar.y, bar.w * v, bar.h), GOLD, 1.0, 4.0)
+        a.ui.fill(rect(bar.x + bar.w * v - 9.0, bar.y - 5.0, 18.0, 18.0), CREAM, 1.0, 9.0)
+        a.ui.text(BODY, size - 2.0, end, cy, "${(v * 100.0 + 0.5).to_u32()}", DIM, 1.0, .Right)
+        from = bar.x - 8.0
+    } else if r.kind == .Flick {
+        let on = r.at > 0.5
+        if h.click { on = !on; a.turned(r.id, if on { 1.0 } else { 0.0 }); a.ui.clicks.push(2) }
+        let q = rect(end - 46.0, cy - 13.0, 46.0, 26.0)
+        a.ui.frame(q, if on { GOLD } else { INK2 }, 0.95, 13.0, CREAM, 0.25, 1.2)
+        a.ui.fill(rect(if on { q.x + q.w - 23.0 } else { q.x + 3.0 }, q.y + 3.0, 20.0, 20.0), if on { CREAM } else { DIM }, 1.0, 10.0)
+        from = q.x
+    } else if r.kind == .Pick {
+        let n = r.names.len().to_i32()
+        let at = sim.minf(r.at, (n - 1).to_f32()).to_i32()
+        let left = end - 26.0 - a.ui.width(HEAD, size - 1.0, r.names[at.to_u64()]) - 10.0
+        let by: i32 = if h.alt { -1 } else if !h.click { 0 } else if !pad && (a.ui.px - left).abs() < (if a.ui.dev == .Touch { 24.0 } else { 17.0 }) { -1 } else { 1 }
+        if pad && h.hot && a.ui.nav_x != 0 { by = a.ui.nav_x; a.ui.nav_x = 0 }
+        if by != 0 && !r.off {
+            at = (at + by + n) % n
+            a.turned(r.id, at.to_f32())
+            a.ui.clicks.push(2)
+        }
+        let word = r.names[at.to_u64()].clone()
+        from = end - 26.0 - a.ui.width(HEAD, size - 1.0, word) - 18.0
+        a.ui.text(HEAD, size - 1.0, end - 26.0, cy, word, if r.off { DIM } else { GOLD }, shown, .Right)
+        if !r.off {
+            a.ui.sym(14.0, end - 9.0, cy, S_ON, if h.hot { CREAM } else { DIM }, 1.0)
+            a.ui.sym(14.0, from + 8.0, cy, S_BACK, if h.hot { CREAM } else { DIM }, 1.0)
+        }
+    } else {
+        let word = r.names[0].clone()
+        a.ui.sym(16.0, end - 9.0, cy, S_ON, CREAM, 1.0)
+        a.ui.text(HEAD, size - 1.0, end - 26.0, cy, word, GOLD, 1.0, .Right)
+        from = end - 26.0 - a.ui.width(HEAD, size - 1.0, word)
+        if h.click { a.ui.clicks.push(2) }
+    }
+    a.ui.text(BODY, a.ui.snug(BODY, size, r.name, from - b.x - 14.0), b.x + 8.0, cy, r.name, CREAM, shown, .Left)
+    r.kind == .Door && h.click
+}
+
+/// What the row last pointed at does, and for two of them a look at it. Without `show` it only measures.
+priv fn App.explain(mut a: App, rows: [Row], x: f32, y: f32, w: f32, size: f32, show: bool) -> f32 {
+    let says = ""
+    for r in rows { if r.kind != .Head && r.id == a.asked { says = r.says.clone() } }
+    if says.len() == 0 {
+        // On a phone there is no room to say so.
+        if a.ui.small { return 0.0 }
+        says = match a.ui.dev { .Mouse => "Point at a setting to see what it does.", .Pad => "Move to a setting to see what it does.", .Touch => "Touch a setting to see what it does." }
+    }
+    let tall = if show { a.ui.para(BODY, size, x, y, w, says, CREAM, 1.0) } else { a.ui.para_tall(BODY, size, w, says) }
+    if a.asked != 3410 && a.asked != 3863 { return tall }
+    let cy = y + tall + size * 0.85
+    let at = x
+    if show && a.asked == 3410 {
+        for (hex, word) in [(LEAF, "Fine"), (GOLD, "Look here"), (RED, "Trouble")] {
+            a.ui.fill(rect(at, cy - 7.0, 14.0, 14.0), hex, 1.0, 4.0)
+            a.ui.text(BODY, size - 1.0, at + 18.0, cy, word, CREAM, 1.0, .Left)
+            at += a.ui.width(BODY, size - 1.0, word) + 27.0
+        }
+    } else if show {
+        let k: f32 = if a.set.words == 1 { 1.0 } else { 0.5 }
+        for (word, turn) in [("Footsteps", 1.2f32), ("Gunshot", -2.2)] {
+            a.ui.dart(at + 8.0, cy, size * 0.6, turn, GOLD, k)
+            a.ui.text(BODY, size - 1.0, at + 20.0, cy, word, CREAM, k, .Left)
+            at += a.ui.width(BODY, size - 1.0, word) + 30.0
+        }
+    }
+    tall + size * 1.6
+}
+
+/// The levels of graphics, in the place of the group they belong to.
+priv fn App.levels(mut a: App, b: Box) {
+    let small = a.ui.small
+    let head: f32 = if small { 26.0 } else { 34.0 }
+    let gap: f32 = if small { 4.0 } else { 6.0 }
+    let note: f32 = if small { 60.0 } else { 80.0 }
+    let bh = sim.minf((b.h - head - note) / 4.0 - gap, 46.0)
+    a.ui.text(HEAD, if small { 15.0 } else { 17.0 }, b.x + 8.0, b.y + head * 0.45, "Graphics level", DIM, 1.0, .Left)
+    let at = a.set.level()
+    let now = at
+    let w = (b.w - gap) * 0.5
+    // The two that look after themselves first, then from the least to the most.
+    let k: f32 = 0.0
+    for i in [0u64, 7, 1, 2, 3, 4, 5, 6] {
+        let q = rect(b.x + (k % 2.0) * (w + gap), b.y + head + (k / 2.0).floor() * (bh + gap), w, bh)
+        if a.ui.button(GRADE_ONE + i.to_u32(), q, GRADE_NAMES[i], if i == at { CREAM } else { INK2 }, true) { now = i }
+        k += 1.0
+    }
+    if now != at { a.set.quality = PICTURES[now]; a.asks |= 32; if PICTURES[now] == DECK { a.set.print = 1; if a.set.cap == 0 { a.set.cap = 45 } } }
+    let _ = a.ui.para(BODY, if small { 14.5 } else { 17.0 }, b.x + 8.0, b.y + head + 4.0 * (bh + gap) + (if small { 2.0 } else { 8.0 }), b.w - 16.0, GRADE_WORDS[now], CREAM, 1.0)
+}
+
+/// Settings, and the levels of graphics, which stand in the same frame.
+pub fn App.settings_panel(mut a: App) {
+    let small = a.ui.small
+    let pads = a.ui.dev == .Pad
+    if a.sizing >= 0.0 && !a.ui.down { a.set.size = a.sizing; a.sizing = -1.0 }
+    if a.part >= SET_PARTS.len().to_u32() { a.part = 0 }
+    if a.ui.page != 0 {
+        let to = (a.part + (if a.ui.page > 0 { 1 } else { 5 })) % 6
+        a.ui.page = 0
+        a.show_part(to)
+        a.ui.clicks.push(1)
+    }
+    // A controller starts on the group on show.
+    if pads && a.ui.focus == 0 { a.ui.focus = PART + a.part }
+    let edge: f32 = if small { 10.0 } else { 20.0 }
+    let (left, right) = (a.ui.l + edge, a.ui.w - a.ui.r - edge)
+    let top = a.ui.t + (if small { 46.0 } else { 70.0 })
+    let foot = a.ui.h - a.ui.b - (if small { 6.0 } else { 20.0 })
+    let rw: f32 = if small { 148.0 } else { 220.0 }
+    let gap: f32 = if small { 8.0 } else { 16.0 }
+    let mh: f32 = if small { 54.0 } else { 72.0 }
+    // The group on the right gives way so that the way on keeps its place at the foot. Where the picture is too narrow for that, it ends above it.
+    let most: f32 = if small { 336.0 } else { 452.0 }
+    let pw = sim.minf(most, right - left - rw - gap * 2.0 - 132.0)
+    if pw < most * 0.85 { pw = sim.minf(most, right - left - rw - gap) }
+    let beside = right - left - rw - pw - gap * 2.0 >= 120.0
+    a.top = a.ui.t
+    a.foot = a.ui.h
+    a.shut = right - pw
+    a.ui.label(HEAD, if small { 22.0 } else { 30.0 }, left + 2.0, a.ui.t + (if small { 27.0 } else { 34.0 }), "Settings", CREAM, 1.0, .Left)
+
+    // The groups, and the way back at the foot of the same side.
+    let (pad, step, tallest): (f32, f32, f32) = if small { (6.0, 3.0, 42.0) } else { (10.0, 6.0, 48.0) }
+    let caps: f32 = if pads { 34.0 } else { 0.0 }
+    let bh = sim.minf((foot - top - pad * 2.0 - step * 5.0 - gap - caps) / 7.0, tallest)
+    let rail = rect(left, top, rw, pad * 2.0 + bh * 6.0 + step * 5.0 + caps)
+    a.ui.pane(rail, LESSER)
+    for i in 0..SET_PARTS.len() {
+        let (name, code) = SET_PARTS[i]
+        let n = i.to_u32()
+        if a.ui.entry(PART + n, rect(left + pad, top + pad + i.to_f32() * (bh + step), rw - pad * 2.0, bh), code, CREAM, name, if n == a.part { CREAM } else { INK2 }, true) { a.show_part(n) }
+    }
+    if pads {
+        let cy = rail.y + rail.h - pad - 12.0
+        let w = a.key_cap(left + pad, cy, a.ui.grips("LB"))
+        a.ui.text(BODY, a.ui.snug(BODY, 15.0, "change group", rw - pad * 2.0 - w * 2.0 - 8.0), left + rw * 0.5, cy, "change group", CREAM, 1.0, .Mid)
+        let far = sim.maxf(a.ui.width(HEAD, 14.0, a.ui.grips("RB")) + 14.0, 24.0)
+        let _ = a.key_cap(left + rw - pad - far, cy, a.ui.grips("RB"))
+    }
+    let back = rect(left, foot - bh, rw, bh)
+
+    let rows = a.set_rows()
+    let y = a.ui.t + (if small { 10.0 } else { 20.0 })
+    let room = (if beside { foot } else { foot - mh - gap }) - y
+    let size: f32 = if small { 14.5 } else { 17.0 }
+    if a.screen == .Graphics {
+        let tall = sim.minf(room, if small { 292.0 } else { 342.0 })
+        a.ui.pane(rect(right - pw, y, pw, tall), MAIN)
+        a.levels(rect(right - pw + pad, y + pad, pw - pad * 2.0, tall - pad * 2.0))
+    } else {
+        // A phone is too short for the names over the rows.
+        let hh: f32 = if small { 0.0 } else { 34.0 }
+        let note: f32 = if small { 0.0 } else { 88.0 }
+        let heads: f32 = 0.0
+        for r in rows { if r.kind == .Head { heads += 1.0 } }
+        let n = rows.len().to_f32() - heads
+        let rh = sim.minf((room - pad * 2.0 - hh * heads - note) / n, 44.0)
+        let tall = pad * 2.0 + hh * heads + rh * n + note
+        a.ui.pane(rect(right - pw, y, pw, tall), MAIN)
+        let q = rect(right - pw + pad, y + pad, pw - pad * 2.0, rh)
+        let line = false
+        for r in rows {
+            if r.kind == .Head {
+                if !small { a.ui.text(HEAD, 17.0, q.x + 8.0, q.y + hh * 0.52, r.name, DIM, 1.0, .Left); line = false }
+                q.y += hh
+                continue
+            }
+            if a.row(r, q, line) {
+                if r.id == GRAPHICS_DOOR { a.open(.Graphics); a.ui.focus = GRADE_ONE + a.set.level().to_u32() } else if r.id == KEYS_DOOR { a.open(.Keys) } else { a.open(.Colour) }
+                return
+            }
+            line = true
+            q.y += rh
+        }
+        if !small {
+            a.ui.fill(rect(q.x, q.y + 6.0, q.w, 1.2), CREAM, 0.2, 0.0)
+            let _ = a.explain(rows, q.x + 8.0, q.y + 14.0, q.w - 16.0, size, true)
+        }
+    }
+
+    // The chosen health bar as it is now, to judge by, where there is room for it.
+    if a.screen == .Settings && a.part == P_SCREEN && !small && a.ui.dev != .Touch {
+        let up = back.y - 14.0 - a.vitals_tall()
+        if up > rail.y + rail.h + 8.0 { a.vitals_at(left + 6.0, up) }
+    }
+
+    if a.ui.entry(1, back, S_BACK, CREAM, "Back", INK2, true) { a.close(); return }
+    // From the title there is nothing yet to carry on with.
+    let (x0, x1) = (left + rw + gap, if beside { right - pw - gap } else { right })
+    let mw = sim.minf(300.0, x1 - x0)
+    let go = rect((x0 + x1 - mw) * 0.5, foot - mh, mw, mh)
+    if a.from != .Title { if a.ui.entry(600, go, S_PLAY, INK, "Carry on", GOLD, true) { a.asks |= 2; a.open(.Play); return } }
+    if small && a.screen == .Settings {
+        let tall = a.explain(rows, 0.0, 0.0, mw - 16.0, size, false)
+        if tall > 0.0 {
+            let q = rect(go.x, (if a.from != .Title { go.y - 8.0 } else { foot }) - tall - 12.0, mw, tall + 12.0)
+            a.ui.pane(q, CARD)
+            let _ = a.explain(rows, q.x + 8.0, q.y + 6.0, mw - 16.0, size, true)
+        }
+    }
+}
+
+/// Go to a group, from the levels of graphics as well.
+priv fn App.show_part(mut a: App, n: u32) {
+    if a.screen == .Graphics { a.asks |= 2; a.open(.Settings) }
+    a.part = n
+    a.asked = 0
+    a.ui.focus = PART + n
+}

@@ -1,6 +1,11 @@
 # Settings and saves
 <!-- also: options menu configure -->
 
+## The groups in Settings
+<!-- also: options menu group comfort -->
+
+Settings are in six groups down the left: Sound, Picture, On screen, Comfort, Controls and Game. What is in the chosen one stands on the right, with the dodo in between, so you can see what a change does. Point at a row, or touch its name, to read what it is for. Controls shows only what suits the device in your hands. With a controller the shoulder buttons go from group to group.
+
 ## How rough it is
 <!-- also: difficulty easy hard gentle fair harsh mode easier harder -->
 
@@ -40,7 +45,7 @@ Every other copy of the game moves by file: "Keep a copy" in the nest, then "Loa
 ## The health bar
 <!-- also: health bar hp life feather plume long dodo quiet hud style look plucked -->
 
-"Health bar" in Settings changes how your health is shown, also in the middle of a trip. All three tell you the same.
+"Health bar" in Settings, under On screen, changes how your health is shown, also in the middle of a trip. All three tell you the same.
 
 - **Tail plume**: a tail feather in the colours of your dodo. Hits strip it back to the bare quill.
 - **Long dodo**: one very long dodo, in the colours of yours. Hits pluck it, from the tail end up, and its face shows how it feels about that.
@@ -53,12 +58,12 @@ With the last two, a small feather shows your load as well: the fuller it is, th
 ## Sound and music
 <!-- also: audio volume mute gun sounds recorded music -->
 
-Sounds, music, and wind and sea each have their own level in Settings. If your copy of the game has the recordings, you can choose between recorded gunfire and music and the game's own.
+Sounds, music, and wind and sea each have their own level in Settings, under Sound. If your copy of the game has the recordings, you can choose between recorded gunfire and music and the game's own.
 
 ## Picture
 <!-- also: graphics quality slow lag performance saver low balanced high ultra max battery heat hot warm phone scenery grass foliage fps frame rate limit cap 60 120 90 45 30 steam deck handheld blurry size interface text small shake fullscreen full screen -->
 
-"Graphics" in Settings opens a page with seven levels, and Automatic, which starts at High and eases down by itself only when pictures come late. A level you choose keeps all its effects: in a busy moment it may draw a little less sharply, and it goes back to full sharpness when things calm down.
+"Graphics level" in Settings, under Picture, opens seven levels, and Automatic, which starts at High and eases down by itself only when pictures come late. A level you choose keeps all its effects: in a busy moment it may draw a little less sharply, and it goes back to full sharpness when things calm down.
 
 - Saver: bare basics, to keep a phone cool and its battery alive. At most 60 pictures a second.
 - Low: crisp shadows and half the undergrowth.
@@ -68,14 +73,14 @@ Sounds, music, and wind and sea each have their own level in Settings. If your c
 - Max: everything, up to twice as sharp as the screen needs. Expect a warm computer.
 - Steam Deck: High, drawn dot for dot on the Deck's own screen. Choosing it also turns on bigger small print, and a limit of 45 pictures a second if you had none.
 
-"Scenery amount" on the same page thins the grass, flowers and litter further. It is only for looks: anything that hides you, or an enemy, is always drawn.
+"Scenery amount" below it thins the grass, flowers and litter further. It is only for looks: anything that hides you, or an enemy, is always drawn.
 
-"Pictures a second", also on that page, holds the frame rate to 90, 60, 45 or 30, to save a battery or keep a device cool. It is off unless you turn it on, and the game then draws as often as your screen and browser allow. Pictures come most evenly when the limit goes into your screen's own rate a whole number of times: 60 or 30 on a screen of 60, 90 or 45 on one of 90. "Full screen" is in the pause menu. Camera shake and the size of the interface are up to you.
+"Pictures a second", also under Picture, holds the frame rate to 90, 60, 45 or 30, to save a battery or keep a device cool. It is off unless you turn it on, and the game then draws as often as your screen and browser allow. Pictures come most evenly when the limit goes into your screen's own rate a whole number of times: 60 or 30 on a screen of 60, 90 or 45 on one of 90. "Full screen" is in the pause menu. Camera shake (under Comfort) and the size of the interface (under On screen) are up to you.
 
 ## Motion blur
 <!-- also: motionblur blurred smear smeared streak trail -->
 
-"Motion blur" on the Graphics page leaves a light smear behind whatever moves fast: a dodo in a roll or a run, a charging boar, a coconut in the air. The island itself stays sharp, and so does whoever walks. It shows on High and up. It can also be on at every level, or off.
+"Motion blur" in Settings, under Picture, leaves a light smear behind whatever moves fast: a dodo in a roll or a run, a charging boar, a coconut in the air. The island itself stays sharp, and so does whoever walks. It shows on High and up. It can also be on at every level, or off.
 
 ## On a Steam Deck
 <!-- also: steam deck handheld valve steamos console portable gaming mode l1 r1 l2 r2 grip trackpad -->
@@ -90,29 +95,29 @@ On the Deck's own screen the game chooses the Steam Deck level, a limit of 45 pi
 ## Easier to see
 <!-- also: accessibility colourblind colorblind color colour blind red green blue yellow tritan deutan protan font text bigger larger small print read letters flash flashing lights epilepsy photosensitive lightning strobe damage numbers hide off circle spotlight halo light around me smaller bigger dark darkness -->
 
-"Make it easier" at the top of Settings has three pages. This is the first, "See".
+These are in Settings, most of them under Comfort. The sizes and what is shown over the game are under On screen.
 
 - **Circle round the dodo**: how big the circle of light around you is on a trip. It changes only the picture. You still notice anyone within about four metres, whichever way you face, even where it is dark.
 - **Darkness out of sight**: how dark the island is where the dodo cannot see. 50 is usual. Lower also evens out the light in front of the dodo, which is brightest in the middle. Whoever you cannot see stays hidden, however light it is.
 - **Colours**: green, gold and red mean fine, look here and trouble all over the game. If two of them look alike to you, choose which pair, and others stand in. How rare a thing is gets the same care.
-- **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" on the first page.
+- **Small print**: the smallest words grow most, in every menu and over the world. To make everything larger, use "Interface size" above it.
 - **Red edges when bleeding**: the faint red at the borders of the picture while you bleed. On unless you turn it off.
 - **Dark edges when aiming**: the picture darkens softly towards its borders while you hold your aim, and clears when you let go. It is only for show and hides nobody. On unless you turn it off.
 - **Lightning and gunfire**: let them glow softly instead of flashing.
 - **Ring round enemies**: everyone of the staff you can see stands in a ring, red once they are after you.
-- **Damage numbers**, with the tally of a quick streak, and the **signs to the ways out** can be turned off here.
+- **Damage numbers**, with the tally of a quick streak, and the **signs to the ways out** can be turned off under On screen.
 
 If your device asks for less motion, the game starts with camera shake off, soft light and no motion blur.
 
 ## Easier to hear
 <!-- also: accessibility deaf cant hear well hard of hearing captions caption subtitles subtitle closed text for sounds mute muted no sound silent hear footsteps -->
 
-The second page of "Make it easier". With **Sounds in words** on, what you hear from out of sight is written at the left of the screen: footsteps, hooves, voices, shots, a hissing fuse. A dart beside each word points to where it came from. Only what could be heard is written, so walls, distance and weather count as they do for the ears.
+With **Sounds in words** on, in Settings under Sound, what you hear from out of sight is written at the left of the screen: footsteps, hooves, voices, shots, a hissing fuse. A dart beside each word points to where it came from. Only what could be heard is written, so walls, distance and weather count as they do for the ears.
 
 ## Easier to control
 <!-- also: accessibility motor one hand hold toggle press once instead of holding slow slower speed pace game speed reaction time tired hands -->
 
-The third page of "Make it easier".
+The first two are in Settings under Controls, the last under Game.
 
 - **Running, on a keyboard**: hold the key, or press it once and run until you stand still or press again.
 - **Taking careful aim**: hold the button, or press it once and the gun stays up until you press again, start to run or open a panel.
@@ -120,13 +125,13 @@ The third page of "Make it easier".
 
 ## Colours of your own
 <!-- also: colour color grade grading grain film noise vignette hsl hue saturation warmth contrast exposure tint fade node nodes lut filter grainy compare -->
-"Colour" at the top of Settings lays your own colours over the finished picture. The game's own colours stay as they are underneath, and nothing about the menus changes.
+"Edit the colours" in Settings, under Picture, lays your own colours over the finished picture. The game's own colours stay as they are underneath, and nothing about the menus changes.
 
 The colours are made by nodes in a row, each of which does one thing: exposure, balance, wheels, one colour at a time, a tint in the shadows or the highlights, a channel mixer, a fade, a vignette and film grain. Switch a node off to see what it does. **A/B** puts a line across the picture that you can slide, with the game as it is on the left and yours on the right. "Copy" gives you every number as text.
 
 Press a slider's name twice to put it back. On a keyboard the arrows turn the slider under the mouse one step at a time. With a controller the shoulder buttons go from node to node. There is room for ten nodes; the vignette and the grain always go last.
 
-The grain shows on High and up, because that is where a device has power to spare. "Film grain" in Settings turns it on or off everywhere, and "Colour grade" beside it does the same for all of it.
+The grain shows on High and up, because that is where a device has power to spare. "Film grain" in Settings, under Picture, turns it on or off everywhere, and "Colour grade" above it does the same for all of it.
 
 ## Taking photographs
 <!-- also: photo mode photograph photographs photo picture pictures snapshot postcard pose selfie frame border -->
@@ -170,7 +175,7 @@ Pins stay on this device, through reloads and updates, and half a comment is kep
 ## The live readout
 <!-- also: show fps counter frame rate ping latency monitor overlay -->
 
-Turn on "Live readout" in Settings for a small list in the top right corner: pictures a second, the longest wait, what you are playing with and which keys the game thinks are held. It turns a number red when it deserves it. On a phone it shows only while you play.
+Turn on "Live readout" in Settings, under On screen, for a small list in the top right corner: pictures a second, the longest wait, what you are playing with and which keys the game thinks are held. It turns a number red when it deserves it. On a phone it shows only while you play.
 
 ## That felt wrong
 <!-- also: report bug broken crash crashed stuck glitch feedback problem controls stopped working -->
@@ -189,16 +194,16 @@ Also only in its owner's copy: a "Trips and saves" button on the title screen an
 ## Aim assist
 <!-- also: aiming help controller touch auto aim lock lockon locking snap by itself on nearest enemy target -->
 
-On a controller your aim slows and leans near an enemy you can see. On touch it is drawn a little towards them. Turn it down or off in Settings. The mouse never has it.
+On a controller your aim slows and leans near an enemy you can see. On touch it is drawn a little towards them. Turn it down or off in Settings, under Controls. The mouse never has it.
 
-Hold LT on a controller and the aim turns to the nearest enemy you can see, then stays with it. Point the right stick to say which side you mean. It lets go when you release LT, when the enemy falls or goes out of view, and when you point elsewhere. Press LT again to find the next one. It never finds anyone behind a wall, and it is off on trips with PvP on. Turn it off in Settings, then Controller.
+Hold LT on a controller and the aim turns to the nearest enemy you can see, then stays with it. Point the right stick to say which side you mean. It lets go when you release LT, when the enemy falls or goes out of view, and when you point elsewhere. Press LT again to find the next one. It never finds anyone behind a wall, and it is off on trips with PvP on. Turn it off in Settings, under Controls.
 
 ## Playing with friends
 <!-- also: multiplayer co-op coop co op invite someone join together friend online party team squad two players pvp friendly fire versus hurt each other share loot give trade drag rescue downed -->
 
 Two dodos can share a trip, but only in a copy of the game that has a room to meet in. There, "Play together" is on the title screen and "Go together" is at the hatch. Everywhere else a trip is for one. Trips for up to four work in tests, and wait for a server that friends can reach.
 
-- Dodos can hurt each other: bullets, beaks, powder and burning rum. "PvP together" in Settings turns it off for trips you start. Whoever is in charge of the trip decides for everyone.
+- Dodos can hurt each other: bullets, beaks, powder and burning rum. "PvP together" in Settings, under Game, turns it off for trips you start. Whoever is in charge of the trip decides for everyone.
 - A dodo out of health lies there for 30 seconds. A friend can stand close, press Search and stay for 4 seconds to help it up. If nobody is left standing, the trip is over for all.
 - Hold Search instead and you take them by the scruff and drag them somewhere better, at about half your pace. You cannot run, but your gun works as usual. Press Search once to let go and start helping. A roll or a vault lets go too, and the 30 seconds go on while you drag.
 - Every shared trip has [a piano](#the-piano) in it. It takes two.

@@ -1,6 +1,6 @@
 // How aiming with a controller feels, measured with a stick that trembles, drifts and springs back as a real one does.
 // node tests/stick.cjs [folder for pictures]   needs: scripts/build.sh && node scripts/serve.mjs 8099   (DIST=folder measures another build)
-const { open, ACTIONS } = require('./driver.cjs');
+const { open, hands, ACTIONS } = require('./driver.cjs');
 let bad = 0; const out = process.argv[2] || '/tmp';
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  stick: ${what}  (${JSON.stringify(more)})`); if (!ok) bad++; };
 const DEG = 180 / Math.PI, turn = (a) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -82,12 +82,12 @@ let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 214748364
 
   // 7. The sliders, by controller.
   if (await page.evaluate(() => dodo.state[0]) !== 14 && await page.evaluate(() => 'stick' in JSON.parse(dodo.take(1)))) {
-    await g.key('Escape'); await press(1); if (await page.evaluate(() => dodo.state[0]) === 0) await press(9); const go = async (id) => { for (let k = 0; k < 40; k++) { const d = await page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 1024), d = v.data, c = {}; for (let i = 1; i < v.n; i += 5) c[d[i]] = [d[i + 1] + d[i + 3] / 2, d[i + 2] + d[i + 4] / 2]; return { f: d[0], c }; }); if (d.f === id) return true; const a = d.c[d.f] || [0, 0], b = d.c[id]; if (!b) return false; const dy = b[1] - a[1]; await press(Math.abs(dy) > 8 ? (dy > 0 ? 13 : 12) : b[0] > a[0] ? 15 : 14); } return false; };
+    const h = hands(g, 'pad'), press = h.press; await g.key('Escape'); await press(1); if (await page.evaluate(() => dodo.state[0]) === 0) await press(9); const go = (id) => h.reach(id).then(() => true, () => false);
     for (const id of [600, 601, 602, 603, 604, 605]) { if (await go(id)) { await press(0); const sc = await page.evaluate(() => dodo.state[0]); if (sc === 10) break; if (sc !== 9) await press(1); if (await page.evaluate(() => dodo.state[0]) === 0) await press(9); } }
-    const was = await page.evaluate(() => JSON.parse(dodo.take(1))); await go(708); await press(0); const sc = await page.evaluate(() => dodo.state[0]);
+    const was = await page.evaluate(() => JSON.parse(dodo.take(1))); await go(4214); await press(0); const sc = await page.evaluate(() => dodo.state[0]);
     const got = await go(1090); await press(14); await go(1091); await press(15); await go(1093); await press(0); await go(1094); await page.evaluate(() => { const i = dodo.input, was = i.shake; window.shook = 0; i.shake = function (l, ms) { if (l && ms) shook++; return was.call(this, l, ms); }; }); await press(0); const felt = await page.evaluate(() => shook), now = await page.evaluate(() => JSON.parse(dodo.take(1)));
     await g.shot(`${out}/stick_panel.jpg`);
-    check(sc === 14 && got && was.seek && !now.seek && now.stick < was.stick && now.zone > was.zone, 'aiming speed, dead zone and LT aiming can be set with the controller itself', [sc, got, was.stick, now.stick, was.zone, now.zone]);
+    check(sc === 10 && got && was.seek && !now.seek && now.stick < was.stick && now.zone > was.zone, 'aiming speed, dead zone and LT aiming can be set with the controller itself', [sc, got, was.stick, now.stick, was.zone, now.zone]);
     check(Math.abs(was.rumble - 0.8) < 0.01 && now.rumble === 1 && felt > 0, 'the rumble goes from Medium to High, and is felt as it is chosen', [was.rumble, now.rumble, felt]);
     await page.evaluate(() => dodo.give(1, dodo.take(1).replace(/,"stick":[^}]*/, ''))); const old = await page.evaluate(() => JSON.parse(dodo.take(1)));
     check(old.seek && old.stick === 0.5 && old.keys.length === ACTIONS && old.sfx === now.sfx, 'settings from before the sliders still load', [old.stick, old.zone, old.keys.length]);

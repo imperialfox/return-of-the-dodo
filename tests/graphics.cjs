@@ -7,7 +7,7 @@ let bad = 0;
 const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  graphics ${how}: ${what}${ok || more === undefined ? '' : '  got ' + JSON.stringify(more).slice(0, 400)}`); if (!ok) bad++; };
 
 (async () => {
-  const g = await open(touch ? { touch: true, dpr: 2, size: { width: 874, height: 402 } } : {}), { page, step } = g, h = hands(g, how, (id) => id === SCENERY);
+  const g = await open(touch ? { touch: true, dpr: 2, size: { width: 874, height: 402 } } : {}), { page, step } = g, h = hands(g, how);
   const settings = () => page.evaluate(() => JSON.parse(dodo.take(1))), state = () => page.evaluate(() => dodo.state[0]), shot = async (n) => { if (out) await g.shot(`${out}/graphics-${how}-${n}.jpg`); };
   const said = async (s) => (await words(page)).some((w) => w.s.includes(s));
   await step(5); if (pad) await h.press(1); if (touch) await g.tap(5, 5);
@@ -21,9 +21,10 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  graphi
   for (let i = 0; i < 6 && await state() !== 0; i++) { const { c } = await h.controls(); await h.hit(c[900] ? 900 : 600); await step(5); }
   await page.evaluate(() => dodo.g.x.dodo_debug_warp(dodo.g.h, 0, 36, 0, 20)); await step(60);
   if (touch) await h.hit(2512); else if (pad) await h.press(9); else await g.key('Escape'); await step(4);
-  await h.hit(601); await step(3); check(await said('Low'), 'Settings says which level is chosen');
+  await h.hit(601); await step(3); await h.seek(DOOR); check(await said('Low'), 'Settings says which level is chosen');
   await h.hit(DOOR); await step(3); check(await state() === 30, 'its row leads to the page', await state());
-  const { c } = await h.controls(); check([...NAMES.keys()].every((i) => c[FIRST + i]?.[3] >= 38) && c[SCENERY]?.[3] >= 38 && c[BLUR]?.[3] >= 38, 'everything is big enough for a thumb', c);
+  const { c } = await h.controls(); check([...NAMES.keys()].every((i) => c[FIRST + i]?.[3] >= 38), 'every level is big enough for a thumb', c);
+  const back = async () => { if (pad) await h.press(1); else await h.hit(1); await step(3); };
 
   // Buildings and plants are kept nearest part first, so that a card need not paint what is hidden. No triangle may be lost on the way.
   const sorted = await page.evaluate(async () => {
@@ -46,16 +47,17 @@ const check = (ok, what, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  graphi
   check(seen[1].tris < seen[2].tris && seen[2].tris < seen[3].tris && seen[3].tris < seen[4].tris && Math.abs(seen[6].tris / seen[4].tris - 1) < 0.025, 'from Saver to High there is more to see at each level', seen.map((d) => d.tris));
   check(seen[1].map < seen[4].map && seen[4].map < seen[5].map, 'and the shadows get finer', seen.map((d) => d.map));
   const s2 = await settings(); check(s2.cap === 45 && s2.print === 1, 'the Deck level brings its limit and bigger print', [s2.cap, s2.print]);
+  await back(); check(await state() === 10 && await said('Steam Deck'), 'back leads to Settings, which says Steam Deck', await state());
   await h.hit(LIMIT); await step(2); check((await settings()).cap === 30 && await page.evaluate(() => dodo.state[16]) === 30 && Math.abs(await page.evaluate(() => dodo.every()) - 1000 / 30) < 0.01, 'the limit moves on, and the page hears of it');
   await h.hit(LIMIT); await step(2); check((await settings()).cap === 0 && await page.evaluate(() => dodo.every()) === 0, 'and round to none');
   await h.hit(BLUR); await step(2); check((await settings()).blur === 1, 'motion blur can be always on'); await h.hit(BLUR); await step(2); check((await settings()).blur === 2, 'or off'); await h.hit(BLUR); await step(2); check((await settings()).blur === 0, 'and round to High and up');
-  await h.hit(FIRST + 6); await step(2);
-  if (pad) { await h.hit(SCENERY); for (let i = 0; i < 24; i++) await h.press(14); } else { const q = c[SCENERY]; await (touch ? g.tap : g.click)(q[0] + q[2] * 0.462, q[1] + q[3] / 2); await step(2); }
+  await h.hit(DOOR); await step(2); await h.hit(FIRST + 6); await step(2); await back();
+  if (pad) { await h.hit(SCENERY); for (let i = 0; i < 24; i++) await h.press(14); } else { const q = (await h.controls()).c[SCENERY]; await (touch ? g.tap : g.click)(q[0] + q[2] * 0.502, q[1] + q[3] / 2); await step(2); }
   const s1 = await settings(), bare = await drawn();
   // A third of what High adds to Saver is not undergrowth: writing, clutter, finer walls.
   check(s1.scenery < 0.1 && bare.tris < seen[1].tris + (seen[4].tris - seen[1].tris) * 0.4, 'the slider thins the undergrowth at any level', [s1.scenery, bare.tris]);
   await shot('bare');
-  if (pad) await h.press(1); else await h.hit(1); await step(3); check(await state() === 10 && await said('Max'), 'closing leads back to Settings, which says Max', await state());
+  check(await state() === 10 && await said('Max'), 'and Settings says Max', await state());
   // Motion blur: a dodo that rolls is smeared from High up, or always, or never. The keys say the same on every device, so once is enough.
   if (how === 'mouse') {
     for (let i = 0; i < 6 && await state() !== 0; i++) { await g.key('Escape'); await step(5); }

@@ -49,6 +49,13 @@ const SYMBOLS = [
   [['f', 'M8 10H92V72H52L30 94V72H8Z'], ['x', 'M50 22V44M50 56V60', 10]],
   [['s', 'M10 36V10H36M64 10H90V36M90 64V90H64M36 90H10V64', 12]],
   [['s', 'M8 26H92M8 50H92M8 74H92', 8], ['f', 'M56 13H72V39H56ZM24 37H40V63H24ZM62 61H78V87H62Z']],
+  // The groups in Settings that have none of the symbols above: sound, picture, on screen, controls. Then back, and on.
+  [['f', 'M6 36H26L50 14V86L26 64H6Z'], ['s', 'M64 36C72 44 72 56 64 64M76 22C92 38 92 62 76 78', 9]],
+  [['f', 'M6 14H94V86H6Z'], ['x', 'M14 76L38 44L54 64L66 52L86 76', 8], ['x', 'M68 33m-4 0a4 4 0 1 0 8 0a4 4 0 1 0-8 0', 9]],
+  [['s', 'M8 14H92V86H8Z', 9], ['f', 'M20 26H52V36H20ZM20 42H40V50H20ZM62 62H82V76H62Z']],
+  [['f', 'M28 24H72C90 24 98 58 94 74C91 86 78 84 70 70H30C22 84 9 86 6 74C2 58 10 24 28 24Z'], ['x', 'M30 38V54M22 46H38M66 42V42.1M74 52V52.1', 8]],
+  [['s', 'M62 16L28 50L62 84', 14]],
+  [['s', 'M38 16L72 50L38 84', 14]],
 ];
 
 // Drawings with colours of their own, for the health bar: how wide and high in the interface's units, then the strokes of a pen. In the order of the D_ constants in

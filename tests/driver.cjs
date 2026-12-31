@@ -99,17 +99,30 @@ const route = (c, from, to, ids, dials) => {
   throw new Error(`a controller cannot reach control ${to} from ${from}`);
 };
 
-/** Press a control by its number, the way this device would. `dials` says which controls sideways turns instead of leaving. */
-exports.hands = (g, how, dials = () => false) => {
+/** The groups of Settings, in their order, and what is in each. `part(id)` is the button of the group a row is in, or 0. */
+exports.PARTS = [[700, 701, 702, 709, 710, 3863], [706, 3628, 3629, 3630, 3901, 3902, 3900], [705, 3411, 3850, 3416, 3413, 3414, 711], [3410, 3418, 3417, 3415, 703, 3412, 3870], [3864, 3865, 708, 704, 707, 1090, 1091, 1093, 1094], [3866, 712]];
+exports.part = (id) => { const n = exports.PARTS.findIndex((p) => p.includes(id)); return n < 0 ? 0 : 4210 + n; };
+/** Rows are pressed at their right end, where the arrow on is; further in one long name has the arrow back in the middle of its row.
+    Sideways turns these in Settings: amounts, and one of several. */
+exports.TURNS = [700, 701, 702, 703, 704, 705, 707, 709, 710, 1090, 1091, 1094, 3410, 3411, 3412, 3417, 3418, 3628, 3629, 3630, 3850, 3864, 3865, 3866, 3902];
+
+/** Press a control by its number, the way this device would. `more` says which controls sideways turns instead of leaving, besides those in Settings. */
+exports.hands = (g, how, more = () => false) => {
+  const dials = (id) => more(id) || exports.TURNS.includes(id);
   const touch = how === 'touch', pad = how === 'pad';
   const controls = () => g.page.evaluate(() => { const v = dodo.g.floats('ctl', 10, 2048), d = v.data, c = {}, order = []; for (let i = 1; i < v.n; i += 5) { c[d[i]] = Array.from(d.slice(i + 1, i + 5)); order.push(d[i]); } return { focus: d[0], c, order }; });
   const mid = (q) => [q[0] + q[2] / 2, q[1] + q[3] / 2];
   const press = async (i, n = 2) => { const set = (b) => g.page.evaluate((b) => { navigator.getGamepads = () => [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: b === i, value: b === i ? 1 : 0 })) }]; }, b); await set(i); await g.step(2); await set(-1); await g.step(n); };
+  /** In Settings, go to the group with this row, if another is open. */
+  const seek = async (id) => { const { c } = await controls(), to = exports.part(id); if (!c[id] && to && c[to]) await hit(to); };
+  /** Only go to a control, with a controller. */
+  const reach = async (id) => hit(id, null);
   const hit = async (id, act = 0) => {
-    if (!pad) { const q = (await controls()).c[id]; if (!q) throw new Error(`no control ${id} on ${await g.page.evaluate(() => dodo.state)}`); return touch ? g.tap(...mid(q)) : g.click(...mid(q)); }
+    await seek(id);
+    if (!pad) { const q = (await controls()).c[id]; if (!q) throw new Error(`no control ${id} on ${await g.page.evaluate(() => dodo.state)}`); const at = exports.part(id) ? [q[0] + q[2] * 0.93, q[1] + q[3] / 2] : mid(q); return touch ? g.tap(...at) : g.click(...at); }
     for (let k = 0; k < 40; k++) {
       const { focus, c, order } = await controls(); if (!c[id]) throw new Error(`no control ${id}`);
-      if (focus === id) return press(act);
+      if (focus === id) return act === null ? undefined : press(act);
       await press(route(c, focus, id, order, dials), 1);
     }
     throw new Error(`could not steer to control ${id}`);
@@ -136,5 +149,5 @@ exports.hands = (g, how, dials = () => false) => {
     if (touch) await g.page.evaluate(() => { const c = document.querySelector('canvas'), l = [901, 902].map((i) => new Touch({ identifier: i, target: c, clientX: 5, clientY: 300 })); c.dispatchEvent(new TouchEvent('touchend', { changedTouches: l, touches: [], bubbles: true, cancelable: true })); });
     await g.step(2);
   };
-  return { controls, press, hit, setOut, romp };
+  return { controls, press, hit, reach, seek, setOut, romp };
 };
