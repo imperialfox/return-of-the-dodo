@@ -268,3 +268,19 @@ Then Ivan asked for higher limits, and what 500 would take. The test room now ho
 | 500 | 7.9 | 11.7 | 3.93 | 3.81 |
 
 So the rules can carry 500, and drawing gives way first. On the M1 Pro Mac the lighter crowd saved about 1.7 ms for every million triangles, so 500 would add some 10 ms to the 10 of an empty place, before the dots they cover: an estimate, not timed. Memory stayed under 30 MB. Next for 500: a third, still plainer model for the far ones and for shadows, which is about three quarters of these triangles.
+
+## Sound that fell silent in horde mode (31 December 2026)
+
+Ivan reported, on the Mac and the Steam Deck, that horde mode would go silent all of a sudden. In a test browser with 48 enemies up, played in real time, the sound's own clock was 5 seconds behind after 20 seconds and 46 behind after 68: sound was being made slower than it is played. Nothing was broken in the page, and only 50 to 150 sounds were playing at a time.
+
+The cause was what they left behind. Each sound is some twenty parts joined to a shared mix, and none was ever taken off it, so the browser went on working out every finished one until it happened to tidy up. With the recipes switched off, or their parts joined to nothing, there was no delay; without the echoes, or without the volume changes made every picture, it was as long as before. Neither device was measured, but a clock that falls behind is heard there as gaps and then silence.
+
+| After 28 seconds | Before | Now |
+|---|---|---|
+| 48 enemies | 9.6 s behind | none |
+| 500 enemies | not measured | none |
+
+- A finished sound comes off the mix at the next picture (`Sound.clear`).
+- The limit footsteps had, the 12 loudest of a kind in a quarter of a second, now holds for every sound of the crowd, and no more of them start while 60 sounds are playing (90 for warnings). What the dodo does is never left out. With 500 enemies the slowest pictures of our own work went from 35 to 50 ms down to 13 to 17.
+- If a device stops the sound, or it says it runs and does not, the game starts it again by itself (`Sound.mind`). Before, only a key press or a click could.
+- The play record notes it as `silent`, with the reason, so the next horde nights on both devices will show whether this was all of it.
