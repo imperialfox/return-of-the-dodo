@@ -94,6 +94,8 @@ pub struct Settings {
     /// the film grain among them shows: 0 on High and up, 1 always, 2 never.
     pub grade: u32
     pub nodes: Vec<Vec<f32>>
+    /// The nodes that belong to one place only, `art.PLACES` chains of them; `nodes` goes over all of them.
+    pub places: Vec<Vec<Vec<f32>>>
     pub grain: u32
     /// When fast things are smeared: 0 on High and up, 1 always, 2 never. See art/trail.blood.
     pub blur: u32
@@ -104,7 +106,7 @@ pub struct Settings {
 /// The graphics levels as they are saved: 0 automatic, 1 high, 2 low, 3 saver, 4 balanced, 5 ultra, 6 max, 7 Steam Deck. CHOSEN in web/main.js turns them into levels.
 pub const PICTURES: [u32; 8] = [0, 3, 2, 4, 1, 5, 6, DECK]
 
-pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0, cap: 0, decked: false, chart: 0, log: log_size(), rim: 1, focus: 1, pulse: 0, ring: 0, words: 0, press_run: 0, press_aim: 0, pace: 0, grade: 1, nodes: art.first_grade(), grain: 0, blur: 0, feel: [] } }
+pub fn default_settings() -> Settings { Settings { best: [0, 0], said: [], cmds: [], sfx: 0.8, music: 0.55, ambience: 0.7, shake: 0.8, assist: 0.7, size: 0.5, quality: 0, lefty: false, hints: 0, keys: home_keys(), buttons: home_buttons(), guns: 0, tunes: 0, stick: 0.5, zone: 0.4, readout: 0, zoom: 0.0, pvp: true, keep: [], kits: [[], [], []], met: [], again: [], out: [], fresh: [], compass: 1, eyes: 0, print: 0, calm: 0, tally: 1, bar: home_bar(), seek: true, rumble: 0.8, halo: art.HALO, shade: 0.5, scenery: 1.0, cap: 0, decked: false, chart: 0, log: log_size(), rim: 1, focus: 1, pulse: 0, ring: 0, words: 0, press_run: 0, press_aim: 0, pace: 0, grade: 1, nodes: art.first_grade(), places: art.place_grades(), grain: 0, blur: 0, feel: [] } }
 
 /// How hard a phone knocks for each gun, in the order of `sim.GUNS`.
 priv const KNOCKS: [f32; 6] = [0.40, 0.30, 1.0, 0.60, 1.0, 0.90]

@@ -119,12 +119,14 @@ The third page of "Make it easier".
 - **Pace of a trip**: everybody slows down together, by about a seventh or by nearly a third. Not on a shared trip, nor at the mill.
 
 ## Colours of your own
-<!-- also: colour color grade grading grain film noise vignette hsl hue saturation warmth contrast exposure tint fade node nodes lut filter grainy compare -->
+<!-- also: colour color grade grading grain film noise vignette hsl hue saturation warmth contrast exposure tint fade node nodes lut filter grainy compare coral dye density -->
 "Colour" at the top of Settings lays your own colours over the finished picture. The game's own colours stay as they are underneath, and nothing about the menus changes.
 
-The colours are made by nodes in a row, each of which does one thing: exposure, balance, wheels, one colour at a time, a tint in the shadows or the highlights, a channel mixer, a fade, a vignette and film grain. Switch a node off to see what it does. **A/B** puts a line across the picture that you can slide, with the game as it is on the left and yours on the right. "Copy" gives you every number as text.
+The colours are made by nodes in a row, each of which does one thing: exposure, balance, wheels, one colour at a time, a tint in the shadows or the highlights, a channel mixer, film colour, a fade, a vignette and film grain. Film colour makes colours behave like the dyes in a film: stronger means deeper and not brighter, and the brightest spots go pale. Switch a node off to see what it does. **A/B** puts a line across the picture that you can slide, with the game as it is on the left and yours on the right. "Copy" gives you every number as text.
 
 Press a slider's name twice to put it back. On a keyboard the arrows turn the slider under the mouse one step at a time. With a controller the shoulder buttons go from node to node. There is room for ten nodes; the vignette and the grain always go last.
+
+Two buttons at the top choose whose nodes you see. "Everywhere" is the look of the whole game: film colours with a coral dye in the light, a gentle fade, a soft vignette and the grain. The other is named after where you stand, such as "Only Coast", and turns the nodes of the Nest, the coast, the land behind it, the highlands with the swamp, or the mill alone. Those go over slowly as you walk.
 
 The grain shows on High and up, because that is where a device has power to spare. "Film grain" in Settings turns it on or off everywhere, and "Colour grade" beside it does the same for all of it.
 

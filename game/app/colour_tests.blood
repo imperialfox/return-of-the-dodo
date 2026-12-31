@@ -20,6 +20,7 @@ test "a grade that was cleared leaves every colour alone and costs nothing" {
     }
     let a = App.new(5)
     a.set.nodes = blank
+    a.set.places = [[], [], [], [], []]
     a.colour_drawn()
     assert a.look.out[0] == 0.0
 }
@@ -118,6 +119,7 @@ test "whatever was kept, the nodes are sound, in order and not too many" {
     assert mend_nodes(many).len() == art.NODES_MOST
     let a = App.new(5)
     a.set.nodes = []
+    a.set.places = [[], [], [], [], []]
     a.open(.Colour)
     a.colour_drawn()
     assert a.paused() && a.look.out[0] == 0.0
@@ -134,4 +136,71 @@ test "a new node goes after the chosen one, and never past the grain" {
     assert a.look.sel == 1 && art.node_kind(a.set.nodes[1]) == art.N_LIGHT && a.set.nodes.len() == 10
     a.add_node(art.N_LIGHT)
     assert a.set.nodes.len() == 10
+}
+
+test "each place has colours of its own under one look" {
+    let a = App.new(5)
+    a.colour_drawn()
+    assert a.look.place == art.AT_NEST
+    let n = a.chain_now()
+    let own = a.set.places[0].len()
+    assert own > 0 && n.len() == own + a.set.nodes.len() && n[own] == a.set.nodes[0]
+    // Every place is the look for everywhere, and none of them is another.
+    let seen: Vec<Vec<u8>> = []
+    for p in art.place_grades() {
+        let whole: Vec<Vec<f32>> = []
+        for q in p { assert art.sound_node(q) && art.in_cube(art.node_kind(q)); whole.push(q.clone()) }
+        for q in art.first_grade() { whole.push(q.clone()) }
+        let c = art.cube(whole)
+        for s in seen { assert s != c }
+        // Black is ink everywhere: lifted a little, and blue.
+        assert c[2] > c[0] + 10 && c[0] < 40
+        seen.push(move c)
+    }
+}
+
+test "the colours go over from place to place without a jump" {
+    let a = App.new(5)
+    a.colour_drawn()
+    let was = a.colours()
+    // As if it had just come from the highlands.
+    a.look.place = art.AT_WOOD
+    a.look.made = []
+    a.colour_drawn()
+    assert a.look.place == art.AT_NEST && a.look.gone < 1.0
+    let first = a.colours()
+    for i in 0..was.len() { assert first[i] == was[i] }
+    let rev = a.look.rev
+    let made: u32 = 0
+    for i in 0..120 { let r = a.look.rev; a.colour_drawn(); if a.look.rev != r { made += 1; let _ = a.colours() } }
+    // About twenty small steps, not one for every picture, and then it is quiet.
+    assert a.look.gone == 1.0 && made > 15 && made < 40 && rev != a.look.rev
+    assert a.colours() == art.cube(a.chain_now())
+    let r = a.look.rev
+    a.colour_drawn()
+    assert a.look.rev == r
+}
+
+test "settings from before places had colours keep what the player made" {
+    let a = default_settings()
+    a.places = []
+    a.nodes = art.old_grade()
+    a.mend()
+    assert a.nodes == art.first_grade() && a.places == art.place_grades()
+    let b = default_settings()
+    let mine = art.old_grade()
+    mine[0][3] = 7.0
+    b.places = []
+    b.nodes = mine.clone()
+    b.mend()
+    assert b.nodes == mine && b.places.len() == art.PLACES
+    for p in b.places { assert p.len() == 0 }
+}
+
+test "the panel turns the place's nodes and gives them back" {
+    let a = App.new(5)
+    a.open(.Colour)
+    a.look.here = true
+    a.colour_drawn()
+    assert a.set.nodes == art.first_grade() && a.set.places == art.place_grades()
 }
