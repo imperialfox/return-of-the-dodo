@@ -80,6 +80,11 @@ pub fn Settings.mend(mut s: Settings) {
     if s.grade > 1 { s.grade = 1 }
     if s.grain > 2 { s.grain = 0 }
     if s.blur > 2 { s.blur = 0 }
+    // Kept before places had colours of their own: a grade nobody touched gives way to the new ones, and one of the player's own stays exactly as it is.
+    if s.places.len() != art.PLACES {
+        if s.nodes == art.old_grade() { s.nodes = art.first_grade(); s.places = art.place_grades() } else { s.places = []; for _i in 0..art.PLACES { s.places.push([]) } }
+    }
+    for i in 0..art.PLACES { s.places[i] = mend_nodes(s.places[i]) }
     s.nodes = mend_nodes(s.nodes)
     s.assist = sim.sat(s.assist)
     s.size = sim.sat(s.size)

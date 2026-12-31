@@ -14,7 +14,8 @@ pub const N_MIXER: u32 = 6
 pub const N_FADE: u32 = 7
 pub const N_VIGNETTE: u32 = 8
 pub const N_GRAIN: u32 = 9
-pub const NODE_KINDS: u32 = 10
+pub const N_FILM: u32 = 10
+pub const NODE_KINDS: u32 = 11
 
 /// A node is a list of numbers: its kind, whether it is on, its strength from 0 to 100, and then its dials, for one chip after another.
 pub const N_ON: u64 = 1
@@ -39,12 +40,13 @@ pub fn dials(kind: u32) -> Vec<Dial> {
     else if kind == N_LIGHT { [dial("Colour", 0.0, 360.0, 42.0, "°", 1), dial("How much", 0.0, 100.0, 0.0, "", 0), dial("Reach down from white", 5.0, 100.0, 50.0, "", 0)] }
     else if kind == N_MIXER { [dial("From red", -100.0, 200.0, 0.0, "", 0), dial("From green", -100.0, 200.0, 0.0, "", 0), dial("From blue", -100.0, 200.0, 0.0, "", 0)] }
     else if kind == N_FADE { [dial("Fade the blacks", 0.0, 100.0, 0.0, "", 0), dial("Soften the whites", 0.0, 100.0, 0.0, "", 0)] }
+    else if kind == N_FILM { [dial("Dye in the light", 0.0, 360.0, 6.0, "°", 1), dial("How much dye", 0.0, 100.0, 0.0, "", 0), dial("Depth of colour", 0.0, 100.0, 0.0, "", 0), dial("Rein in the vivid", 0.0, 100.0, 0.0, "", 0), dial("Pale highlights", 0.0, 100.0, 0.0, "", 0)] }
     else if kind == N_VIGNETTE { [even("Vignette", 0), dial("Vignette size", 0.0, 100.0, 50.0, "", 0)] }
     else { [dial("Grain", 0.0, 100.0, 0.0, "", 0), dial("Film gauge", 16.0, 35.0, 16.0, " mm", 0), dial("How fast it moves", 0.0, 60.0, 24.0, " a second", 0), dial("Colour in the grain", 0.0, 100.0, 25.0, "", 0)] }
 }
 
 /// How many dials a node has for each chip, and how many chips.
-priv fn dials_in(kind: u32) -> u64 { ([9u64, 4, 3, 3, 3, 3, 3, 2, 2, 4])[kind.to_u64()] }
+priv fn dials_in(kind: u32) -> u64 { ([9u64, 4, 3, 3, 3, 3, 3, 2, 2, 4, 5])[kind.to_u64()] }
 pub fn chips_in(kind: u32) -> u64 { if kind == N_WHEELS { 4 } else if kind == N_HSL { 7 } else if kind == N_MIXER { 3 } else { 1 } }
 
 /// Where dial `i` of chip `chip` begins. Each channel of the mixer begins as itself.
@@ -78,7 +80,7 @@ pub fn mend_node(n: Vec<f32>) -> Vec<f32> {
 }
 
 /// A dial that does nothing by itself: which colour a tint has, how far it reaches, where contrast turns, what the grain is like.
-priv fn quiet(kind: u32, i: u64) -> bool { kind == N_EXPOSURE && i == 2 || (kind == N_WHEELS || kind == N_SHADOW || kind == N_LIGHT) && i == 0 || (kind == N_SHADOW || kind == N_LIGHT) && i == 2 || kind == N_VIGNETTE && i == 1 || kind == N_GRAIN && i > 0 }
+priv fn quiet(kind: u32, i: u64) -> bool { kind == N_EXPOSURE && i == 2 || (kind == N_WHEELS || kind == N_SHADOW || kind == N_LIGHT || kind == N_FILM) && i == 0 || (kind == N_SHADOW || kind == N_LIGHT) && i == 2 || kind == N_VIGNETTE && i == 1 || kind == N_GRAIN && i > 0 }
 
 /// Does this node change nothing, however strong it is?
 pub fn idle_node(n: [f32]) -> bool {
@@ -91,8 +93,43 @@ pub fn node_works(n: [f32]) -> bool { n[N_ON] > 0.5 && n[N_MIX] > 0.0 && !idle_n
 /// Does it belong in the cube? The other two go on after every change of colour, the grain last of all.
 pub fn in_cube(kind: u32) -> bool { kind != N_VIGNETTE && kind != N_GRAIN }
 
-/// The grade the game begins with, which is Ivan's.
+/// Places with colours of their own. Each has a short chain that comes before the one for everywhere, which gives the whole game its look.
+pub const PLACES: u64 = 5
+pub const AT_NEST: u32 = 0
+pub const AT_SHORE: u32 = 1
+pub const INLAND: u32 = 2
+pub const AT_WOOD: u32 = 3
+pub const AT_MILL: u32 = 4
+
+/// What lies over every place: the game's signature, coral light, made the way film makes colour, over a gentle fade and blue shadows, with Ivan's grain and a soft vignette.
+/// The fade comes before the tints, so that what it lifts out of the black turns blue and not grey. Much more of it and the staff sink into the mill's floor.
+/// A place changes its light and its colours as it likes, but never this, so that any picture can be told for this game's.
 pub fn first_grade() -> Vec<Vec<f32>> {
+    let film: Vec<f32> = [10.0, 1.0, 100.0, 6.0, 60.0, 70.0, 40.0, 32.0]
+    let shadow: Vec<f32> = [4.0, 1.0, 100.0, 226.0, 30.0, 50.0]
+    let edges: Vec<f32> = [8.0, 1.0, 100.0, 22.0, 65.0]
+    let grain: Vec<f32> = [9.0, 1.0, 62.0, 56.0, 35.0, 48.0, 28.0]
+    let fade: Vec<f32> = [7.0, 1.0, 100.0, 18.0, 12.0]
+    [film, fade, shadow, edges, grain]
+}
+
+/// What each place begins with, in the order of the numbers above.
+pub fn place_grades() -> Vec<Vec<Vec<f32>>> {
+    // Nest.
+    let p0: Vec<Vec<f32>> = [[0.0, 1.0, 100.0, 17.0, 10.0, 35.0, 0.0, 6.0, 18.0, 4.0, 0.0, 8.0], [3.0, 1.0, 100.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 2.0, -18.0, 0.0, 0.0, 0.0, 0.0, 12.0, -20.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]]
+    // Coast.
+    let p1: Vec<Vec<f32>> = [[0.0, 1.0, 100.0, 11.0, 16.0, 50.0, 2.0, 0.0, 10.0, 0.0, -6.0, 14.0], [1.0, 1.0, 100.0, 4.0, 0.0, 6.0, 10.0], [3.0, 1.0, 100.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 2.0, 8.0, 0.0, -4.0, 6.0, 0.0, 12.0, -18.0, -2.0, -4.0, 26.0, 0.0, 0.0, 0.0, 0.0]]
+    // Inland.
+    let p2: Vec<Vec<f32>> = [[0.0, 1.0, 100.0, 15.0, 14.0, 45.0, 0.0, 4.0, 16.0, 4.0, 0.0, 10.0], [1.0, 1.0, 100.0, 6.0, 0.0, 4.0, 4.0], [3.0, 1.0, 100.0, 0.0, 0.0, 0.0, 4.0, 10.0, -4.0, 2.0, 2.0, 0.0, -4.0, 0.0, 0.0, 12.0, -24.0, 0.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0]]
+    // Highlands.
+    let p3: Vec<Vec<f32>> = [[0.0, 1.0, 100.0, 17.0, 14.0, 42.0, 0.0, 4.0, 22.0, 4.0, 0.0, 12.0], [1.0, 1.0, 100.0, 0.0, 0.0, 2.0, 4.0], [3.0, 1.0, 100.0, 0.0, 0.0, 0.0, 4.0, 6.0, 0.0, 0.0, 10.0, 0.0, 14.0, -16.0, 0.0, 14.0, -22.0, -2.0, 0.0, 10.0, 0.0, 0.0, 0.0, 0.0]]
+    // Mill.
+    let p4: Vec<Vec<f32>> = [[0.0, 1.0, 100.0, 44.0, 28.0, 30.0, 0.0, 12.0, 58.0, 14.0, 6.0, 8.0], [1.0, 1.0, 100.0, -6.0, 0.0, 4.0, 8.0], [3.0, 1.0, 100.0, 0.0, 0.0, 0.0, 2.0, -6.0, -16.0, 2.0, 8.0, -6.0, -4.0, 6.0, 0.0, 24.0, -25.0, -8.0, -6.0, 30.0, 8.0, -20.0, 0.0, 0.0]]
+    [p0, p1, p2, p3, p4]
+}
+
+/// The one grade for the whole game that it began with before places had their own. Whoever never touched it gets the new ones.
+pub fn old_grade() -> Vec<Vec<f32>> {
     let light: Vec<f32> = [0.0, 0.0, 100.0, 0.0, 12.0, 40.0, 19.0, 0.0, 0.0, 0.0, 0.0, -5.0]
     let balance: Vec<f32> = [1.0, 0.0, 100.0, 0.0, 0.0, 0.0, 0.0]
     let wheels: Vec<f32> = [2.0, 0.0, 100.0, 210.0, 0.0, 0.0, 168.0, 22.0, 0.0, 210.0, 0.0, 0.0, 210.0, 0.0, 0.0]
@@ -159,6 +196,23 @@ priv fn balanced(d: [f32], was: Dot) -> Dot {
     Dot { r: l + (c.r - l) * k, g: l + (c.g - l) * k, b: l + (c.b - l) * k }
 }
 
+/// Colour as dye in a film, which only ever takes light away: `t` is the dye at its lightest. Weak colours stay, vivid ones are held back,
+/// a stronger colour gets darker and not brighter, the brightest spots go pale, and the dye settles where the light is.
+priv fn filmed(d: [f32], was: Dot, t: Dot) -> Dot {
+    let c = sated(was)
+    let hi = top(c)
+    if hi <= 0.0 { return c }
+    let l = grey(c)
+    let k = (1.0 - d[3] * 0.006 * sim.smooth(0.25, 1.0, (hi - low(c)) / hi)) * (1.0 - d[4] * 0.01 * sim.smooth(0.55, 1.0, hi))
+    c = Dot { r: l + (c.r - l) * k, g: l + (c.g - l) * k, b: l + (c.b - l) * k }
+    hi = top(c)
+    let g = 1.0 + d[2] * 0.0035
+    let q = hi * (1.0 - d[2] * 0.0042 * (hi - low(c)) / hi)
+    c = Dot { r: (c.r / hi).pow(g) * q, g: (c.g / hi).pow(g) * q, b: (c.b / hi).pow(g) * q }
+    let a = d[1] * 0.006 * sim.smooth(0.16, 0.8, grey(c))
+    Dot { r: c.r * (1.0 - a * (1.0 - t.r)), g: c.g * (1.0 - a * (1.0 - t.g)), b: c.b * (1.0 - a * (1.0 - t.b)) }
+}
+
 /// One channel through lift, gamma, gain and offset; `t` is what each tint does to it.
 priv fn wheeled(d: [f32], x: f32, lift: f32, gamma: f32, gain: f32, offset: f32) -> f32 {
     let v = x + d[11] * 0.002 + offset * d[10] * 0.003
@@ -206,7 +260,7 @@ priv fn ready(n: Vec<f32>) -> Ready {
     let d: Vec<f32> = []
     for i in N_DIALS..n.len() { d.push(n[i]) }
     let t: Vec<Dot> = []
-    if k == N_WHEELS { for j in 0..4u64 { t.push(tint_of(d[j * 3])) } } else if k == N_SHADOW || k == N_LIGHT { t.push(tint_of(d[0])) }
+    if k == N_WHEELS { for j in 0..4u64 { t.push(tint_of(d[j * 3])) } } else if k == N_SHADOW || k == N_LIGHT { t.push(tint_of(d[0])) } else if k == N_FILM { t.push(of_hsl(d[0], 1.0, 0.5)) }
     let (a, b): (f32, f32) = if k == N_EXPOSURE { ((d[0] / 70.0).exp2(), (0.0 - d[6] / 110.0).exp2() - 1.0) } else { (0.0, 0.0) }
     Ready { kind: k, mix: n[N_MIX] / 100.0, d, t, a, b }
 }
@@ -220,6 +274,7 @@ priv fn Ready.through(n: Ready, was: Dot) -> Dot {
     else if k == N_HSL { c = banded(n.d, was) }
     else if k == N_SHADOW { c = plus(was, n.t[0], (1.0 - sim.smooth(0.0, n.d[2] / 100.0, grey(was))) * n.d[1] * 0.0034) }
     else if k == N_LIGHT { c = plus(was, n.t[0], sim.smooth(1.0 - n.d[2] / 100.0, 1.0, grey(was)) * n.d[1] * 0.0034) }
+    else if k == N_FILM { c = filmed(n.d, was, n.t[0]) }
     else if k == N_MIXER { c = Dot { r: (was.r * n.d[0] + was.g * n.d[1] + was.b * n.d[2]) / 100.0, g: (was.r * n.d[3] + was.g * n.d[4] + was.b * n.d[5]) / 100.0, b: (was.r * n.d[6] + was.g * n.d[7] + was.b * n.d[8]) / 100.0 } }
     else if k == N_FADE { let a = n.d[0] * 0.0028; let w = 1.0 - n.d[1] * 0.0028 - a; c = Dot { r: a + was.r * w, g: a + was.g * w, b: a + was.b * w } }
     sated(Dot { r: sim.mix(was.r, c.r, n.mix), g: sim.mix(was.g, c.g, n.mix), b: sim.mix(was.b, c.b, n.mix) })
@@ -236,6 +291,14 @@ pub fn graded(nodes: Vec<Vec<f32>>, was: Dot) -> Dot {
     let c = was
     for n in chain(nodes) { c = n.through(c) }
     c
+}
+
+/// The cube on the way from one place's colours to another's.
+pub fn cube_between(from: [u8], to: [u8], t: f32) -> Vec<u8> {
+    let k = (sim.sat(t) * 256.0).to_u32()
+    let out: Vec<u8> = Vec.with_capacity<u8>(to.len())
+    for i in 0..to.len() { out.push(((from[i].to_u32() * (256 - k) + to[i].to_u32() * k + 128) >> 8).to_u8()) }
+    out
 }
 
 /// Colours along each side of the cube. The shader has the same number.

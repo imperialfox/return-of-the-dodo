@@ -7,6 +7,8 @@ namespace app
 pub const COLOUR_DOOR: u32 = 3900
 pub const GRADED: u32 = 3901
 pub const GRAINED: u32 = 3902
+priv const EVERYWHERE: u32 = 3903
+priv const HERE: u32 = 3904
 priv const WHOLE: u32 = 3905
 priv const AB: u32 = 3906
 priv const COPY: u32 = 3907
@@ -24,10 +26,17 @@ priv const CHIP: u32 = 3930
 priv const NODES: u32 = 3940
 priv const SWITCHES: u32 = 3950
 priv const KINDS: u32 = 3960
+/// The numbers after the first ten kinds belong to the looking-glass, so Film colour has one from before them.
+priv const FILM_KIND: u32 = 3939
 
-pub const NODE_NAMES: [str; 10] = ["Exposure", "Balance", "Wheels", "HSL", "Shadow tint", "Highlight tint", "RGB mixer", "Fade", "Vignette", "Film grain"]
-priv const NODE_SHORT: [str; 10] = ["Exposure", "Balance", "Wheels", "HSL", "Shadows", "Highlights", "Mixer", "Fade", "Vignette", "Grain"]
-priv const NODE_WORDS: [str; 10] = ["Light, contrast and tones", "Warmth and saturation", "Lift, gamma, gain, offset", "One colour at a time", "A colour in the darks", "A colour in the brights", "Trade the channels", "Washed blacks and whites", "Darker or lighter edges", "From 16mm to 35mm"]
+pub const PLACE_NAMES: [str; 5] = ["the Nest", "Coast", "Inland", "Highlands", "Mill"]
+/// How long the colours take to go over from one place to the next, in seconds, and how often they move on the way.
+priv const CROSSING: f32 = 1.6
+priv const MOVES: f32 = 0.05
+
+pub const NODE_NAMES: [str; 11] = ["Exposure", "Balance", "Wheels", "HSL", "Shadow tint", "Highlight tint", "RGB mixer", "Fade", "Vignette", "Film grain", "Film colour"]
+priv const NODE_SHORT: [str; 11] = ["Exposure", "Balance", "Wheels", "HSL", "Shadows", "Highlights", "Mixer", "Fade", "Vignette", "Grain", "Film"]
+priv const NODE_WORDS: [str; 11] = ["Light, contrast and tones", "Warmth and saturation", "Lift, gamma, gain, offset", "One colour at a time", "A colour in the darks", "A colour in the brights", "Trade the channels", "Washed blacks and whites", "Darker or lighter edges", "From 16mm to 35mm", "Deep dyes, not bright ones"]
 priv const WHEELS: [str; 4] = ["Lift", "Gamma", "Gain", "Offset"]
 priv const BANDS: [str; 7] = ["All", "Reds", "Oranges", "Yellows", "Greens", "Blues", "Purples"]
 priv const BAND_INK: [u32; 7] = [0, 0xe0573f, 0xe8924a, 0xeed04d, 0x7fbf4a, 0x55aede, 0xb277dc]
@@ -49,6 +58,10 @@ pub struct Look {
     tapped: u32, tapped_t: f32, steps: u32, steps_t: f32
     /// What the cube was last made from, and which cube that is.
     made: Vec<f32>, rev: u32
+    /// Which place's colours are on, on which map, and whether the panel shows those instead of the ones for everywhere.
+    pub place: u32, map: u32, pub here: bool
+    /// The cube last handed over, the one it started from and the one it goes to, how far it has come and since when it stood still.
+    shown: Vec<u8>, from: Vec<u8>, to: Vec<u8>, stale: bool, pub gone: f32, wait: f32
     /// How much of the next change of grain has passed, and where on the film the picture lies now.
     owed: f32, jx: f32, jy: f32, luck: sim.Rng
     /// For the shader: the number of the cube, or 0 for no grade at all; the vignette, how strong, from and to; the grain, how strong,
@@ -56,7 +69,7 @@ pub struct Look {
     pub out: [f32; 10]
 }
 
-pub fn new_look() -> Look { Look { sel: 0, chip: 0, half: 0, adding: false, ab: false, at: 0.5, held: false, tapped: 0, tapped_t: 9.0, steps: 0, steps_t: 9.0, made: [], rev: 1, owed: 0.0, jx: 0.37, jy: 0.61, luck: sim.Rng.new(35), out: [0.0; 10] } }
+pub fn new_look() -> Look { Look { sel: 0, chip: 0, half: 0, adding: false, ab: false, at: 0.5, held: false, tapped: 0, tapped_t: 9.0, steps: 0, steps_t: 9.0, made: [], rev: 1, place: art.AT_NEST, map: 99, here: false, shown: [], from: [], to: [], stale: true, gone: 1.0, wait: 0.0, owed: 0.0, jx: 0.37, jy: 0.61, luck: sim.Rng.new(35), out: [0.0; 10] } }
 
 /// Every node sound and inside its limits, and the two that go last in their places.
 pub fn mend_nodes(was: Vec<Vec<f32>>) -> Vec<Vec<f32>> {
@@ -94,17 +107,32 @@ pub fn App.want_grain(mut a: App, n: u32) {
 
 /// What the picture just built is to be put through. Looks only: nothing here is told to the rules.
 pub fn App.lay_colour(mut a: App, dt: f32) {
+    let was = a.look.place
+    a.look.place = a.place_now()
+    let far = a.sim.world.map != a.look.map
+    a.look.map = a.sim.world.map
     let made: Vec<f32> = []
     let any = false
-    for n in a.set.nodes {
+    let nodes = a.chain_now()
+    for n in nodes {
         if !art.node_works(n) { continue }
         any = true
         if art.in_cube(art.node_kind(n)) { for v in n { made.push(v) } }
     }
     let same = made.len() == a.look.made.len()
     if same { for i in 0..made.len() { if made[i] != a.look.made[i] { same = false } } }
-    if !same { a.look.made = move made; a.look.rev = a.look.rev % 100000 + 1 }
-    let q = art.laid_over(a.set.nodes, a.grainy())
+    if !same {
+        a.look.made = move made
+        a.look.stale = true
+        // Walking over from one place to the next, the colours go over slowly. After a journey, or when a slider moved, they are there at once.
+        if was != a.look.place && !far && a.look.shown.len() > 0 { a.look.from = a.look.shown.clone(); a.look.gone = 0.0; a.look.wait = 0.0 } else { a.look.gone = 1.0 }
+        a.look.rev = a.look.rev % 100000 + 1
+    } else if a.look.gone < 1.0 {
+        a.look.gone = sim.minf(a.look.gone + dt / CROSSING, 1.0)
+        a.look.wait += dt
+        if a.look.wait >= MOVES || a.look.gone >= 1.0 { a.look.wait = 0.0; a.look.rev = a.look.rev % 100000 + 1 }
+    }
+    let q = art.laid_over(nodes, a.grainy())
     // New grain so many times a second, however many pictures there are; at 0 it stands still.
     a.look.owed += q.fps * sim.minf(dt, 0.1)
     if a.look.owed >= 1.0 { a.look.owed -= a.look.owed.floor(); a.look.jx = a.look.luck.f(); a.look.jy = a.look.luck.f() }
@@ -112,11 +140,44 @@ pub fn App.lay_colour(mut a: App, dt: f32) {
     a.look.out = [if on { a.look.rev.to_f32() } else { 0.0 }, q.edge, q.from, q.to, q.amp, q.dye, q.tall, a.look.jx, a.look.jy, if a.screen == .Colour && a.look.ab { a.look.at } else { -1.0 }]
 }
 
-/// The grade in words, to keep or to send.
+/// Whose colours belong here. The coast is left a little later than it is entered, so that nobody walks along the edge of two.
+priv fn App.place_now(a: App) -> u32 {
+    if a.sim.phase == .Base { return art.AT_NEST }
+    let m = a.sim.world.map
+    if m == sim.MILL { return art.AT_MILL }
+    if m == sim.HIGH || m == sim.SWAMP { return art.AT_WOOD }
+    if m == sim.REEF { return art.AT_SHORE }
+    if a.scene.mood.shore > (if a.look.place == art.AT_SHORE { 0.3 } else { 0.6 }) { art.AT_SHORE } else { art.INLAND }
+}
+
+/// The place's own nodes and then the ones for everywhere.
+pub fn App.chain_now(a: App) -> Vec<Vec<f32>> {
+    let out: Vec<Vec<f32>> = []
+    for n in a.set.places[a.look.place.to_u64()] { out.push(n.clone()) }
+    for n in a.set.nodes { out.push(n.clone()) }
+    out
+}
+
+/// The cube for the shader, asked for each time its number changes.
+pub fn App.colours(mut a: App) -> Vec<u8> {
+    if a.look.stale { a.look.to = art.cube(a.chain_now()); a.look.stale = false }
+    a.look.shown = if a.look.gone < 1.0 && a.look.from.len() == a.look.to.len() { art.cube_between(a.look.from, a.look.to, sim.smooth(0.0, 1.0, a.look.gone)) } else { a.look.to.clone() }
+    a.look.shown.clone()
+}
+
+/// The grade in words, to keep or to send: the nodes for everywhere, then those of each place.
 pub fn App.grade_text(a: App) -> str {
     let out = "Whole grade: ${if a.set.grade == 1 { "on" } else { "off" }}"
-    for i in 0..a.set.nodes.len() {
-        let n = a.set.nodes[i].clone()
+    out = "$out\nEverywhere"
+    out = "$out${chain_text(a.set.nodes)}"
+    for p in 0..art.PLACES { out = "$out\nOnly ${PLACE_NAMES[p]}${chain_text(a.set.places[p])}" }
+    out
+}
+
+priv fn chain_text(nodes: Vec<Vec<f32>>) -> str {
+    let out = ""
+    for i in 0..nodes.len() {
+        let n = nodes[i].clone()
         let k = art.node_kind(n)
         let d = art.dials(k)
         out = "$out\n${i + 1}. ${NODE_NAMES[k.to_u64()]} (${if n[art.N_ON] > 0.5 { "on" } else { "off" }}, strength ${n[art.N_MIX].to_i32()}): "
@@ -151,7 +212,29 @@ priv fn App.colour_top(a: App) -> Box {
 /// Choose a node, from its beginning.
 priv fn App.pick_node(mut a: App, i: u64) { if i != a.look.sel { a.look.chip = 0; a.look.half = 0 }; a.look.sel = i; a.look.adding = false }
 
+/// The panel turns `set.nodes`. While it shows a place, that place's nodes stand there instead.
 pub fn App.colour_panel(mut a: App) {
+    let p = a.look.place.to_u64()
+    let here = a.look.here && p < art.PLACES
+    if here { a.trade_nodes(p) }
+    a.colour_page()
+    if here { a.trade_nodes(p) }
+}
+priv fn App.trade_nodes(mut a: App, p: u64) { let q = a.set.nodes.clone(); a.set.nodes = a.set.places[p].clone(); a.set.places[p] = move q }
+
+priv fn App.colour_tabs(a: App, top: Box) -> Box { rect(top.x, top.y + top.h + 8.0, sim.minf(top.w, 440.0), if a.ui.small { 44.0 } else { 48.0 }) }
+
+/// Which nodes to turn: the look of the whole game, or what this place does before it.
+priv fn App.where_bar(mut a: App, b: Box) {
+    a.ui.pane(b, MAIN)
+    let w = (b.w - 18.0) / 2.0
+    let (y, h) = (b.y + 4.0, b.h - 8.0)
+    if a.ui.button(EVERYWHERE, rect(b.x + 6.0, y, w, h), "Everywhere", if a.look.here { INK2 } else { GOLD }, true) && a.look.here { a.look.here = false; a.fresh_page() }
+    if a.ui.button(HERE, rect(b.x + 12.0 + w, y, w, h), "Only ${PLACE_NAMES[a.look.place.to_u64()]}", if a.look.here { GOLD } else { INK2 }, true) && !a.look.here { a.look.here = true; a.fresh_page() }
+}
+priv fn App.fresh_page(mut a: App) { a.look.sel = 0; a.look.chip = 0; a.look.half = 0; a.look.adding = false; a.confirm = 0 }
+
+priv fn App.colour_page(mut a: App) {
     a.look.tapped_t += a.ui.dt
     a.look.steps_t += a.ui.dt
     let n = a.set.nodes.len()
@@ -162,12 +245,15 @@ pub fn App.colour_panel(mut a: App) {
     let top = a.colour_top()
     let strip = a.colour_strip()
     let side = a.side_box(strip)
-    a.compare_line([top, strip, side])
+    let tabs = a.colour_tabs(top)
+    a.compare_line([top, tabs, strip, side])
     a.colour_bar(top)
     if a.screen != .Colour { return }
     if a.look.adding { a.kinds_pane(side) } else if a.set.nodes.len() > 0 { a.node_pane(side) }
     a.node_strip(strip)
-    let y = top.y + top.h + 10.0
+    // Last, because choosing another list of nodes takes hold from the next picture on.
+    a.where_bar(tabs)
+    let y = tabs.y + tabs.h + 10.0
     if a.ui.dev == .Pad {
         let says: Vec<(str, str)> = [(a.button_for(4), ""), (a.button_for(5), "Choose a node"), (a.button_for(3), "On or off"), (a.button_for(2), "Put a slider back")]
         if a.look.ab { says.push(("Right stick", "Move the line")) }
@@ -235,9 +321,9 @@ priv fn App.colour_bar(mut a: App, b: Box) {
     x += part * 0.8 + 6.0
     if a.ui.button(COPY, rect(x, y, part, h), "Copy", INK2, true) { a.asks |= 1048576 }
     x += part + 6.0
-    if a.ui.button(START_OVER, rect(x, y, part * 1.7, h), if a.confirm == 1 { "Lose yours?" } else { "Start over" }, if a.confirm == 1 { RED } else { INK2 }, true) { if a.confirm == 1 { a.set.nodes = art.first_grade(); a.set.grade = 1; a.pick_node(0); a.confirm = 0 } else { a.confirm = 1 } }
+    if a.ui.button(START_OVER, rect(x, y, part * 1.7, h), if a.confirm == 1 { "Lose yours?" } else { "Start over" }, if a.confirm == 1 { RED } else { INK2 }, true) { if a.confirm == 1 { a.set.nodes = if a.look.here { art.place_grades()[a.look.place.to_u64()].clone() } else { art.first_grade() }; a.set.grade = 1; a.pick_node(0); a.confirm = 0 } else { a.confirm = 1 } }
     x += part * 1.7 + 6.0
-    if a.ui.button(CLEAR, rect(x, y, part * 1.1, h), if a.confirm == 2 { "Sure?" } else { "Clear" }, if a.confirm == 2 { RED } else { INK2 }, true) { if a.confirm == 2 { a.set.nodes = art.blank_grade(); a.set.grade = 1; a.pick_node(0); a.confirm = 0 } else { a.confirm = 2 } }
+    if a.ui.button(CLEAR, rect(x, y, part * 1.1, h), if a.confirm == 2 { "Sure?" } else { "Clear" }, if a.confirm == 2 { RED } else { INK2 }, true) { if a.confirm == 2 { a.set.nodes = if a.look.here { [] } else { art.blank_grade() }; a.set.grade = 1; a.pick_node(0); a.confirm = 0 } else { a.confirm = 2 } }
     let hit = a.ui.nub(1, c)
     if hit.hot { a.ui.fill(c, CREAM, 0.12, 10.0) }
     a.ui.sym(20.0, c.x + c.w * 0.5, mid, S_CLOSE, CREAM, 0.9)
@@ -307,10 +393,10 @@ priv fn App.kinds_pane(mut a: App, b: Box) {
     let small = a.ui.small
     let head: f32 = if small { 34.0 } else { 50.0 }
     a.ui.text(HEAD, if small { 19.0 } else { 23.0 }, b.x + 16.0, b.y + head * 0.5 + 2.0, "Add a node", CREAM, 1.0, .Left)
-    let (w, h) = ((b.w - 28.0) / 2.0, (b.h - head - 10.0) / 5.0)
+    let (w, h) = ((b.w - 28.0) / 2.0, (b.h - head - 10.0) / 6.0)
     for k in 0..art.NODE_KINDS {
         let q = rect(b.x + 10.0 + (k % 2).to_f32() * (w + 8.0), b.y + head + (k / 2).to_f32() * h, w, h - 6.0)
-        let t = a.ui.spot(KINDS + k, q)
+        let t = a.ui.spot(if k < 10 { KINDS + k } else { FILM_KIND }, q)
         a.ui.frame(q, INK2, CARD, 9.0, CREAM, if t.hot { 0.95 } else { 0.18 }, if t.hot { 2.0 } else { 1.2 })
         a.ui.text(HEAD, if small { 15.0 } else { 18.0 }, q.x + 12.0, q.y + q.h * 0.32, NODE_NAMES[k.to_u64()], CREAM, 1.0, .Left)
         a.ui.text(BODY, a.ui.snug(BODY, if small { 12.5 } else { 14.5 }, NODE_WORDS[k.to_u64()], w - 20.0), q.x + 12.0, q.y + q.h * 0.72, NODE_WORDS[k.to_u64()], DIM, 1.0, .Left)
