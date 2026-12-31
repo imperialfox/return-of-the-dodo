@@ -66,8 +66,27 @@ const check = (ok, name, more) => { console.log(`${ok ? 'pass' : 'FAIL'}  ears: 
   // Every kind of the staff can be told from the others by its feet.
   const feet = []; for (const k of [0, 2, 3, 4, 6]) feet.push((await step(0, -0.5, 0, 0, 0, 11 + k * 10)));
   // A hundred steps at once: the loudest are heard, and the rest are not made. One pair of feet, or a dodo's own, is never left out.
-  const trod = await page.evaluate(async () => { const { Sound } = await import(new URL('audio.js', document.baseURI)), s = new Sound(), out = (list) => { s.trod = []; let n = []; s.out = (v) => { n.push(v); return s.c.createGain(); }; for (const [v, a] of list) s.step(v, 0, a, 0.65); return n.length; }; return [out(Array.from({ length: 100 }, () => [0.3, 11])), out([...Array.from({ length: 100 }, () => [0.1, 11]), [0.9, 11]]), out(Array.from({ length: 6 }, () => [0.3, 11])), out(Array.from({ length: 40 }, () => [0.3, 1]))]; });
+  const trod = await page.evaluate(async () => { const { Sound } = await import(new URL('audio.js', document.baseURI)), s = new Sound(), out = (list) => { s.din = []; let n = 0; s.step = () => { n++; }; for (const [v, a] of list) s.play(7, v, 0.5, a, 0.65, 0.2, 0, 0.1, 0); return n; }; return [out(Array.from({ length: 100 }, () => [0.3, 11])), out([...Array.from({ length: 100 }, () => [0.1, 11]), [0.9, 11]]), out(Array.from({ length: 6 }, () => [0.3, 11])), out(Array.from({ length: 40 }, () => [0.3, 1]))]; });
   check(trod.join() === '12,13,6,40', 'in a big crowd only the loudest steps are made', trod);
+  // A horde shift used to leave every finished sound on the bus: after half a minute sound was made slower than it is played, and the game fell silent.
+  const din = await page.evaluate(async () => {
+    const { Sound } = await import(new URL('audio.js', document.baseURI)), s = new Sound(), c = s.c, air = new Float32Array(21), nap = (ms) => new Promise((r) => setTimeout(r, ms)); air[8] = 1; air[7] = 1;
+    // Sixty of the staff shout, shoot, walk and get hurt sixty times a second, while the dodo fires ten times a second.
+    const calls = []; for (let i = 0; i < 60; i++) calls.push([[0, 3, 7, 13, 14, 63][i % 6], 0.2 + i / 100, 0.6, i % 6 === 0 || i % 6 === 2 ? 11 : 0, 1, 0.2, 0, 0.3, 2]);
+    calls.push([0, 1, 0, 1, 0, 0, 0, 0, 2]); const buf = new Float32Array(calls.flat());
+    let own = 0, shots = 0, most = 0; const shot = s.shot; s.shot = function (v, p, a, b) { if (a < 10) own++; return shot.call(this, v, p, a, b); };
+    await nap(300); const t0 = performance.now(), c0 = c.currentTime; let n = 0;
+    while (performance.now() - t0 < 6000) { const fire = n++ % 6 === 0; if (fire) shots++; s.tick(buf, buf.length - (fire ? 0 : 9), air); most = Math.max(most, s.alive.length); await nap(16); }
+    const late = (performance.now() - t0) / 1000 - (c.currentTime - c0); await nap(3000); s.tick(buf, 0, air); const left = s.alive.length;
+    // Stopped from outside, it starts again by itself.
+    await c.suspend(); s.tick(buf, 0, air); const off = s.trouble; await nap(1100); s.tick(buf, 0, air); await nap(300); const back = c.state; s.tick(buf, 0, air); const well = s.trouble; await c.close();
+    return { shots, own, most, late, left, off, back, well };
+  });
+  if (process.env.SAY) console.log(JSON.stringify(din));
+  check(din.late < 1, 'sound keeps time through the din of a horde', din);
+  check(din.own === din.shots, 'and every shot of the dodo is in it', din);
+  check(din.most < 130 && din.left === 0, 'a finished sound is cleared away', din);
+  check(din.off === 'off' && din.back === 'running' && din.well === '', 'sound that was stopped from outside comes back by itself', din);
   check(feet[2].hi < feet[0].hi && feet[4].hi > feet[0].hi && feet[2].all > feet[4].all, 'a boar treads low and heavy, a Tracker high and light', feet.map((f) => [f.all, f.hi]));
   for (const k of [0, 1, 2, 3, 4, 5, 7, 8]) for (const y of [0, 1, 2]) { const q = await m(63, 0.5, 0.5, k, y, 0, 0, 0.2, 0); if (!(q.all > (y === 2 ? 0.05 : 0.5))) check(false, `kind ${k} murmurs ${y}`, q); } // 2 is the squeak of somebody shoved: a tenth of a second, so less of it in all
   // Shots keep the loudness they had. The one in the dodo's own hand is untouched; one from the side is as loud as before all this, both ears together.

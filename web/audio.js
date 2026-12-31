@@ -1,6 +1,7 @@
 // Every sound is synthesised here from short recipes, except gunfire and music where the build has recordings of them (music is in tunes.js). Blood decides what is heard, how loud, and from which side.
 import { Tunes } from './tunes.js';
-const CROWD = 12; // steps of the staff heard in a quarter of a second, see `lostInCrowd`
+const CROWD = 12; // sounds of one kind heard in a quarter of a second, see `lostInCrowd`
+const FULL = 60; // sounds playing at once before more of the crowd is left out: half as many again for its warnings, half when the device cannot keep up
 const EV = ['shot', 'dry', 'impact', 'hit', 'crit', 'kill', 'hurt', 'step', 'dodge', 'reload', 'loaded', 'peck', 'peckHit', 'notice', 'alert', 'lost', 'snort', 'crash', 'open', 'reveal', 'take', 'equip', 'heal', 'healed', 'bell', 'boat', 'extract', 'death', 'thunder', 'coin', 'deny', 'quest', 'build', 'rustle', 'swap', 'drop', 'laser', 'toss', 'blast', 'smash', 'sneeze', 'panic', 'rocket', '', 'swing', 'whack'];
 EV[47] = 'mark'; EV[48] = 'flock'; EV[55] = 'hands';
 EV[56] = 'egg'; EV[57] = 'thud'; EV[58] = 'tally'; EV[59] = 'scratch';
@@ -59,6 +60,9 @@ export class Sound {
     this.beds = { surf: this.bed(this.brown, 'lowpass', 620, 0.5, 0.11), wind: this.bed(this.brown, 'bandpass', 340, 0.7, 0.07), storm: this.bed(this.white, 'highpass', 2600, 0.4, 0), rain: this.bed(this.patter(), 'highpass', 500, 0.3, 0), roof: this.bed(this.patter(), 'lowpass', 850, 1.1, 0), roar: this.bed(this.brown, 'lowpass', 190, 0.6, 0.05), cane: this.bed(this.white, 'bandpass', 5200, 0.8, 0.23) };
     this.home = gain(0, this.music); this.field = gain(0, this.music); this.fear = gain(0, this.music);
     this.drone();
+    this.alive = []; // sounds still playing, see `clear`
+    this.din = []; // what the crowd was heard doing just now, by number, see `lostInCrowd`
+    this.trouble = ''; this.clock = null; this.tried = 0;
     this.beat = 0; this.next = 0; this.pulse = 0; this.pulseNext = 0; this.birdAt = 3; this.pluckAt = 4; this.air = null;
     this.strings = new Map();
     this.tapes = null; this.taped = false; this.fetchTapes();
@@ -101,11 +105,46 @@ export class Sound {
     if (at && !at.here) end = this.ears(g, at);
     else if (c.createStereoPanner) { end = c.createStereoPanner(); end.pan.value = at ? 0 : pan; g.connect(end); }
     end.connect(this.near ? this.keen : this.veil);
-    const send = (v, to) => { const w = c.createGain(); w.gain.value = v; end.connect(w); w.connect(to); };
+    const ends = [end], send = (v, to) => { const w = c.createGain(); w.gain.value = v; end.connect(w); w.connect(to); ends.push(w); };
+    g.ends = ends; g.until = c.currentTime + 0.1; this.alive.push(g);
     // Under a roof the room answers instead of the open air. The further off, the more of a sound is echo.
     if (at?.place && !shot) send((at.place === 2 ? 0.24 : 0.32) + wet * 0.5 + at.far * 0.5, at.place === 2 ? this.hall : this.room);
     else if (wet || at?.far) send(wet + (at && !shot ? at.far * 0.35 : 0), this.verb);
     return g;
+  }
+
+  /**
+   * Is it really playing? A device can stop the sound by itself (a call, another pair of speakers, a busy machine), and then nothing would start it again before the next key press.
+   * `now` is the time in seconds. What is wrong goes in `trouble`: 'off', 'stuck' (it says it runs, and does not), or 'slow' (made slower than it is played, so there are gaps).
+   */
+  mind(now) {
+    const c = this.c, q = this.clock;
+    if (c.state !== 'running') {
+      this.clock = null;
+      if (!q && !this.ran) return; // nobody has touched anything yet, so the browser does not allow it
+      this.trouble = 'off';
+      if (now - this.tried > 1) { this.tried = now; this.wake(); }
+      return;
+    }
+    this.ran = true;
+    if (!q || now - q[0] > 5) { this.clock = [now, c.currentTime]; if (!q) this.trouble = ''; return; } // a wait that long is the page being put aside
+    if (now - q[0] < 2) return;
+    const pace = (c.currentTime - q[1]) / (now - q[0]); this.clock = [now, c.currentTime];
+    this.trouble = pace < 0.05 ? 'stuck' : pace < 0.93 ? 'slow' : '';
+    if (this.trouble === 'stuck') c.suspend().then(this.wake, this.wake);
+  }
+
+  /** Something plays into `to` until `t`. */
+  hold(to, t) { if (to.until < t) to.until = t; }
+
+  /**
+   * Take finished sounds off the bus. The browser goes on working out every part that is still joined to it, silent or not, until it happens to tidy up:
+   * twenty seconds of a horde shift left so many that sound was made slower than it is played, and the speakers fell silent.
+   */
+  clear() {
+    const t = this.c.currentTime - 0.05, on = [];
+    for (const g of this.alive) { if (g.until > t) on.push(g); else for (const e of g.ends) e.disconnect(); }
+    this.alive = on;
   }
 
   /**
@@ -130,7 +169,7 @@ export class Sound {
   /** Where a shot goes off: `wet` of the open air, or the ring of a room and none of the hills. */
   bang(gain, pan, wet, roof) {
     const o = this.out(gain, pan, roof ? 0 : wet, true), w = this.c.createGain();
-    w.gain.value = roof ? 0.35 + wet * 0.5 : Math.min(wet * 2.2, 0.9); o.connect(w); w.connect(roof ? (pan.place === 2 ? this.hall : this.room) : this.hills);
+    w.gain.value = roof ? 0.35 + wet * 0.5 : Math.min(wet * 2.2, 0.9); o.connect(w); w.connect(roof ? (pan.place === 2 ? this.hall : this.room) : this.hills); o.ends.push(w);
     return o;
   }
 
@@ -139,7 +178,7 @@ export class Sound {
     const c = this.c, t = c.currentTime + at, o = c.createOscillator(), g = c.createGain();
     o.type = type; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(Math.max(b, 1), t + len);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + len + attack);
-    o.connect(g); g.connect(to); o.start(t); o.stop(t + len + attack + 0.03);
+    o.connect(g); g.connect(to); o.start(t); o.stop(t + len + attack + 0.03); this.hold(to, t + len + attack + 0.03);
   }
 
   /** A burst of filtered noise. */
@@ -147,7 +186,7 @@ export class Sound {
     const c = this.c, t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.white; f.type = type; f.Q.value = q; f.frequency.setValueAtTime(a, t); f.frequency.exponentialRampToValueAtTime(b, t + len);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + len + attack);
-    s.connect(f); f.connect(g); g.connect(to); s.start(t, Math.random() * 1.2, len + attack + 0.05);
+    s.connect(f); f.connect(g); g.connect(to); s.start(t, Math.random() * 1.2, len + attack + 0.05); this.hold(to, t + len + attack + 0.05);
   }
 
   /** A plucked string, worked out once per note. */
@@ -193,7 +232,7 @@ export class Sound {
     f.type = 'lowpass'; f.frequency.value = (cob ? 1100 : 18000) * (1 - far * 0.85);
     // The recordings were made outside. Under a roof their own tail is cut short, and the room's takes over.
     if (roof) { const g = c.createGain(), t = c.currentTime; g.gain.setValueAtTime(1, t + 0.09); g.gain.exponentialRampToValueAtTime(0.12, t + 0.38); f.connect(g); g.connect(o); } else f.connect(o);
-    s.connect(f); s.start(0, k.from);
+    s.connect(f); s.start(0, k.from); this.hold(o, c.currentTime + (k.buf.duration - k.from) / 0.97);
   }
 
   // ── recipes ──
@@ -201,7 +240,8 @@ export class Sound {
     if (!this.c || this.c.state !== 'running') return;
     this.near = kind >= 100 || KEEN.has(kind) || (kind === 0 || kind === 7) && a >= 10;
     if (kind >= 100) { const o = this.out(0.35, 0); if (kind === 101) this.tone(o, 'triangle', 900, 760, 0.03, 0.25); else if (kind === 102) { this.tone(o, 'triangle', 420, 260, 0.07, 0.7); this.hiss(o, 'highpass', 3000, 3000, 0.5, 0.02, 0.25); } else if (kind === 103) this.hiss(o, 'bandpass', 700, 2200, 0.8, 0.12, 0.45, 0, 0.03); else this.hiss(o, 'bandpass', 1900, 600, 0.8, 0.10, 0.4, 0, 0.02); return; }
-    this[EV[kind]]?.(gain, where.length ? new Spot(pan, ...where) : pan, a, b);
+    const p = where.length ? new Spot(pan, ...where) : pan, own = kind === 0 || kind === 7 ? a < 10 : !where.length || p.here;
+    if (own || !this.lostInCrowd(kind, gain)) this[EV[kind]]?.(gain, p, a, b);
     this.near = false;
   }
 
@@ -326,20 +366,21 @@ export class Sound {
     o.type = 'sawtooth'; o.frequency.setValueAtTime(a, t); o.frequency.exponentialRampToValueAtTime(b, t + len); w.frequency.value = 34; wg.gain.value = a * 0.09; w.connect(wg); wg.connect(o.frequency);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.8, t + 0.015); g.gain.exponentialRampToValueAtTime(0.001, t + len);
     for (const [k, q] of [[1.9, 5], [3.4, 7]]) { const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = q; f.frequency.setValueAtTime(a * k, t); f.frequency.exponentialRampToValueAtTime(b * k, t + len); o.connect(f); f.connect(g); }
-    g.connect(out); o.start(t); w.start(t); o.stop(t + len); w.stop(t + len);
+    g.connect(out); o.start(t); w.start(t); o.stop(t + len); w.stop(t + len); this.hold(out, t + len);
   }
   /**
    * A hundred of the staff take some 300 steps a second, and each step is made of about twenty parts: making them all stopped the game for a moment.
-   * An ear picks out only the loudest, so a step goes unheard when `CROWD` louder ones fell in the last quarter of a second.
+   * An ear picks out only the loudest, so a sound goes unheard when `CROWD` of its kind, as loud or louder, fell in the last quarter of a second.
+   * What the dodo does itself never comes through here.
    */
-  lostInCrowd(v) {
-    const now = this.c.currentTime, r = this.trod = (this.trod || []).filter((q) => now - q[0] < 0.25);
-    if (r.length >= CROWD && r.filter((q) => q[1] >= v).length >= CROWD) return true;
+  lostInCrowd(kind, v) {
+    const now = this.c.currentTime, r = (this.din[kind] || []).filter((q) => now - q[0] < 0.25);
+    this.din[kind] = r;
+    if (this.alive.length >= FULL * (this.near ? 1.5 : 1) / (this.trouble ? 2 : 1) || r.filter((q) => q[1] >= v).length >= CROWD) return true;
     r.push([now, v]); return false;
   }
   /** `a` is the ground, plus 10 for the staff and 10 more for each kind after the first: the ground says where, and the tread says who. */
   step(v, p, a, b) {
-    if (a >= 10 && this.lostInCrowd(v)) return;
     const foe = a >= 10, s = Math.round(a) % 10, who = foe ? Math.floor(a / 10) - 1 : -1, o = this.out(v * (foe ? 0.135 + b * 0.459 : 0.196 + b * 0.476), p), j = rnd(0.88, 1.14);
     if (s === 0) this.hiss(o, 'bandpass', 1500 * j, 900, 0.8, 0.07, 0.6, 0, 0.012);
     else if (s === 1) { this.hiss(o, 'lowpass', 1000 * j, 300, 0.8, 0.08, 1.7, 0, 0.004); this.tone(o, 'sine', 150 * j, 80, 0.05, 0.3); }
@@ -533,7 +574,7 @@ export class Sound {
     const c = this.c, t = c.currentTime + at, s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain();
     s.buffer = this.white; s.loop = true; f.type = 'lowpass'; f.Q.value = 0.6; f.frequency.setValueAtTime(hi, t); f.frequency.exponentialRampToValueAtTime(lo, t + len);
     g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + attack); g.gain.exponentialRampToValueAtTime(0.0008, t + len);
-    s.connect(f); f.connect(g); g.connect(to); s.start(t, Math.random()); s.stop(t + len + 0.05);
+    s.connect(f); f.connect(g); g.connect(to); s.start(t, Math.random()); s.stop(t + len + 0.05); this.hold(to, t + len + 0.05);
   }
   /** Close by, and it has the roar of a cyclone to get over. */
   thunder(v, p, a) { const o = this.out(1.4 + a, rnd(-0.5, 0.5)); if (a > 0.7) this.hiss(o, 'highpass', 1800, 700, 0.5, 0.16, 0.6); this.roll(o, 420, 60, 2.8, 1.3, 0.05, 0.12); this.roll(o, 180, 50, 2.6, 1.2, 0.6, 0.3); }
@@ -615,7 +656,7 @@ export class Sound {
   // ── every frame ──
   tick(events, n, air) {
     if (!this.c) return;
-    this.taped = air[12] === 1;
+    this.taped = air[12] === 1; this.clear(); this.mind(performance.now() / 1000);
     for (let i = 0; i + 8 < n; i += 9) this.play(...events.subarray(i, i + 9));
     if (air.length < 12) return;
     if (this.c.state !== 'running') { this.tunes.ready(air[13]); return; }

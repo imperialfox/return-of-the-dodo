@@ -105,6 +105,7 @@ export class Gauge {
     this.odd('stuck', able && ticking && spot === was.spot, 2500, dt, () => ({ ...at, to: [r1(ax), r1(az)], dev: s[3] }));
     this.odd('held', same, 30000, dt, () => ({ ...at, held, screen: s[0] }));
     this.odd('unplugged', s[3] === 1 && !i.pad, 250, dt, () => ({ ...at, screen: s[0], focus: document.hasFocus() }));
+    this.odd('silent', !!h.sound?.trouble, 1000, dt, () => ({ ...at, how: h.sound.trouble, alive: h.sound.alive.length })); // the sound stopped, or comes too slowly
     this.odd('frozen', play && !ticking, 1000, dt, () => ({ ...at, shared: !!h.g.shared?.() }));
   }
 

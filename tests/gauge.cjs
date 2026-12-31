@@ -67,6 +67,8 @@ const { open } = require('./driver.cjs');
     play(4); q.save(); const a = q.doc.lines.at(-1).friend; dodo.post = { rough: { kind: 0 }, tick() {} }; play(4); q.save(); const b = q.doc.lines.at(-1).friend; dodo.g.shared = was; dodo.post = null; play(4); q.save(); return [a, b, q.doc.lines.at(-1).friend || null];
   });
   is(pal[0]?.news[0] === 60 && pal[0].news[2] === 900 && pal[0].slow === 100 && !pal[0].rough && pal[1]?.news[0] === null && !pal[2], 'a shared raid says how late the news was, one without figures has none, and a raid alone says nothing', pal); await clear();
+  await pg.evaluate(() => { window.snd = dodo.sound; dodo.sound = { trouble: 'slow', alive: [], tick() {} }; }); odd = await play(2); await pg.evaluate(() => { dodo.sound = snd; });
+  is(odd.length === 1 && odd[0].k === 'silent' && odd[0].how === 'slow', 'sound that stops or cannot keep up is written down', odd); await play(1); await clear();
   // A game that hears the key but does not act on it.
   await pg.evaluate(() => { const f = dodo.g.floats.bind(dodo.g); dodo.g.floats = (n, w, k) => { const r = f(n, w, k); if (w === 12) { r.data[2] = r.data[3] = 0; r.data[4] = 1; } return r; }; });
   odd = await play(2); is(odd.length === 1 && odd[0].k === 'deaf', 'a direction held with no answer is written down', odd);
